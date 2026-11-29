@@ -8,7 +8,7 @@ services:
       POSTGRES_USER: smart_budget
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_dev_password}
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - smart_budget_postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -39,7 +39,7 @@ services:
       PGUSER: smart_budget
       PGDATABASE: smart_budget
       PGPASSWORD: ${POSTGRES_PASSWORD:-local_dev_password}
-    entrypoint: [ "/bin/sh" ]
+    entrypoint: ["/bin/sh"]
     command:
       - "-c"
       - |
