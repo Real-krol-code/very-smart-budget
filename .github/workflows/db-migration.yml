@@ -62,14 +62,19 @@ jobs:
             RAISE EXCEPTION 'invalid status was accepted';
           EXCEPTION WHEN check_violation THEN NULL; END $$;
 
-          DO $$ BEGIN
-            INSERT INTO transactions(user_id, amount, currency_code, transaction_type, occurred_at)
-            SELECT id, -1, 'RUB', 'EXPENSE', now() FROM users WHERE email = 'a@x.com';
+          DO $$ DECLARE cn text; BEGIN
+            INSERT INTO transactions(user_id, amount, currency_code, transaction_type, transaction_source, occurred_at)
+            SELECT id, -1, 'RUB', 'EXPENSE', 'MANUAL', now() FROM users WHERE email = 'a@x.com';
             RAISE EXCEPTION 'negative amount was accepted';
-          EXCEPTION WHEN check_violation THEN NULL; END $$;
+          EXCEPTION WHEN check_violation THEN
+            GET STACKED DIAGNOSTICS cn = CONSTRAINT_NAME;
+            IF cn NOT LIKE '%amount%' THEN
+              RAISE EXCEPTION 'negative amount was rejected by an unexpected constraint: %', cn;
+            END IF;
+          END $$;
 
-          INSERT INTO transactions(user_id, amount, currency_code, transaction_type, occurred_at)
-          SELECT id, 10.5, 'RUB', 'EXPENSE', now() FROM users WHERE email = 'a@x.com';
+          INSERT INTO transactions(user_id, amount, currency_code, transaction_type, transaction_source, occurred_at)
+          SELECT id, 10.5, 'RUB', 'EXPENSE', 'MANUAL', now() FROM users WHERE email = 'a@x.com';
 
           DELETE FROM users WHERE email = 'a@x.com';
           DO $$ BEGIN
@@ -102,19 +107,19 @@ jobs:
       - name: Insert transaction 6 months in the past
         if: ${{ !cancelled() }}
         run: |
-          ${{ env.PSQL }} -c "INSERT INTO transactions(user_id, amount, currency_code, transaction_type, occurred_at) SELECT id, 10, 'RUB', 'EXPENSE', now() - interval '6 months' FROM users WHERE email = 'a@x.com';" \
+          ${{ env.PSQL }} -c "INSERT INTO transactions(user_id, amount, currency_code, transaction_type, transaction_source, occurred_at) SELECT id, 10, 'RUB', 'EXPENSE', 'MANUAL', now() - interval '6 months' FROM users WHERE email = 'a@x.com';" \
           || { echo "::error title=No partition (past date)::Insert with occurred_at = now() - 6 months failed"; exit 1; }
 
       - name: Insert transaction 1 year in the past
         if: ${{ !cancelled() }}
         run: |
-          ${{ env.PSQL }} -c "INSERT INTO transactions(user_id, amount, currency_code, transaction_type, occurred_at) SELECT id, 10, 'RUB', 'EXPENSE', now() - interval '1 year' FROM users WHERE email = 'a@x.com';" \
+          ${{ env.PSQL }} -c "INSERT INTO transactions(user_id, amount, currency_code, transaction_type, transaction_source, occurred_at) SELECT id, 10, 'RUB', 'EXPENSE', 'MANUAL', now() - interval '1 year' FROM users WHERE email = 'a@x.com';" \
           || { echo "::error title=No partition (past date)::Insert with occurred_at = now() - 1 year failed"; exit 1; }
 
       - name: Insert transaction 6 months in the future
         if: ${{ !cancelled() }}
         run: |
-          ${{ env.PSQL }} -c "INSERT INTO transactions(user_id, amount, currency_code, transaction_type, occurred_at) SELECT id, 10, 'RUB', 'EXPENSE', now() + interval '6 months' FROM users WHERE email = 'a@x.com';" \
+          ${{ env.PSQL }} -c "INSERT INTO transactions(user_id, amount, currency_code, transaction_type, transaction_source, occurred_at) SELECT id, 10, 'RUB', 'EXPENSE', 'MANUAL', now() + interval '6 months' FROM users WHERE email = 'a@x.com';" \
           || { echo "::error title=No partition (future date)::Insert with occurred_at = now() + 6 months failed"; exit 1; }
 
       - name: Show DB logs on failure
