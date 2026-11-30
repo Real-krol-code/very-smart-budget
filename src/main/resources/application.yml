@@ -1,0 +1,26 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: very-smart-budget
+
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/smart_budget}
+    username: ${DB_USERNAME:smart_budget}
+    password: ${DB_PASSWORD:local_dev_password}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+
+app:
+  jwt:
+    secret-base64: ${JWT_SECRET_BASE64}
+    issuer: ${JWT_ISSUER:very-smart-budget}
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:900}
+
+  bootstrap:
+    enabled: ${APP_BOOTSTRAP_ENABLED:false}
+    user:
+      email: ${APP_BOOTSTRAP_USER_EMAIL:}
+      password: ${APP_BOOTSTRAP_USER_PASSWORD:}
