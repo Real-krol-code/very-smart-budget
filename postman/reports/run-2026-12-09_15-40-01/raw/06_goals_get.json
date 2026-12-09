@@ -1,0 +1,2240 @@
+{
+  "collection": {
+    "_": {
+      "postman_id": "d32be94e-5785-5a88-89a5-8eca040191a8"
+    },
+    "item": [
+      {
+        "id": "2cf5d638-a15a-4802-906d-2968cd6e7fd5",
+        "name": "01 — Получить созданную цель",
+        "request": {
+          "url": {
+            "path": [
+              "v1",
+              "goals",
+              "{{goalId}}"
+            ],
+            "host": [
+              "{{baseUrl}}"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer {{token}}"
+            }
+          ],
+          "method": "GET"
+        },
+        "response": [],
+        "event": [
+          {
+            "listen": "test",
+            "script": {
+              "id": "f04cfacb-62a9-4c0b-a6ae-9809181ce974",
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
+                "const d=pm.response.json();pm.test(\"Requested goal returned\",function(){pm.expect(d.id).to.eql(pm.environment.get(\"goalId\"));pm.expect(d).to.have.property(\"progressPercent\");});"
+              ],
+              "_lastExecutionId": "36f94b58-2960-4ab7-9cfe-dbc60fba0f9e"
+            }
+          }
+        ]
+      },
+      {
+        "id": "35b58682-0165-496e-8780-5f5d1b819811",
+        "name": "02 — Несуществующая цель",
+        "request": {
+          "url": {
+            "path": [
+              "v1",
+              "goals",
+              "00000000-0000-4000-8000-000000000001"
+            ],
+            "host": [
+              "{{baseUrl}}"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer {{token}}"
+            }
+          ],
+          "method": "GET"
+        },
+        "response": [],
+        "event": [
+          {
+            "listen": "test",
+            "script": {
+              "id": "1768328b-feb5-4d0a-aa74-304d1b608d9f",
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });"
+              ],
+              "_lastExecutionId": "34dc190a-8f2e-4b53-a5fb-8807fd169663"
+            }
+          }
+        ]
+      },
+      {
+        "id": "fd591b0c-ca64-49ae-a2ea-597c10163e03",
+        "name": "03 — Некорректный UUID",
+        "request": {
+          "url": {
+            "path": [
+              "v1",
+              "goals",
+              "not-a-uuid"
+            ],
+            "host": [
+              "{{baseUrl}}"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer {{token}}"
+            }
+          ],
+          "method": "GET"
+        },
+        "response": [],
+        "event": [
+          {
+            "listen": "test",
+            "script": {
+              "id": "a54d8426-b99b-47a7-b59f-9e34aecac0e3",
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+              ],
+              "_lastExecutionId": "37635de8-9a71-48c9-b971-397caaf1dac4"
+            }
+          }
+        ]
+      },
+      {
+        "id": "bbfdc7f3-a0d3-4da8-b687-dc46a84ab619",
+        "name": "04 — Без токена",
+        "request": {
+          "url": {
+            "path": [
+              "v1",
+              "goals",
+              "{{goalId}}"
+            ],
+            "host": [
+              "{{baseUrl}}"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            }
+          ],
+          "method": "GET"
+        },
+        "response": [],
+        "event": [
+          {
+            "listen": "test",
+            "script": {
+              "id": "316b75ab-7ce0-472b-98b9-4783d5c082a9",
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+              ],
+              "_lastExecutionId": "4a884a2a-a772-4ca9-8e65-2c70f9f1225d"
+            }
+          }
+        ]
+      }
+    ],
+    "event": [],
+    "variable": [
+      {
+        "type": "any",
+        "value": "http://localhost:8080",
+        "key": "baseUrl"
+      },
+      {
+        "type": "any",
+        "value": "http://localhost:8081",
+        "key": "sameBankBaseUrl"
+      }
+    ],
+    "info": {
+      "_postman_id": "d32be94e-5785-5a88-89a5-8eca040191a8",
+      "name": "06 — GET /v1/goals/{goalId}",
+      "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+      "description": {
+        "content": "Проверка чтения цели, отсутствующего ресурса, формата UUID и защиты JWT.",
+        "type": "text/plain"
+      }
+    }
+  },
+  "environment": {
+    "_": {
+      "postman_variable_scope": "environment",
+      "postman_exported_at": "2026-12-09T15:40:33.657Z",
+      "postman_exported_using": "Newman/6.2.3"
+    },
+    "id": "ef76e6a3-aa4c-5e14-ae00-487c0db6bdcb",
+    "name": "Finance App — local",
+    "values": [
+      {
+        "type": "any",
+        "value": "http://localhost:8080",
+        "key": "baseUrl"
+      },
+      {
+        "type": "any",
+        "value": "http://localhost:8081",
+        "key": "sameBankBaseUrl"
+      },
+      {
+        "type": "any",
+        "value": "admin@example.com",
+        "key": "login"
+      },
+      {
+        "type": "any",
+        "value": "ADMIN@EXAMPLE.COM",
+        "key": "loginUpper"
+      },
+      {
+        "type": "any",
+        "value": "AdminPassword123!",
+        "key": "password"
+      },
+      {
+        "type": "any",
+        "value": "eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6IjdjZDZjYWU0LWQwZjMtNGE4ZS1hNDY2LTM1MDQyZjg3NDY3NyIsImlhdCI6MTc5NjgzMDgzMCwiZXhwIjoxNzk2ODMxNzMwfQ.5y2jWE92RgoFOLZSMUjOGM_bdVjoiJfaH9GREJpD3o0",
+        "key": "token"
+      },
+      {
+        "type": "any",
+        "value": "7cd6cae4-d0f3-4a8e-a466-35042f874677",
+        "key": "authenticatedUserId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "goalId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "contributionId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "month"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "transactionId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "transactionVersion"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "transactionVersionBeforeChange"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "transactionCategoryId"
+      },
+      {
+        "type": "any",
+        "value": "27863399-1975-4691-b899-7587794a9f08",
+        "key": "firstCategoryId"
+      },
+      {
+        "type": "any",
+        "value": "10cc25de-da6f-49bf-988e-3ef6ad6be1d1",
+        "key": "secondCategoryId"
+      },
+      {
+        "type": "any",
+        "value": "27863399-1975-4691-b899-7587794a9f08",
+        "key": "categoryId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "otherCategoryId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "budgetMonth"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "createBudgetIdempotencyKey"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "budgetId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "budgetVersion"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "budgetVersionBeforeUpdate"
+      },
+      {
+        "type": "any",
+        "value": "cec7646b-32e1-4f41-8cb1-d0e54b69686f",
+        "key": "connectionId"
+      },
+      {
+        "type": "any",
+        "value": "ext-user-1",
+        "key": "externalUserId"
+      },
+      {
+        "type": "any",
+        "value": "dev-same-bank-token-123",
+        "key": "sameBankToken"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "sameBankCursor"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "sameBankFirstIds"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "syncRunId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "bankOperationAt"
+      }
+    ]
+  },
+  "globals": {
+    "id": "8e0d9963-eedb-47e5-9235-16361ffe6759",
+    "values": []
+  },
+  "run": {
+    "stats": {
+      "iterations": {
+        "total": 1,
+        "pending": 0,
+        "failed": 0
+      },
+      "items": {
+        "total": 4,
+        "pending": 0,
+        "failed": 0
+      },
+      "scripts": {
+        "total": 4,
+        "pending": 0,
+        "failed": 0
+      },
+      "prerequests": {
+        "total": 4,
+        "pending": 0,
+        "failed": 0
+      },
+      "requests": {
+        "total": 4,
+        "pending": 0,
+        "failed": 0
+      },
+      "tests": {
+        "total": 4,
+        "pending": 0,
+        "failed": 0
+      },
+      "assertions": {
+        "total": 5,
+        "pending": 0,
+        "failed": 2
+      },
+      "testScripts": {
+        "total": 4,
+        "pending": 0,
+        "failed": 0
+      },
+      "prerequestScripts": {
+        "total": 0,
+        "pending": 0,
+        "failed": 0
+      }
+    },
+    "timings": {
+      "responseAverage": 13,
+      "responseMin": 6,
+      "responseMax": 28,
+      "responseSd": 8.74642784226795,
+      "dnsAverage": 0,
+      "dnsMin": 0,
+      "dnsMax": 0,
+      "dnsSd": 0,
+      "firstByteAverage": 0,
+      "firstByteMin": 0,
+      "firstByteMax": 0,
+      "firstByteSd": 0,
+      "started": 1796830834138,
+      "completed": 1796830834490
+    },
+    "executions": [
+      {
+        "cursor": {
+          "position": 0,
+          "iteration": 0,
+          "length": 4,
+          "cycles": 1,
+          "empty": false,
+          "eof": false,
+          "bof": true,
+          "cr": false,
+          "ref": "826ab044-10b3-4564-aa8f-18fca44bc89f",
+          "httpRequestId": "702811fd-9d87-4c20-876d-931483c2c71b"
+        },
+        "item": {
+          "id": "2cf5d638-a15a-4802-906d-2968cd6e7fd5",
+          "name": "01 — Получить созданную цель",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "{{goalId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "f04cfacb-62a9-4c0b-a6ae-9809181ce974",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
+                  "const d=pm.response.json();pm.test(\"Requested goal returned\",function(){pm.expect(d.id).to.eql(pm.environment.get(\"goalId\"));pm.expect(d).to.have.property(\"progressPercent\");});"
+                ],
+                "_lastExecutionId": "36f94b58-2960-4ab7-9cfe-dbc60fba0f9e"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "8080",
+            "path": [
+              "v1",
+              "goals",
+              ""
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6IjdjZDZjYWU0LWQwZjMtNGE4ZS1hNDY2LTM1MDQyZjg3NDY3NyIsImlhdCI6MTc5NjgzMDgzMCwiZXhwIjoxNzk2ODMxNzMwfQ.5y2jWE92RgoFOLZSMUjOGM_bdVjoiJfaH9GREJpD3o0"
+            },
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "152171f9-40d5-4e60-844f-d1d5bade2b5d",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:8080",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            }
+          ],
+          "method": "GET"
+        },
+        "response": {
+          "id": "0b356eb9-7afd-4763-98ca-3bd167ff5552",
+          "status": "Not Found",
+          "code": 404,
+          "header": [
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-XSS-Protection",
+              "value": "0"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, max-age=0, must-revalidate"
+            },
+            {
+              "key": "Pragma",
+              "value": "no-cache"
+            },
+            {
+              "key": "Expires",
+              "value": "0"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Transfer-Encoding",
+              "value": "chunked"
+            },
+            {
+              "key": "Date",
+              "value": "Wed, 09 Dec 2026 15:40:34 GMT"
+            },
+            {
+              "key": "Keep-Alive",
+              "value": "timeout=60"
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              116,
+              105,
+              109,
+              101,
+              115,
+              116,
+              97,
+              109,
+              112,
+              34,
+              58,
+              34,
+              50,
+              48,
+              50,
+              54,
+              45,
+              49,
+              50,
+              45,
+              48,
+              57,
+              84,
+              49,
+              53,
+              58,
+              52,
+              48,
+              58,
+              51,
+              52,
+              46,
+              49,
+              54,
+              56,
+              90,
+              34,
+              44,
+              34,
+              115,
+              116,
+              97,
+              116,
+              117,
+              115,
+              34,
+              58,
+              52,
+              48,
+              52,
+              44,
+              34,
+              101,
+              114,
+              114,
+              111,
+              114,
+              34,
+              58,
+              34,
+              78,
+              111,
+              116,
+              32,
+              70,
+              111,
+              117,
+              110,
+              100,
+              34,
+              44,
+              34,
+              112,
+              97,
+              116,
+              104,
+              34,
+              58,
+              34,
+              47,
+              118,
+              49,
+              47,
+              103,
+              111,
+              97,
+              108,
+              115,
+              47,
+              34,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 28,
+          "responseSize": 93
+        },
+        "id": "2cf5d638-a15a-4802-906d-2968cd6e7fd5",
+        "assertions": [
+          {
+            "assertion": "HTTP 200",
+            "skipped": false,
+            "error": {
+              "name": "AssertionError",
+              "index": 0,
+              "test": "HTTP 200",
+              "message": "expected response to have status code 200 but got 404",
+              "stack": "AssertionError: expected response to have status code 200 but got 404\n   at Object.eval sandbox-script.js:1:1)"
+            }
+          },
+          {
+            "assertion": "Requested goal returned",
+            "skipped": false,
+            "error": {
+              "name": "AssertionError",
+              "index": 1,
+              "test": "Requested goal returned",
+              "message": "expected undefined to deeply equal ''",
+              "stack": "AssertionError: expected undefined to deeply equal ''\n   at Object.eval sandbox-script.js:2:1)"
+            }
+          }
+        ]
+      },
+      {
+        "cursor": {
+          "ref": "0bc99d3f-56ba-439a-9f19-78394deac26d",
+          "length": 4,
+          "cycles": 1,
+          "position": 1,
+          "iteration": 0,
+          "httpRequestId": "c6319abd-8e5b-40db-9684-12dd9c4976bc"
+        },
+        "item": {
+          "id": "35b58682-0165-496e-8780-5f5d1b819811",
+          "name": "02 — Несуществующая цель",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "00000000-0000-4000-8000-000000000001"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "1768328b-feb5-4d0a-aa74-304d1b608d9f",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });"
+                ],
+                "_lastExecutionId": "34dc190a-8f2e-4b53-a5fb-8807fd169663"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "8080",
+            "path": [
+              "v1",
+              "goals",
+              "00000000-0000-4000-8000-000000000001"
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6IjdjZDZjYWU0LWQwZjMtNGE4ZS1hNDY2LTM1MDQyZjg3NDY3NyIsImlhdCI6MTc5NjgzMDgzMCwiZXhwIjoxNzk2ODMxNzMwfQ.5y2jWE92RgoFOLZSMUjOGM_bdVjoiJfaH9GREJpD3o0"
+            },
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "10b8bde7-1be5-4674-99ff-635bf0c83ec7",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:8080",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            }
+          ],
+          "method": "GET"
+        },
+        "response": {
+          "id": "7d48b38c-788c-4d23-b5da-3805b275a967",
+          "status": "Not Found",
+          "code": 404,
+          "header": [
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-XSS-Protection",
+              "value": "0"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, max-age=0, must-revalidate"
+            },
+            {
+              "key": "Pragma",
+              "value": "no-cache"
+            },
+            {
+              "key": "Expires",
+              "value": "0"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Transfer-Encoding",
+              "value": "chunked"
+            },
+            {
+              "key": "Date",
+              "value": "Wed, 09 Dec 2026 15:40:34 GMT"
+            },
+            {
+              "key": "Keep-Alive",
+              "value": "timeout=60"
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              116,
+              105,
+              109,
+              101,
+              115,
+              116,
+              97,
+              109,
+              112,
+              34,
+              58,
+              34,
+              50,
+              48,
+              50,
+              54,
+              45,
+              49,
+              50,
+              45,
+              48,
+              57,
+              84,
+              49,
+              53,
+              58,
+              52,
+              48,
+              58,
+              51,
+              52,
+              46,
+              50,
+              54,
+              55,
+              90,
+              34,
+              44,
+              34,
+              115,
+              116,
+              97,
+              116,
+              117,
+              115,
+              34,
+              58,
+              52,
+              48,
+              52,
+              44,
+              34,
+              101,
+              114,
+              114,
+              111,
+              114,
+              34,
+              58,
+              34,
+              78,
+              111,
+              116,
+              32,
+              70,
+              111,
+              117,
+              110,
+              100,
+              34,
+              44,
+              34,
+              112,
+              97,
+              116,
+              104,
+              34,
+              58,
+              34,
+              47,
+              118,
+              49,
+              47,
+              103,
+              111,
+              97,
+              108,
+              115,
+              47,
+              48,
+              48,
+              48,
+              48,
+              48,
+              48,
+              48,
+              48,
+              45,
+              48,
+              48,
+              48,
+              48,
+              45,
+              52,
+              48,
+              48,
+              48,
+              45,
+              56,
+              48,
+              48,
+              48,
+              45,
+              48,
+              48,
+              48,
+              48,
+              48,
+              48,
+              48,
+              48,
+              48,
+              48,
+              48,
+              49,
+              34,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 9,
+          "responseSize": 129
+        },
+        "id": "35b58682-0165-496e-8780-5f5d1b819811",
+        "assertions": [
+          {
+            "assertion": "HTTP 404",
+            "skipped": false
+          }
+        ]
+      },
+      {
+        "cursor": {
+          "ref": "0e2db4e8-fd1d-4b1c-86ff-81c87663a3bb",
+          "length": 4,
+          "cycles": 1,
+          "position": 2,
+          "iteration": 0,
+          "httpRequestId": "e5402735-5198-482e-bf38-7d0f5dead824"
+        },
+        "item": {
+          "id": "fd591b0c-ca64-49ae-a2ea-597c10163e03",
+          "name": "03 — Некорректный UUID",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "not-a-uuid"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "a54d8426-b99b-47a7-b59f-9e34aecac0e3",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                ],
+                "_lastExecutionId": "37635de8-9a71-48c9-b971-397caaf1dac4"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "8080",
+            "path": [
+              "v1",
+              "goals",
+              "not-a-uuid"
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6IjdjZDZjYWU0LWQwZjMtNGE4ZS1hNDY2LTM1MDQyZjg3NDY3NyIsImlhdCI6MTc5NjgzMDgzMCwiZXhwIjoxNzk2ODMxNzMwfQ.5y2jWE92RgoFOLZSMUjOGM_bdVjoiJfaH9GREJpD3o0"
+            },
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "b0503914-f257-4c68-81bd-349d36776c18",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:8080",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            }
+          ],
+          "method": "GET"
+        },
+        "response": {
+          "id": "41a243d6-f108-4214-9dd7-31db698c1b06",
+          "status": "Bad Request",
+          "code": 400,
+          "header": [
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-XSS-Protection",
+              "value": "0"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, max-age=0, must-revalidate"
+            },
+            {
+              "key": "Pragma",
+              "value": "no-cache"
+            },
+            {
+              "key": "Expires",
+              "value": "0"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Transfer-Encoding",
+              "value": "chunked"
+            },
+            {
+              "key": "Date",
+              "value": "Wed, 09 Dec 2026 15:40:34 GMT"
+            },
+            {
+              "key": "Connection",
+              "value": "close"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              116,
+              105,
+              109,
+              101,
+              115,
+              116,
+              97,
+              109,
+              112,
+              34,
+              58,
+              34,
+              50,
+              48,
+              50,
+              54,
+              45,
+              49,
+              50,
+              45,
+              48,
+              57,
+              84,
+              49,
+              53,
+              58,
+              52,
+              48,
+              58,
+              51,
+              52,
+              46,
+              51,
+              53,
+              57,
+              90,
+              34,
+              44,
+              34,
+              115,
+              116,
+              97,
+              116,
+              117,
+              115,
+              34,
+              58,
+              52,
+              48,
+              48,
+              44,
+              34,
+              101,
+              114,
+              114,
+              111,
+              114,
+              34,
+              58,
+              34,
+              66,
+              97,
+              100,
+              32,
+              82,
+              101,
+              113,
+              117,
+              101,
+              115,
+              116,
+              34,
+              44,
+              34,
+              112,
+              97,
+              116,
+              104,
+              34,
+              58,
+              34,
+              47,
+              118,
+              49,
+              47,
+              103,
+              111,
+              97,
+              108,
+              115,
+              47,
+              110,
+              111,
+              116,
+              45,
+              97,
+              45,
+              117,
+              117,
+              105,
+              100,
+              34,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 9,
+          "responseSize": 105
+        },
+        "id": "fd591b0c-ca64-49ae-a2ea-597c10163e03",
+        "assertions": [
+          {
+            "assertion": "HTTP 400",
+            "skipped": false
+          }
+        ]
+      },
+      {
+        "cursor": {
+          "ref": "bea6bbac-dd38-490c-927f-9a8bf1d36ae6",
+          "length": 4,
+          "cycles": 1,
+          "position": 3,
+          "iteration": 0,
+          "httpRequestId": "4282d6ee-082f-4baf-b2a2-568e4f209cbb"
+        },
+        "item": {
+          "id": "bbfdc7f3-a0d3-4da8-b687-dc46a84ab619",
+          "name": "04 — Без токена",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "{{goalId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "316b75ab-7ce0-472b-98b9-4783d5c082a9",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                ],
+                "_lastExecutionId": "4a884a2a-a772-4ca9-8e65-2c70f9f1225d"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "8080",
+            "path": [
+              "v1",
+              "goals",
+              ""
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "ec5aea99-8a27-49e5-be1d-fab600961eec",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:8080",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            }
+          ],
+          "method": "GET"
+        },
+        "response": {
+          "id": "0b9ec7db-6a4b-4593-8ed8-82d810a8f35e",
+          "status": "Unauthorized",
+          "code": 401,
+          "header": [
+            {
+              "key": "WWW-Authenticate",
+              "value": "Bearer"
+            },
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-XSS-Protection",
+              "value": "0"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, max-age=0, must-revalidate"
+            },
+            {
+              "key": "Pragma",
+              "value": "no-cache"
+            },
+            {
+              "key": "Expires",
+              "value": "0"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json;charset=UTF-8"
+            },
+            {
+              "key": "Content-Length",
+              "value": "128"
+            },
+            {
+              "key": "Date",
+              "value": "Wed, 09 Dec 2026 15:40:34 GMT"
+            },
+            {
+              "key": "Keep-Alive",
+              "value": "timeout=60"
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              99,
+              111,
+              100,
+              101,
+              34,
+              58,
+              34,
+              85,
+              78,
+              65,
+              85,
+              84,
+              72,
+              79,
+              82,
+              73,
+              90,
+              69,
+              68,
+              34,
+              44,
+              34,
+              109,
+              101,
+              115,
+              115,
+              97,
+              103,
+              101,
+              34,
+              58,
+              34,
+              208,
+              157,
+              208,
+              181,
+              208,
+              180,
+              208,
+              181,
+              208,
+              185,
+              209,
+              129,
+              209,
+              130,
+              208,
+              178,
+              208,
+              184,
+              209,
+              130,
+              208,
+              181,
+              208,
+              187,
+              209,
+              140,
+              208,
+              189,
+              209,
+              139,
+              208,
+              181,
+              32,
+              209,
+              131,
+              209,
+              135,
+              209,
+              145,
+              209,
+              130,
+              208,
+              189,
+              209,
+              139,
+              208,
+              181,
+              32,
+              208,
+              180,
+              208,
+              176,
+              208,
+              189,
+              208,
+              189,
+              209,
+              139,
+              208,
+              181,
+              32,
+              208,
+              184,
+              208,
+              187,
+              208,
+              184,
+              32,
+              209,
+              130,
+              208,
+              190,
+              208,
+              186,
+              208,
+              181,
+              208,
+              189,
+              34,
+              44,
+              34,
+              100,
+              101,
+              116,
+              97,
+              105,
+              108,
+              115,
+              34,
+              58,
+              91,
+              93,
+              125,
+              10
+            ]
+          },
+          "cookie": [],
+          "responseTime": 6,
+          "responseSize": 128
+        },
+        "id": "bbfdc7f3-a0d3-4da8-b687-dc46a84ab619",
+        "assertions": [
+          {
+            "assertion": "HTTP 401",
+            "skipped": false
+          }
+        ]
+      }
+    ],
+    "transfers": {
+      "responseTotal": 455
+    },
+    "failures": [
+      {
+        "error": {
+          "name": "AssertionError",
+          "index": 0,
+          "test": "HTTP 200",
+          "message": "expected response to have status code 200 but got 404",
+          "stack": "AssertionError: expected response to have status code 200 but got 404\n   at Object.eval sandbox-script.js:1:1)",
+          "checksum": "65c6735c0bfdb6187362e900cf4343eb",
+          "id": "63fd73ab-9777-4a18-b0d8-b3445071a9a9",
+          "timestamp": 1796830834184,
+          "stacktrace": [
+            {
+              "fileName": "sandbox-script.js",
+              "lineNumber": 1,
+              "functionName": "Object.eval",
+              "typeName": "Object",
+              "methodName": "eval",
+              "columnNumber": 1,
+              "native": false
+            }
+          ]
+        },
+        "at": "assertion:0 in test-script",
+        "source": {
+          "id": "2cf5d638-a15a-4802-906d-2968cd6e7fd5",
+          "name": "01 — Получить созданную цель",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "{{goalId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "f04cfacb-62a9-4c0b-a6ae-9809181ce974",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
+                  "const d=pm.response.json();pm.test(\"Requested goal returned\",function(){pm.expect(d.id).to.eql(pm.environment.get(\"goalId\"));pm.expect(d).to.have.property(\"progressPercent\");});"
+                ],
+                "_lastExecutionId": "36f94b58-2960-4ab7-9cfe-dbc60fba0f9e"
+              }
+            }
+          ]
+        },
+        "parent": {
+          "_": {
+            "postman_id": "d32be94e-5785-5a88-89a5-8eca040191a8"
+          },
+          "item": [
+            {
+              "id": "2cf5d638-a15a-4802-906d-2968cd6e7fd5",
+              "name": "01 — Получить созданную цель",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "GET"
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "f04cfacb-62a9-4c0b-a6ae-9809181ce974",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
+                      "const d=pm.response.json();pm.test(\"Requested goal returned\",function(){pm.expect(d.id).to.eql(pm.environment.get(\"goalId\"));pm.expect(d).to.have.property(\"progressPercent\");});"
+                    ],
+                    "_lastExecutionId": "36f94b58-2960-4ab7-9cfe-dbc60fba0f9e"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "35b58682-0165-496e-8780-5f5d1b819811",
+              "name": "02 — Несуществующая цель",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "00000000-0000-4000-8000-000000000001"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "GET"
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "1768328b-feb5-4d0a-aa74-304d1b608d9f",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });"
+                    ],
+                    "_lastExecutionId": "34dc190a-8f2e-4b53-a5fb-8807fd169663"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "fd591b0c-ca64-49ae-a2ea-597c10163e03",
+              "name": "03 — Некорректный UUID",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "not-a-uuid"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "GET"
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "a54d8426-b99b-47a7-b59f-9e34aecac0e3",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                    ],
+                    "_lastExecutionId": "37635de8-9a71-48c9-b971-397caaf1dac4"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "bbfdc7f3-a0d3-4da8-b687-dc46a84ab619",
+              "name": "04 — Без токена",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET"
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "316b75ab-7ce0-472b-98b9-4783d5c082a9",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                    ],
+                    "_lastExecutionId": "4a884a2a-a772-4ca9-8e65-2c70f9f1225d"
+                  }
+                }
+              ]
+            }
+          ],
+          "event": [],
+          "variable": [
+            {
+              "type": "any",
+              "value": "http://localhost:8080",
+              "key": "baseUrl"
+            },
+            {
+              "type": "any",
+              "value": "http://localhost:8081",
+              "key": "sameBankBaseUrl"
+            }
+          ],
+          "info": {
+            "_postman_id": "d32be94e-5785-5a88-89a5-8eca040191a8",
+            "name": "06 — GET /v1/goals/{goalId}",
+            "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+            "description": {
+              "content": "Проверка чтения цели, отсутствующего ресурса, формата UUID и защиты JWT.",
+              "type": "text/plain"
+            }
+          }
+        },
+        "cursor": {
+          "position": 0,
+          "iteration": 0,
+          "length": 4,
+          "cycles": 1,
+          "empty": false,
+          "eof": false,
+          "bof": true,
+          "cr": false,
+          "ref": "826ab044-10b3-4564-aa8f-18fca44bc89f",
+          "httpRequestId": "702811fd-9d87-4c20-876d-931483c2c71b",
+          "scriptId": "f04cfacb-62a9-4c0b-a6ae-9809181ce974",
+          "execution": "36f94b58-2960-4ab7-9cfe-dbc60fba0f9e"
+        }
+      },
+      {
+        "error": {
+          "name": "AssertionError",
+          "index": 1,
+          "test": "Requested goal returned",
+          "message": "expected undefined to deeply equal ''",
+          "stack": "AssertionError: expected undefined to deeply equal ''\n   at Object.eval sandbox-script.js:2:1)",
+          "checksum": "126ec7e182c722504e8dd52387d975e1",
+          "id": "f1b45da1-af5d-40a6-b68e-9502f087a068",
+          "timestamp": 1796830834186,
+          "stacktrace": [
+            {
+              "fileName": "sandbox-script.js",
+              "lineNumber": 2,
+              "functionName": "Object.eval",
+              "typeName": "Object",
+              "methodName": "eval",
+              "columnNumber": 1,
+              "native": false
+            }
+          ]
+        },
+        "at": "assertion:1 in test-script",
+        "source": {
+          "id": "2cf5d638-a15a-4802-906d-2968cd6e7fd5",
+          "name": "01 — Получить созданную цель",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "{{goalId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "GET"
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "f04cfacb-62a9-4c0b-a6ae-9809181ce974",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
+                  "const d=pm.response.json();pm.test(\"Requested goal returned\",function(){pm.expect(d.id).to.eql(pm.environment.get(\"goalId\"));pm.expect(d).to.have.property(\"progressPercent\");});"
+                ],
+                "_lastExecutionId": "36f94b58-2960-4ab7-9cfe-dbc60fba0f9e"
+              }
+            }
+          ]
+        },
+        "parent": {
+          "_": {
+            "postman_id": "d32be94e-5785-5a88-89a5-8eca040191a8"
+          },
+          "item": [
+            {
+              "id": "2cf5d638-a15a-4802-906d-2968cd6e7fd5",
+              "name": "01 — Получить созданную цель",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "GET"
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "f04cfacb-62a9-4c0b-a6ae-9809181ce974",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
+                      "const d=pm.response.json();pm.test(\"Requested goal returned\",function(){pm.expect(d.id).to.eql(pm.environment.get(\"goalId\"));pm.expect(d).to.have.property(\"progressPercent\");});"
+                    ],
+                    "_lastExecutionId": "36f94b58-2960-4ab7-9cfe-dbc60fba0f9e"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "35b58682-0165-496e-8780-5f5d1b819811",
+              "name": "02 — Несуществующая цель",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "00000000-0000-4000-8000-000000000001"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "GET"
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "1768328b-feb5-4d0a-aa74-304d1b608d9f",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });"
+                    ],
+                    "_lastExecutionId": "34dc190a-8f2e-4b53-a5fb-8807fd169663"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "fd591b0c-ca64-49ae-a2ea-597c10163e03",
+              "name": "03 — Некорректный UUID",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "not-a-uuid"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "GET"
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "a54d8426-b99b-47a7-b59f-9e34aecac0e3",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                    ],
+                    "_lastExecutionId": "37635de8-9a71-48c9-b971-397caaf1dac4"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "bbfdc7f3-a0d3-4da8-b687-dc46a84ab619",
+              "name": "04 — Без токена",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  }
+                ],
+                "method": "GET"
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "316b75ab-7ce0-472b-98b9-4783d5c082a9",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+                    ],
+                    "_lastExecutionId": "4a884a2a-a772-4ca9-8e65-2c70f9f1225d"
+                  }
+                }
+              ]
+            }
+          ],
+          "event": [],
+          "variable": [
+            {
+              "type": "any",
+              "value": "http://localhost:8080",
+              "key": "baseUrl"
+            },
+            {
+              "type": "any",
+              "value": "http://localhost:8081",
+              "key": "sameBankBaseUrl"
+            }
+          ],
+          "info": {
+            "_postman_id": "d32be94e-5785-5a88-89a5-8eca040191a8",
+            "name": "06 — GET /v1/goals/{goalId}",
+            "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+            "description": {
+              "content": "Проверка чтения цели, отсутствующего ресурса, формата UUID и защиты JWT.",
+              "type": "text/plain"
+            }
+          }
+        },
+        "cursor": {
+          "position": 0,
+          "iteration": 0,
+          "length": 4,
+          "cycles": 1,
+          "empty": false,
+          "eof": false,
+          "bof": true,
+          "cr": false,
+          "ref": "826ab044-10b3-4564-aa8f-18fca44bc89f",
+          "httpRequestId": "702811fd-9d87-4c20-876d-931483c2c71b",
+          "scriptId": "f04cfacb-62a9-4c0b-a6ae-9809181ce974",
+          "execution": "36f94b58-2960-4ab7-9cfe-dbc60fba0f9e"
+        }
+      }
+    ],
+    "error": null
+  }
+}

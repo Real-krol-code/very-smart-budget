@@ -1,0 +1,3836 @@
+{
+  "collection": {
+    "_": {
+      "postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42"
+    },
+    "item": [
+      {
+        "id": "1613099e-2c79-4179-89d6-248425ca0e32",
+        "name": "01 — Малое пополнение",
+        "request": {
+          "url": {
+            "path": [
+              "v1",
+              "goals",
+              "{{goalId}}",
+              "contributions"
+            ],
+            "host": [
+              "{{baseUrl}}"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer {{token}}"
+            }
+          ],
+          "method": "POST",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": [],
+        "event": [
+          {
+            "listen": "test",
+            "script": {
+              "id": "559cc33a-5276-47c7-8ec4-8cec39a3b9ec",
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                "const d=pm.response.json();pm.test(\"Contribution and updated goal returned\",function(){pm.expect(d.contribution.id).to.be.a(\"string\");pm.expect(Number(d.contribution.amount)).to.eql(1);pm.expect(d.goal.id).to.eql(pm.environment.get(\"goalId\"));});",
+                "pm.environment.set(\"contributionId\",d.contribution.id);"
+              ],
+              "_lastExecutionId": "f1a55ffe-18c9-4e2c-a2ec-6691ba0fb195"
+            }
+          }
+        ]
+      },
+      {
+        "id": "4c11fe68-a6c7-41f9-85c6-0a158c9138fc",
+        "name": "02 — Некорректная сумма",
+        "request": {
+          "url": {
+            "path": [
+              "v1",
+              "goals",
+              "{{goalId}}",
+              "contributions"
+            ],
+            "host": [
+              "{{baseUrl}}"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer {{token}}"
+            }
+          ],
+          "method": "POST",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"amount\": 0,\n  \"note\": \"Invalid amount\"\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": [],
+        "event": [
+          {
+            "listen": "test",
+            "script": {
+              "id": "02692a86-d9bb-422e-9985-12744eacca62",
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+              ],
+              "_lastExecutionId": "11b543ed-f5c8-4b1b-a20a-7f417c85672e"
+            }
+          }
+        ]
+      },
+      {
+        "id": "d3ab55c5-6db0-4d4c-841b-d32f3b025aad",
+        "name": "03 — Довести цель до выполнения",
+        "request": {
+          "url": {
+            "path": [
+              "v1",
+              "goals",
+              "{{goalId}}",
+              "contributions"
+            ],
+            "host": [
+              "{{baseUrl}}"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer {{token}}"
+            }
+          ],
+          "method": "POST",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"amount\": 100000,\n  \"note\": \"Достижение целевой суммы\"\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": [],
+        "event": [
+          {
+            "listen": "test",
+            "script": {
+              "id": "dcbfe7ee-d3d8-4728-aaa2-b54f0c92019e",
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                "const d=pm.response.json();pm.test(\"Goal completed when target reached\",function(){pm.expect(d.goal.achieved).to.eql(true);pm.expect(d.goal.status).to.eql(\"COMPLETED\");pm.expect(Number(d.goal.savedAmount)).to.be.at.least(Number(d.goal.targetAmount));});"
+              ],
+              "_lastExecutionId": "44929327-43a6-473a-a049-a5102c251173"
+            }
+          }
+        ]
+      },
+      {
+        "id": "699f56b1-747d-4725-8ff2-4bf82659b800",
+        "name": "04 — Пополнение завершённой цели",
+        "request": {
+          "url": {
+            "path": [
+              "v1",
+              "goals",
+              "{{goalId}}",
+              "contributions"
+            ],
+            "host": [
+              "{{baseUrl}}"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer {{token}}"
+            }
+          ],
+          "method": "POST",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"amount\": 1,\n  \"note\": \"Should be rejected\"\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": [],
+        "event": [
+          {
+            "listen": "test",
+            "script": {
+              "id": "03d13286-2581-4e79-aa8d-0e322cb5d349",
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+              ],
+              "_lastExecutionId": "4ab7e3b1-f084-4652-bc56-d220bb1271b0"
+            }
+          }
+        ]
+      }
+    ],
+    "event": [],
+    "variable": [
+      {
+        "type": "any",
+        "value": "http://localhost:8080",
+        "key": "baseUrl"
+      },
+      {
+        "type": "any",
+        "value": "http://localhost:8081",
+        "key": "sameBankBaseUrl"
+      }
+    ],
+    "info": {
+      "_postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42",
+      "name": "07 — POST /v1/goals/{goalId}/contributions",
+      "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+      "description": {
+        "content": "Последовательный сценарий накопления: создать взнос, проверить валидацию, достичь целевой суммы и проверить запрет дальнейшего пополнения. Перед запуском сначала выполните коллекцию 04 — POST /v1/goals, чтобы получить свежий goalId.\n\nВажно: третья операция завершает цель. Для повторного прогона сначала повторно выполните коллекцию создания цели и получите новый goalId.",
+        "type": "text/plain"
+      }
+    }
+  },
+  "environment": {
+    "_": {
+      "postman_variable_scope": "environment",
+      "postman_exported_at": "2026-12-09T15:27:27.172Z",
+      "postman_exported_using": "Newman/6.2.3"
+    },
+    "id": "ef76e6a3-aa4c-5e14-ae00-487c0db6bdcb",
+    "name": "Finance App — local",
+    "values": [
+      {
+        "type": "any",
+        "value": "http://localhost:8080",
+        "key": "baseUrl"
+      },
+      {
+        "type": "any",
+        "value": "http://localhost:8081",
+        "key": "sameBankBaseUrl"
+      },
+      {
+        "type": "any",
+        "value": "admin@example.com",
+        "key": "login"
+      },
+      {
+        "type": "any",
+        "value": "ADMIN@EXAMPLE.COM",
+        "key": "loginUpper"
+      },
+      {
+        "type": "any",
+        "value": "AdminPassword123!",
+        "key": "password"
+      },
+      {
+        "type": "any",
+        "value": "eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6ImQxM2E2NWY2LTNlNGEtNDgxNy1hNTY1LTVmNDk1ZWE4MzE1OSIsImlhdCI6MTc5NjgzMDA0MiwiZXhwIjoxNzk2ODMzNjQyfQ.nOJ1uI_P3y9QHDThv0ZJ20dWf3GsGEweeNn9mgkNLlQ",
+        "key": "token"
+      },
+      {
+        "type": "any",
+        "value": "d13a65f6-3e4a-4817-a565-5f495ea83159",
+        "key": "authenticatedUserId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "goalId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "contributionId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "month"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "transactionId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "transactionVersion"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "transactionVersionBeforeChange"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "transactionCategoryId"
+      },
+      {
+        "type": "any",
+        "value": "4daa4e5b-f072-41f3-96d9-5e7877b53577",
+        "key": "firstCategoryId"
+      },
+      {
+        "type": "any",
+        "value": "c4bc9e7b-cc9b-445f-a6f0-38488ab1be67",
+        "key": "secondCategoryId"
+      },
+      {
+        "type": "any",
+        "value": "4daa4e5b-f072-41f3-96d9-5e7877b53577",
+        "key": "categoryId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "otherCategoryId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "budgetMonth"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "createBudgetIdempotencyKey"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "budgetId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "budgetVersion"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "budgetVersionBeforeUpdate"
+      },
+      {
+        "type": "any",
+        "value": "610f0db8-03be-4de8-b1fc-dfe837d5330b",
+        "key": "connectionId"
+      },
+      {
+        "type": "any",
+        "value": "ext-user-1",
+        "key": "externalUserId"
+      },
+      {
+        "type": "any",
+        "value": "dev-same-bank-token-123",
+        "key": "sameBankToken"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "sameBankCursor"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "sameBankFirstIds"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "syncRunId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "bankOperationAt"
+      }
+    ]
+  },
+  "globals": {
+    "id": "ad42f970-d08f-44b0-b7cb-972c9fa289b8",
+    "values": []
+  },
+  "run": {
+    "stats": {
+      "iterations": {
+        "total": 1,
+        "pending": 0,
+        "failed": 0
+      },
+      "items": {
+        "total": 4,
+        "pending": 0,
+        "failed": 0
+      },
+      "scripts": {
+        "total": 4,
+        "pending": 0,
+        "failed": 1
+      },
+      "prerequests": {
+        "total": 4,
+        "pending": 0,
+        "failed": 0
+      },
+      "requests": {
+        "total": 4,
+        "pending": 0,
+        "failed": 0
+      },
+      "tests": {
+        "total": 4,
+        "pending": 0,
+        "failed": 0
+      },
+      "assertions": {
+        "total": 6,
+        "pending": 0,
+        "failed": 5
+      },
+      "testScripts": {
+        "total": 4,
+        "pending": 0,
+        "failed": 1
+      },
+      "prerequestScripts": {
+        "total": 0,
+        "pending": 0,
+        "failed": 0
+      }
+    },
+    "timings": {
+      "responseAverage": 9.5,
+      "responseMin": 5,
+      "responseMax": 22,
+      "responseSd": 7.22841614740048,
+      "dnsAverage": 0,
+      "dnsMin": 0,
+      "dnsMax": 0,
+      "dnsSd": 0,
+      "firstByteAverage": 0,
+      "firstByteMin": 0,
+      "firstByteMax": 0,
+      "firstByteSd": 0,
+      "started": 1796830047667,
+      "completed": 1796830048035
+    },
+    "executions": [
+      {
+        "cursor": {
+          "position": 0,
+          "iteration": 0,
+          "length": 4,
+          "cycles": 1,
+          "empty": false,
+          "eof": false,
+          "bof": true,
+          "cr": false,
+          "ref": "08cf4bfa-8884-4f3a-a3ba-9401d09bbbc3",
+          "httpRequestId": "834e6424-27c1-4e70-82a3-ec63d25b38f5"
+        },
+        "item": {
+          "id": "1613099e-2c79-4179-89d6-248425ca0e32",
+          "name": "01 — Малое пополнение",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "{{goalId}}",
+                "contributions"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "559cc33a-5276-47c7-8ec4-8cec39a3b9ec",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                  "const d=pm.response.json();pm.test(\"Contribution and updated goal returned\",function(){pm.expect(d.contribution.id).to.be.a(\"string\");pm.expect(Number(d.contribution.amount)).to.eql(1);pm.expect(d.goal.id).to.eql(pm.environment.get(\"goalId\"));});",
+                  "pm.environment.set(\"contributionId\",d.contribution.id);"
+                ],
+                "_lastExecutionId": "f1a55ffe-18c9-4e2c-a2ec-6691ba0fb195"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "8080",
+            "path": [
+              "v1",
+              "goals",
+              "",
+              "contributions"
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6ImQxM2E2NWY2LTNlNGEtNDgxNy1hNTY1LTVmNDk1ZWE4MzE1OSIsImlhdCI6MTc5NjgzMDA0MiwiZXhwIjoxNzk2ODMzNjQyfQ.nOJ1uI_P3y9QHDThv0ZJ20dWf3GsGEweeNn9mgkNLlQ"
+            },
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "54934d2e-0026-4cfd-b397-2afa0505ec04",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:8080",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            },
+            {
+              "key": "Content-Length",
+              "value": "71",
+              "system": true
+            }
+          ],
+          "method": "POST",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": {
+          "id": "5dd580e2-edb4-4646-8fd0-e87415a302c6",
+          "status": "Bad Request",
+          "code": 400,
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Transfer-Encoding",
+              "value": "chunked"
+            },
+            {
+              "key": "Date",
+              "value": "Wed, 09 Dec 2026 15:27:27 GMT"
+            },
+            {
+              "key": "Connection",
+              "value": "close"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              116,
+              105,
+              109,
+              101,
+              115,
+              116,
+              97,
+              109,
+              112,
+              34,
+              58,
+              34,
+              50,
+              48,
+              50,
+              54,
+              45,
+              49,
+              50,
+              45,
+              48,
+              57,
+              84,
+              49,
+              53,
+              58,
+              50,
+              55,
+              58,
+              50,
+              55,
+              46,
+              54,
+              57,
+              49,
+              90,
+              34,
+              44,
+              34,
+              115,
+              116,
+              97,
+              116,
+              117,
+              115,
+              34,
+              58,
+              52,
+              48,
+              48,
+              44,
+              34,
+              101,
+              114,
+              114,
+              111,
+              114,
+              34,
+              58,
+              34,
+              66,
+              97,
+              100,
+              32,
+              82,
+              101,
+              113,
+              117,
+              101,
+              115,
+              116,
+              34,
+              44,
+              34,
+              112,
+              97,
+              116,
+              104,
+              34,
+              58,
+              34,
+              47,
+              118,
+              49,
+              47,
+              103,
+              111,
+              97,
+              108,
+              115,
+              47,
+              47,
+              99,
+              111,
+              110,
+              116,
+              114,
+              105,
+              98,
+              117,
+              116,
+              105,
+              111,
+              110,
+              115,
+              34,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 22,
+          "responseSize": 109
+        },
+        "id": "1613099e-2c79-4179-89d6-248425ca0e32",
+        "assertions": [
+          {
+            "assertion": "HTTP 201",
+            "skipped": false,
+            "error": {
+              "name": "AssertionError",
+              "index": 0,
+              "test": "HTTP 201",
+              "message": "expected response to have status code 201 but got 400",
+              "stack": "AssertionError: expected response to have status code 201 but got 400\n   at Object.eval sandbox-script.js:1:1)"
+            }
+          },
+          {
+            "assertion": "Contribution and updated goal returned",
+            "skipped": false,
+            "error": {
+              "name": "TypeError",
+              "index": 1,
+              "test": "Contribution and updated goal returned",
+              "message": "Cannot read properties of undefined (reading 'id')",
+              "stack": "TypeError: Cannot read properties of undefined (reading 'id')\n   at Object.eval sandbox-script.js:2:1)"
+            }
+          }
+        ],
+        "testScript": [
+          {
+            "error": {
+              "type": "Error",
+              "name": "TypeError",
+              "message": "Cannot read properties of undefined (reading 'id')",
+              "checksum": "7968b7e0e6adfbc32cfd96627c083201",
+              "id": "82b35a73-4ba2-4b2b-b7d5-391d0ad305b2",
+              "timestamp": 1796830047726,
+              "stacktrace": []
+            }
+          }
+        ]
+      },
+      {
+        "cursor": {
+          "ref": "e68b2ff4-6439-44a6-91b7-65899770dbed",
+          "length": 4,
+          "cycles": 1,
+          "position": 1,
+          "iteration": 0,
+          "httpRequestId": "c532c151-f3a7-4ed3-b5a2-d9ee6cf76c2e"
+        },
+        "item": {
+          "id": "4c11fe68-a6c7-41f9-85c6-0a158c9138fc",
+          "name": "02 — Некорректная сумма",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "{{goalId}}",
+                "contributions"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 0,\n  \"note\": \"Invalid amount\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "02692a86-d9bb-422e-9985-12744eacca62",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                ],
+                "_lastExecutionId": "11b543ed-f5c8-4b1b-a20a-7f417c85672e"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "8080",
+            "path": [
+              "v1",
+              "goals",
+              "",
+              "contributions"
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6ImQxM2E2NWY2LTNlNGEtNDgxNy1hNTY1LTVmNDk1ZWE4MzE1OSIsImlhdCI6MTc5NjgzMDA0MiwiZXhwIjoxNzk2ODMzNjQyfQ.nOJ1uI_P3y9QHDThv0ZJ20dWf3GsGEweeNn9mgkNLlQ"
+            },
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "56010328-ed02-48a1-be99-49c8615e6f4e",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:8080",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            },
+            {
+              "key": "Content-Length",
+              "value": "45",
+              "system": true
+            }
+          ],
+          "method": "POST",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"amount\": 0,\n  \"note\": \"Invalid amount\"\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": {
+          "id": "c152bf03-a2ce-40d6-987a-556d718afd58",
+          "status": "Bad Request",
+          "code": 400,
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Transfer-Encoding",
+              "value": "chunked"
+            },
+            {
+              "key": "Date",
+              "value": "Wed, 09 Dec 2026 15:27:27 GMT"
+            },
+            {
+              "key": "Connection",
+              "value": "close"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              116,
+              105,
+              109,
+              101,
+              115,
+              116,
+              97,
+              109,
+              112,
+              34,
+              58,
+              34,
+              50,
+              48,
+              50,
+              54,
+              45,
+              49,
+              50,
+              45,
+              48,
+              57,
+              84,
+              49,
+              53,
+              58,
+              50,
+              55,
+              58,
+              50,
+              55,
+              46,
+              56,
+              48,
+              57,
+              90,
+              34,
+              44,
+              34,
+              115,
+              116,
+              97,
+              116,
+              117,
+              115,
+              34,
+              58,
+              52,
+              48,
+              48,
+              44,
+              34,
+              101,
+              114,
+              114,
+              111,
+              114,
+              34,
+              58,
+              34,
+              66,
+              97,
+              100,
+              32,
+              82,
+              101,
+              113,
+              117,
+              101,
+              115,
+              116,
+              34,
+              44,
+              34,
+              112,
+              97,
+              116,
+              104,
+              34,
+              58,
+              34,
+              47,
+              118,
+              49,
+              47,
+              103,
+              111,
+              97,
+              108,
+              115,
+              47,
+              47,
+              99,
+              111,
+              110,
+              116,
+              114,
+              105,
+              98,
+              117,
+              116,
+              105,
+              111,
+              110,
+              115,
+              34,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 6,
+          "responseSize": 109
+        },
+        "id": "4c11fe68-a6c7-41f9-85c6-0a158c9138fc",
+        "assertions": [
+          {
+            "assertion": "HTTP 400",
+            "skipped": false
+          }
+        ]
+      },
+      {
+        "cursor": {
+          "ref": "a28b3c42-c06e-4ebb-9a53-6f383f30429e",
+          "length": 4,
+          "cycles": 1,
+          "position": 2,
+          "iteration": 0,
+          "httpRequestId": "3a7202f6-797f-4628-98a0-b4698d9eec30"
+        },
+        "item": {
+          "id": "d3ab55c5-6db0-4d4c-841b-d32f3b025aad",
+          "name": "03 — Довести цель до выполнения",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "{{goalId}}",
+                "contributions"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 100000,\n  \"note\": \"Достижение целевой суммы\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "dcbfe7ee-d3d8-4728-aaa2-b54f0c92019e",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                  "const d=pm.response.json();pm.test(\"Goal completed when target reached\",function(){pm.expect(d.goal.achieved).to.eql(true);pm.expect(d.goal.status).to.eql(\"COMPLETED\");pm.expect(Number(d.goal.savedAmount)).to.be.at.least(Number(d.goal.targetAmount));});"
+                ],
+                "_lastExecutionId": "44929327-43a6-473a-a049-a5102c251173"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "8080",
+            "path": [
+              "v1",
+              "goals",
+              "",
+              "contributions"
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6ImQxM2E2NWY2LTNlNGEtNDgxNy1hNTY1LTVmNDk1ZWE4MzE1OSIsImlhdCI6MTc5NjgzMDA0MiwiZXhwIjoxNzk2ODMzNjQyfQ.nOJ1uI_P3y9QHDThv0ZJ20dWf3GsGEweeNn9mgkNLlQ"
+            },
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "641e68b0-fd46-42e0-b7dd-8f80a262f433",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:8080",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            },
+            {
+              "key": "Content-Length",
+              "value": "82",
+              "system": true
+            }
+          ],
+          "method": "POST",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"amount\": 100000,\n  \"note\": \"Достижение целевой суммы\"\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": {
+          "id": "db67a188-edb4-4e40-9f31-93881de5338d",
+          "status": "Bad Request",
+          "code": 400,
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Transfer-Encoding",
+              "value": "chunked"
+            },
+            {
+              "key": "Date",
+              "value": "Wed, 09 Dec 2026 15:27:27 GMT"
+            },
+            {
+              "key": "Connection",
+              "value": "close"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              116,
+              105,
+              109,
+              101,
+              115,
+              116,
+              97,
+              109,
+              112,
+              34,
+              58,
+              34,
+              50,
+              48,
+              50,
+              54,
+              45,
+              49,
+              50,
+              45,
+              48,
+              57,
+              84,
+              49,
+              53,
+              58,
+              50,
+              55,
+              58,
+              50,
+              55,
+              46,
+              57,
+              48,
+              49,
+              90,
+              34,
+              44,
+              34,
+              115,
+              116,
+              97,
+              116,
+              117,
+              115,
+              34,
+              58,
+              52,
+              48,
+              48,
+              44,
+              34,
+              101,
+              114,
+              114,
+              111,
+              114,
+              34,
+              58,
+              34,
+              66,
+              97,
+              100,
+              32,
+              82,
+              101,
+              113,
+              117,
+              101,
+              115,
+              116,
+              34,
+              44,
+              34,
+              112,
+              97,
+              116,
+              104,
+              34,
+              58,
+              34,
+              47,
+              118,
+              49,
+              47,
+              103,
+              111,
+              97,
+              108,
+              115,
+              47,
+              47,
+              99,
+              111,
+              110,
+              116,
+              114,
+              105,
+              98,
+              117,
+              116,
+              105,
+              111,
+              110,
+              115,
+              34,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 5,
+          "responseSize": 109
+        },
+        "id": "d3ab55c5-6db0-4d4c-841b-d32f3b025aad",
+        "assertions": [
+          {
+            "assertion": "HTTP 201",
+            "skipped": false,
+            "error": {
+              "name": "AssertionError",
+              "index": 0,
+              "test": "HTTP 201",
+              "message": "expected response to have status code 201 but got 400",
+              "stack": "AssertionError: expected response to have status code 201 but got 400\n   at Object.eval sandbox-script.js:1:3)"
+            }
+          },
+          {
+            "assertion": "Goal completed when target reached",
+            "skipped": false,
+            "error": {
+              "name": "TypeError",
+              "index": 1,
+              "test": "Goal completed when target reached",
+              "message": "Cannot read properties of undefined (reading 'achieved')",
+              "stack": "TypeError: Cannot read properties of undefined (reading 'achieved')\n   at Object.eval sandbox-script.js:2:3)"
+            }
+          }
+        ]
+      },
+      {
+        "cursor": {
+          "ref": "66f34093-b7e9-4865-85de-f587c3d059c9",
+          "length": 4,
+          "cycles": 1,
+          "position": 3,
+          "iteration": 0,
+          "httpRequestId": "a1a393b0-a7c0-469e-83b7-10ec5f3da037"
+        },
+        "item": {
+          "id": "699f56b1-747d-4725-8ff2-4bf82659b800",
+          "name": "04 — Пополнение завершённой цели",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "{{goalId}}",
+                "contributions"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 1,\n  \"note\": \"Should be rejected\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "03d13286-2581-4e79-aa8d-0e322cb5d349",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+                ],
+                "_lastExecutionId": "4ab7e3b1-f084-4652-bc56-d220bb1271b0"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "8080",
+            "path": [
+              "v1",
+              "goals",
+              "",
+              "contributions"
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6ImQxM2E2NWY2LTNlNGEtNDgxNy1hNTY1LTVmNDk1ZWE4MzE1OSIsImlhdCI6MTc5NjgzMDA0MiwiZXhwIjoxNzk2ODMzNjQyfQ.nOJ1uI_P3y9QHDThv0ZJ20dWf3GsGEweeNn9mgkNLlQ"
+            },
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "5f22fd02-cdff-4203-9abc-05ec07b4253e",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:8080",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            },
+            {
+              "key": "Content-Length",
+              "value": "49",
+              "system": true
+            }
+          ],
+          "method": "POST",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"amount\": 1,\n  \"note\": \"Should be rejected\"\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": {
+          "id": "4c4ac967-0e43-4c1a-89ae-6f396403beb6",
+          "status": "Bad Request",
+          "code": 400,
+          "header": [
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Transfer-Encoding",
+              "value": "chunked"
+            },
+            {
+              "key": "Date",
+              "value": "Wed, 09 Dec 2026 15:27:27 GMT"
+            },
+            {
+              "key": "Connection",
+              "value": "close"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              116,
+              105,
+              109,
+              101,
+              115,
+              116,
+              97,
+              109,
+              112,
+              34,
+              58,
+              34,
+              50,
+              48,
+              50,
+              54,
+              45,
+              49,
+              50,
+              45,
+              48,
+              57,
+              84,
+              49,
+              53,
+              58,
+              50,
+              55,
+              58,
+              50,
+              55,
+              46,
+              57,
+              57,
+              51,
+              90,
+              34,
+              44,
+              34,
+              115,
+              116,
+              97,
+              116,
+              117,
+              115,
+              34,
+              58,
+              52,
+              48,
+              48,
+              44,
+              34,
+              101,
+              114,
+              114,
+              111,
+              114,
+              34,
+              58,
+              34,
+              66,
+              97,
+              100,
+              32,
+              82,
+              101,
+              113,
+              117,
+              101,
+              115,
+              116,
+              34,
+              44,
+              34,
+              112,
+              97,
+              116,
+              104,
+              34,
+              58,
+              34,
+              47,
+              118,
+              49,
+              47,
+              103,
+              111,
+              97,
+              108,
+              115,
+              47,
+              47,
+              99,
+              111,
+              110,
+              116,
+              114,
+              105,
+              98,
+              117,
+              116,
+              105,
+              111,
+              110,
+              115,
+              34,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 5,
+          "responseSize": 109
+        },
+        "id": "699f56b1-747d-4725-8ff2-4bf82659b800",
+        "assertions": [
+          {
+            "assertion": "HTTP 409",
+            "skipped": false,
+            "error": {
+              "name": "AssertionError",
+              "index": 0,
+              "test": "HTTP 409",
+              "message": "expected response to have status code 409 but got 400",
+              "stack": "AssertionError: expected response to have status code 409 but got 400\n   at Object.eval sandbox-script.js:1:4)"
+            }
+          }
+        ]
+      }
+    ],
+    "transfers": {
+      "responseTotal": 436
+    },
+    "failures": [
+      {
+        "error": {
+          "name": "AssertionError",
+          "index": 0,
+          "test": "HTTP 201",
+          "message": "expected response to have status code 201 but got 400",
+          "stack": "AssertionError: expected response to have status code 201 but got 400\n   at Object.eval sandbox-script.js:1:1)",
+          "checksum": "52e5618643d784cb1fd8453ed35d053b",
+          "id": "887164ed-f1cf-4f1d-8707-9e7fda1bbc8c",
+          "timestamp": 1796830047723,
+          "stacktrace": [
+            {
+              "fileName": "sandbox-script.js",
+              "lineNumber": 1,
+              "functionName": "Object.eval",
+              "typeName": "Object",
+              "methodName": "eval",
+              "columnNumber": 1,
+              "native": false
+            }
+          ]
+        },
+        "at": "assertion:0 in test-script",
+        "source": {
+          "id": "1613099e-2c79-4179-89d6-248425ca0e32",
+          "name": "01 — Малое пополнение",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "{{goalId}}",
+                "contributions"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "559cc33a-5276-47c7-8ec4-8cec39a3b9ec",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                  "const d=pm.response.json();pm.test(\"Contribution and updated goal returned\",function(){pm.expect(d.contribution.id).to.be.a(\"string\");pm.expect(Number(d.contribution.amount)).to.eql(1);pm.expect(d.goal.id).to.eql(pm.environment.get(\"goalId\"));});",
+                  "pm.environment.set(\"contributionId\",d.contribution.id);"
+                ],
+                "_lastExecutionId": "f1a55ffe-18c9-4e2c-a2ec-6691ba0fb195"
+              }
+            }
+          ]
+        },
+        "parent": {
+          "_": {
+            "postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42"
+          },
+          "item": [
+            {
+              "id": "1613099e-2c79-4179-89d6-248425ca0e32",
+              "name": "01 — Малое пополнение",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "559cc33a-5276-47c7-8ec4-8cec39a3b9ec",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                      "const d=pm.response.json();pm.test(\"Contribution and updated goal returned\",function(){pm.expect(d.contribution.id).to.be.a(\"string\");pm.expect(Number(d.contribution.amount)).to.eql(1);pm.expect(d.goal.id).to.eql(pm.environment.get(\"goalId\"));});",
+                      "pm.environment.set(\"contributionId\",d.contribution.id);"
+                    ],
+                    "_lastExecutionId": "f1a55ffe-18c9-4e2c-a2ec-6691ba0fb195"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "4c11fe68-a6c7-41f9-85c6-0a158c9138fc",
+              "name": "02 — Некорректная сумма",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 0,\n  \"note\": \"Invalid amount\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "02692a86-d9bb-422e-9985-12744eacca62",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                    ],
+                    "_lastExecutionId": "11b543ed-f5c8-4b1b-a20a-7f417c85672e"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "d3ab55c5-6db0-4d4c-841b-d32f3b025aad",
+              "name": "03 — Довести цель до выполнения",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 100000,\n  \"note\": \"Достижение целевой суммы\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "dcbfe7ee-d3d8-4728-aaa2-b54f0c92019e",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                      "const d=pm.response.json();pm.test(\"Goal completed when target reached\",function(){pm.expect(d.goal.achieved).to.eql(true);pm.expect(d.goal.status).to.eql(\"COMPLETED\");pm.expect(Number(d.goal.savedAmount)).to.be.at.least(Number(d.goal.targetAmount));});"
+                    ],
+                    "_lastExecutionId": "44929327-43a6-473a-a049-a5102c251173"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "699f56b1-747d-4725-8ff2-4bf82659b800",
+              "name": "04 — Пополнение завершённой цели",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1,\n  \"note\": \"Should be rejected\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "03d13286-2581-4e79-aa8d-0e322cb5d349",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+                    ],
+                    "_lastExecutionId": "4ab7e3b1-f084-4652-bc56-d220bb1271b0"
+                  }
+                }
+              ]
+            }
+          ],
+          "event": [],
+          "variable": [
+            {
+              "type": "any",
+              "value": "http://localhost:8080",
+              "key": "baseUrl"
+            },
+            {
+              "type": "any",
+              "value": "http://localhost:8081",
+              "key": "sameBankBaseUrl"
+            }
+          ],
+          "info": {
+            "_postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42",
+            "name": "07 — POST /v1/goals/{goalId}/contributions",
+            "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+            "description": {
+              "content": "Последовательный сценарий накопления: создать взнос, проверить валидацию, достичь целевой суммы и проверить запрет дальнейшего пополнения. Перед запуском сначала выполните коллекцию 04 — POST /v1/goals, чтобы получить свежий goalId.\n\nВажно: третья операция завершает цель. Для повторного прогона сначала повторно выполните коллекцию создания цели и получите новый goalId.",
+              "type": "text/plain"
+            }
+          }
+        },
+        "cursor": {
+          "position": 0,
+          "iteration": 0,
+          "length": 4,
+          "cycles": 1,
+          "empty": false,
+          "eof": false,
+          "bof": true,
+          "cr": false,
+          "ref": "08cf4bfa-8884-4f3a-a3ba-9401d09bbbc3",
+          "httpRequestId": "834e6424-27c1-4e70-82a3-ec63d25b38f5",
+          "scriptId": "559cc33a-5276-47c7-8ec4-8cec39a3b9ec",
+          "execution": "f1a55ffe-18c9-4e2c-a2ec-6691ba0fb195"
+        }
+      },
+      {
+        "error": {
+          "name": "TypeError",
+          "index": 1,
+          "test": "Contribution and updated goal returned",
+          "message": "Cannot read properties of undefined (reading 'id')",
+          "stack": "TypeError: Cannot read properties of undefined (reading 'id')\n   at Object.eval sandbox-script.js:2:1)",
+          "checksum": "82a11f6173503bb056fb2642f16d4238",
+          "id": "733b8ea4-9ace-4c26-96e8-55e51575bb40",
+          "timestamp": 1796830047724,
+          "stacktrace": [
+            {
+              "fileName": "sandbox-script.js",
+              "lineNumber": 2,
+              "functionName": "Object.eval",
+              "typeName": "Object",
+              "methodName": "eval",
+              "columnNumber": 1,
+              "native": false
+            }
+          ]
+        },
+        "at": "assertion:1 in test-script",
+        "source": {
+          "id": "1613099e-2c79-4179-89d6-248425ca0e32",
+          "name": "01 — Малое пополнение",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "{{goalId}}",
+                "contributions"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "559cc33a-5276-47c7-8ec4-8cec39a3b9ec",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                  "const d=pm.response.json();pm.test(\"Contribution and updated goal returned\",function(){pm.expect(d.contribution.id).to.be.a(\"string\");pm.expect(Number(d.contribution.amount)).to.eql(1);pm.expect(d.goal.id).to.eql(pm.environment.get(\"goalId\"));});",
+                  "pm.environment.set(\"contributionId\",d.contribution.id);"
+                ],
+                "_lastExecutionId": "f1a55ffe-18c9-4e2c-a2ec-6691ba0fb195"
+              }
+            }
+          ]
+        },
+        "parent": {
+          "_": {
+            "postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42"
+          },
+          "item": [
+            {
+              "id": "1613099e-2c79-4179-89d6-248425ca0e32",
+              "name": "01 — Малое пополнение",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "559cc33a-5276-47c7-8ec4-8cec39a3b9ec",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                      "const d=pm.response.json();pm.test(\"Contribution and updated goal returned\",function(){pm.expect(d.contribution.id).to.be.a(\"string\");pm.expect(Number(d.contribution.amount)).to.eql(1);pm.expect(d.goal.id).to.eql(pm.environment.get(\"goalId\"));});",
+                      "pm.environment.set(\"contributionId\",d.contribution.id);"
+                    ],
+                    "_lastExecutionId": "f1a55ffe-18c9-4e2c-a2ec-6691ba0fb195"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "4c11fe68-a6c7-41f9-85c6-0a158c9138fc",
+              "name": "02 — Некорректная сумма",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 0,\n  \"note\": \"Invalid amount\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "02692a86-d9bb-422e-9985-12744eacca62",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                    ],
+                    "_lastExecutionId": "11b543ed-f5c8-4b1b-a20a-7f417c85672e"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "d3ab55c5-6db0-4d4c-841b-d32f3b025aad",
+              "name": "03 — Довести цель до выполнения",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 100000,\n  \"note\": \"Достижение целевой суммы\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "dcbfe7ee-d3d8-4728-aaa2-b54f0c92019e",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                      "const d=pm.response.json();pm.test(\"Goal completed when target reached\",function(){pm.expect(d.goal.achieved).to.eql(true);pm.expect(d.goal.status).to.eql(\"COMPLETED\");pm.expect(Number(d.goal.savedAmount)).to.be.at.least(Number(d.goal.targetAmount));});"
+                    ],
+                    "_lastExecutionId": "44929327-43a6-473a-a049-a5102c251173"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "699f56b1-747d-4725-8ff2-4bf82659b800",
+              "name": "04 — Пополнение завершённой цели",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1,\n  \"note\": \"Should be rejected\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "03d13286-2581-4e79-aa8d-0e322cb5d349",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+                    ],
+                    "_lastExecutionId": "4ab7e3b1-f084-4652-bc56-d220bb1271b0"
+                  }
+                }
+              ]
+            }
+          ],
+          "event": [],
+          "variable": [
+            {
+              "type": "any",
+              "value": "http://localhost:8080",
+              "key": "baseUrl"
+            },
+            {
+              "type": "any",
+              "value": "http://localhost:8081",
+              "key": "sameBankBaseUrl"
+            }
+          ],
+          "info": {
+            "_postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42",
+            "name": "07 — POST /v1/goals/{goalId}/contributions",
+            "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+            "description": {
+              "content": "Последовательный сценарий накопления: создать взнос, проверить валидацию, достичь целевой суммы и проверить запрет дальнейшего пополнения. Перед запуском сначала выполните коллекцию 04 — POST /v1/goals, чтобы получить свежий goalId.\n\nВажно: третья операция завершает цель. Для повторного прогона сначала повторно выполните коллекцию создания цели и получите новый goalId.",
+              "type": "text/plain"
+            }
+          }
+        },
+        "cursor": {
+          "position": 0,
+          "iteration": 0,
+          "length": 4,
+          "cycles": 1,
+          "empty": false,
+          "eof": false,
+          "bof": true,
+          "cr": false,
+          "ref": "08cf4bfa-8884-4f3a-a3ba-9401d09bbbc3",
+          "httpRequestId": "834e6424-27c1-4e70-82a3-ec63d25b38f5",
+          "scriptId": "559cc33a-5276-47c7-8ec4-8cec39a3b9ec",
+          "execution": "f1a55ffe-18c9-4e2c-a2ec-6691ba0fb195"
+        }
+      },
+      {
+        "error": {
+          "type": "Error",
+          "name": "TypeError",
+          "message": "Cannot read properties of undefined (reading 'id')",
+          "checksum": "7968b7e0e6adfbc32cfd96627c083201",
+          "id": "82b35a73-4ba2-4b2b-b7d5-391d0ad305b2",
+          "timestamp": 1796830047726,
+          "stacktrace": []
+        },
+        "at": "test-script",
+        "source": {
+          "id": "1613099e-2c79-4179-89d6-248425ca0e32",
+          "name": "01 — Малое пополнение",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "{{goalId}}",
+                "contributions"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "559cc33a-5276-47c7-8ec4-8cec39a3b9ec",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                  "const d=pm.response.json();pm.test(\"Contribution and updated goal returned\",function(){pm.expect(d.contribution.id).to.be.a(\"string\");pm.expect(Number(d.contribution.amount)).to.eql(1);pm.expect(d.goal.id).to.eql(pm.environment.get(\"goalId\"));});",
+                  "pm.environment.set(\"contributionId\",d.contribution.id);"
+                ],
+                "_lastExecutionId": "f1a55ffe-18c9-4e2c-a2ec-6691ba0fb195"
+              }
+            }
+          ]
+        },
+        "parent": {
+          "_": {
+            "postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42"
+          },
+          "item": [
+            {
+              "id": "1613099e-2c79-4179-89d6-248425ca0e32",
+              "name": "01 — Малое пополнение",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "559cc33a-5276-47c7-8ec4-8cec39a3b9ec",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                      "const d=pm.response.json();pm.test(\"Contribution and updated goal returned\",function(){pm.expect(d.contribution.id).to.be.a(\"string\");pm.expect(Number(d.contribution.amount)).to.eql(1);pm.expect(d.goal.id).to.eql(pm.environment.get(\"goalId\"));});",
+                      "pm.environment.set(\"contributionId\",d.contribution.id);"
+                    ],
+                    "_lastExecutionId": "f1a55ffe-18c9-4e2c-a2ec-6691ba0fb195"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "4c11fe68-a6c7-41f9-85c6-0a158c9138fc",
+              "name": "02 — Некорректная сумма",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 0,\n  \"note\": \"Invalid amount\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "02692a86-d9bb-422e-9985-12744eacca62",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                    ],
+                    "_lastExecutionId": "11b543ed-f5c8-4b1b-a20a-7f417c85672e"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "d3ab55c5-6db0-4d4c-841b-d32f3b025aad",
+              "name": "03 — Довести цель до выполнения",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 100000,\n  \"note\": \"Достижение целевой суммы\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "dcbfe7ee-d3d8-4728-aaa2-b54f0c92019e",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                      "const d=pm.response.json();pm.test(\"Goal completed when target reached\",function(){pm.expect(d.goal.achieved).to.eql(true);pm.expect(d.goal.status).to.eql(\"COMPLETED\");pm.expect(Number(d.goal.savedAmount)).to.be.at.least(Number(d.goal.targetAmount));});"
+                    ],
+                    "_lastExecutionId": "44929327-43a6-473a-a049-a5102c251173"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "699f56b1-747d-4725-8ff2-4bf82659b800",
+              "name": "04 — Пополнение завершённой цели",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1,\n  \"note\": \"Should be rejected\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "03d13286-2581-4e79-aa8d-0e322cb5d349",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+                    ],
+                    "_lastExecutionId": "4ab7e3b1-f084-4652-bc56-d220bb1271b0"
+                  }
+                }
+              ]
+            }
+          ],
+          "event": [],
+          "variable": [
+            {
+              "type": "any",
+              "value": "http://localhost:8080",
+              "key": "baseUrl"
+            },
+            {
+              "type": "any",
+              "value": "http://localhost:8081",
+              "key": "sameBankBaseUrl"
+            }
+          ],
+          "info": {
+            "_postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42",
+            "name": "07 — POST /v1/goals/{goalId}/contributions",
+            "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+            "description": {
+              "content": "Последовательный сценарий накопления: создать взнос, проверить валидацию, достичь целевой суммы и проверить запрет дальнейшего пополнения. Перед запуском сначала выполните коллекцию 04 — POST /v1/goals, чтобы получить свежий goalId.\n\nВажно: третья операция завершает цель. Для повторного прогона сначала повторно выполните коллекцию создания цели и получите новый goalId.",
+              "type": "text/plain"
+            }
+          }
+        },
+        "cursor": {
+          "position": 0,
+          "iteration": 0,
+          "length": 4,
+          "cycles": 1,
+          "empty": false,
+          "eof": false,
+          "bof": true,
+          "cr": false,
+          "ref": "08cf4bfa-8884-4f3a-a3ba-9401d09bbbc3",
+          "httpRequestId": "834e6424-27c1-4e70-82a3-ec63d25b38f5",
+          "scriptId": "559cc33a-5276-47c7-8ec4-8cec39a3b9ec"
+        }
+      },
+      {
+        "error": {
+          "name": "AssertionError",
+          "index": 0,
+          "test": "HTTP 201",
+          "message": "expected response to have status code 201 but got 400",
+          "stack": "AssertionError: expected response to have status code 201 but got 400\n   at Object.eval sandbox-script.js:1:3)",
+          "checksum": "34ae7a7241045f520dda917ebb789118",
+          "id": "e067a930-de4d-4437-bfbf-8c33796c7af9",
+          "timestamp": 1796830047915,
+          "stacktrace": [
+            {
+              "fileName": "sandbox-script.js",
+              "lineNumber": 1,
+              "functionName": "Object.eval",
+              "typeName": "Object",
+              "methodName": "eval",
+              "columnNumber": 3,
+              "native": false
+            }
+          ]
+        },
+        "at": "assertion:0 in test-script",
+        "source": {
+          "id": "d3ab55c5-6db0-4d4c-841b-d32f3b025aad",
+          "name": "03 — Довести цель до выполнения",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "{{goalId}}",
+                "contributions"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 100000,\n  \"note\": \"Достижение целевой суммы\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "dcbfe7ee-d3d8-4728-aaa2-b54f0c92019e",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                  "const d=pm.response.json();pm.test(\"Goal completed when target reached\",function(){pm.expect(d.goal.achieved).to.eql(true);pm.expect(d.goal.status).to.eql(\"COMPLETED\");pm.expect(Number(d.goal.savedAmount)).to.be.at.least(Number(d.goal.targetAmount));});"
+                ],
+                "_lastExecutionId": "44929327-43a6-473a-a049-a5102c251173"
+              }
+            }
+          ]
+        },
+        "parent": {
+          "_": {
+            "postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42"
+          },
+          "item": [
+            {
+              "id": "1613099e-2c79-4179-89d6-248425ca0e32",
+              "name": "01 — Малое пополнение",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "559cc33a-5276-47c7-8ec4-8cec39a3b9ec",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                      "const d=pm.response.json();pm.test(\"Contribution and updated goal returned\",function(){pm.expect(d.contribution.id).to.be.a(\"string\");pm.expect(Number(d.contribution.amount)).to.eql(1);pm.expect(d.goal.id).to.eql(pm.environment.get(\"goalId\"));});",
+                      "pm.environment.set(\"contributionId\",d.contribution.id);"
+                    ],
+                    "_lastExecutionId": "f1a55ffe-18c9-4e2c-a2ec-6691ba0fb195"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "4c11fe68-a6c7-41f9-85c6-0a158c9138fc",
+              "name": "02 — Некорректная сумма",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 0,\n  \"note\": \"Invalid amount\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "02692a86-d9bb-422e-9985-12744eacca62",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                    ],
+                    "_lastExecutionId": "11b543ed-f5c8-4b1b-a20a-7f417c85672e"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "d3ab55c5-6db0-4d4c-841b-d32f3b025aad",
+              "name": "03 — Довести цель до выполнения",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 100000,\n  \"note\": \"Достижение целевой суммы\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "dcbfe7ee-d3d8-4728-aaa2-b54f0c92019e",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                      "const d=pm.response.json();pm.test(\"Goal completed when target reached\",function(){pm.expect(d.goal.achieved).to.eql(true);pm.expect(d.goal.status).to.eql(\"COMPLETED\");pm.expect(Number(d.goal.savedAmount)).to.be.at.least(Number(d.goal.targetAmount));});"
+                    ],
+                    "_lastExecutionId": "44929327-43a6-473a-a049-a5102c251173"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "699f56b1-747d-4725-8ff2-4bf82659b800",
+              "name": "04 — Пополнение завершённой цели",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1,\n  \"note\": \"Should be rejected\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "03d13286-2581-4e79-aa8d-0e322cb5d349",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+                    ],
+                    "_lastExecutionId": "4ab7e3b1-f084-4652-bc56-d220bb1271b0"
+                  }
+                }
+              ]
+            }
+          ],
+          "event": [],
+          "variable": [
+            {
+              "type": "any",
+              "value": "http://localhost:8080",
+              "key": "baseUrl"
+            },
+            {
+              "type": "any",
+              "value": "http://localhost:8081",
+              "key": "sameBankBaseUrl"
+            }
+          ],
+          "info": {
+            "_postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42",
+            "name": "07 — POST /v1/goals/{goalId}/contributions",
+            "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+            "description": {
+              "content": "Последовательный сценарий накопления: создать взнос, проверить валидацию, достичь целевой суммы и проверить запрет дальнейшего пополнения. Перед запуском сначала выполните коллекцию 04 — POST /v1/goals, чтобы получить свежий goalId.\n\nВажно: третья операция завершает цель. Для повторного прогона сначала повторно выполните коллекцию создания цели и получите новый goalId.",
+              "type": "text/plain"
+            }
+          }
+        },
+        "cursor": {
+          "ref": "a28b3c42-c06e-4ebb-9a53-6f383f30429e",
+          "length": 4,
+          "cycles": 1,
+          "position": 2,
+          "iteration": 0,
+          "httpRequestId": "3a7202f6-797f-4628-98a0-b4698d9eec30",
+          "scriptId": "dcbfe7ee-d3d8-4728-aaa2-b54f0c92019e",
+          "execution": "44929327-43a6-473a-a049-a5102c251173"
+        }
+      },
+      {
+        "error": {
+          "name": "TypeError",
+          "index": 1,
+          "test": "Goal completed when target reached",
+          "message": "Cannot read properties of undefined (reading 'achieved')",
+          "stack": "TypeError: Cannot read properties of undefined (reading 'achieved')\n   at Object.eval sandbox-script.js:2:3)",
+          "checksum": "dd9c5fe41f9a4dac48fc3cec4ece8b03",
+          "id": "fb5c157d-ace3-4f3f-add6-fb48922d7cf4",
+          "timestamp": 1796830047915,
+          "stacktrace": [
+            {
+              "fileName": "sandbox-script.js",
+              "lineNumber": 2,
+              "functionName": "Object.eval",
+              "typeName": "Object",
+              "methodName": "eval",
+              "columnNumber": 3,
+              "native": false
+            }
+          ]
+        },
+        "at": "assertion:1 in test-script",
+        "source": {
+          "id": "d3ab55c5-6db0-4d4c-841b-d32f3b025aad",
+          "name": "03 — Довести цель до выполнения",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "{{goalId}}",
+                "contributions"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 100000,\n  \"note\": \"Достижение целевой суммы\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "dcbfe7ee-d3d8-4728-aaa2-b54f0c92019e",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                  "const d=pm.response.json();pm.test(\"Goal completed when target reached\",function(){pm.expect(d.goal.achieved).to.eql(true);pm.expect(d.goal.status).to.eql(\"COMPLETED\");pm.expect(Number(d.goal.savedAmount)).to.be.at.least(Number(d.goal.targetAmount));});"
+                ],
+                "_lastExecutionId": "44929327-43a6-473a-a049-a5102c251173"
+              }
+            }
+          ]
+        },
+        "parent": {
+          "_": {
+            "postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42"
+          },
+          "item": [
+            {
+              "id": "1613099e-2c79-4179-89d6-248425ca0e32",
+              "name": "01 — Малое пополнение",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "559cc33a-5276-47c7-8ec4-8cec39a3b9ec",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                      "const d=pm.response.json();pm.test(\"Contribution and updated goal returned\",function(){pm.expect(d.contribution.id).to.be.a(\"string\");pm.expect(Number(d.contribution.amount)).to.eql(1);pm.expect(d.goal.id).to.eql(pm.environment.get(\"goalId\"));});",
+                      "pm.environment.set(\"contributionId\",d.contribution.id);"
+                    ],
+                    "_lastExecutionId": "f1a55ffe-18c9-4e2c-a2ec-6691ba0fb195"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "4c11fe68-a6c7-41f9-85c6-0a158c9138fc",
+              "name": "02 — Некорректная сумма",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 0,\n  \"note\": \"Invalid amount\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "02692a86-d9bb-422e-9985-12744eacca62",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                    ],
+                    "_lastExecutionId": "11b543ed-f5c8-4b1b-a20a-7f417c85672e"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "d3ab55c5-6db0-4d4c-841b-d32f3b025aad",
+              "name": "03 — Довести цель до выполнения",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 100000,\n  \"note\": \"Достижение целевой суммы\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "dcbfe7ee-d3d8-4728-aaa2-b54f0c92019e",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                      "const d=pm.response.json();pm.test(\"Goal completed when target reached\",function(){pm.expect(d.goal.achieved).to.eql(true);pm.expect(d.goal.status).to.eql(\"COMPLETED\");pm.expect(Number(d.goal.savedAmount)).to.be.at.least(Number(d.goal.targetAmount));});"
+                    ],
+                    "_lastExecutionId": "44929327-43a6-473a-a049-a5102c251173"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "699f56b1-747d-4725-8ff2-4bf82659b800",
+              "name": "04 — Пополнение завершённой цели",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1,\n  \"note\": \"Should be rejected\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "03d13286-2581-4e79-aa8d-0e322cb5d349",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+                    ],
+                    "_lastExecutionId": "4ab7e3b1-f084-4652-bc56-d220bb1271b0"
+                  }
+                }
+              ]
+            }
+          ],
+          "event": [],
+          "variable": [
+            {
+              "type": "any",
+              "value": "http://localhost:8080",
+              "key": "baseUrl"
+            },
+            {
+              "type": "any",
+              "value": "http://localhost:8081",
+              "key": "sameBankBaseUrl"
+            }
+          ],
+          "info": {
+            "_postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42",
+            "name": "07 — POST /v1/goals/{goalId}/contributions",
+            "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+            "description": {
+              "content": "Последовательный сценарий накопления: создать взнос, проверить валидацию, достичь целевой суммы и проверить запрет дальнейшего пополнения. Перед запуском сначала выполните коллекцию 04 — POST /v1/goals, чтобы получить свежий goalId.\n\nВажно: третья операция завершает цель. Для повторного прогона сначала повторно выполните коллекцию создания цели и получите новый goalId.",
+              "type": "text/plain"
+            }
+          }
+        },
+        "cursor": {
+          "ref": "a28b3c42-c06e-4ebb-9a53-6f383f30429e",
+          "length": 4,
+          "cycles": 1,
+          "position": 2,
+          "iteration": 0,
+          "httpRequestId": "3a7202f6-797f-4628-98a0-b4698d9eec30",
+          "scriptId": "dcbfe7ee-d3d8-4728-aaa2-b54f0c92019e",
+          "execution": "44929327-43a6-473a-a049-a5102c251173"
+        }
+      },
+      {
+        "error": {
+          "name": "AssertionError",
+          "index": 0,
+          "test": "HTTP 409",
+          "message": "expected response to have status code 409 but got 400",
+          "stack": "AssertionError: expected response to have status code 409 but got 400\n   at Object.eval sandbox-script.js:1:4)",
+          "checksum": "071f2537427c59ce96801e59ea21b074",
+          "id": "525618f6-6259-4f9b-8fc1-0edc3a8fcd80",
+          "timestamp": 1796830048007,
+          "stacktrace": [
+            {
+              "fileName": "sandbox-script.js",
+              "lineNumber": 1,
+              "functionName": "Object.eval",
+              "typeName": "Object",
+              "methodName": "eval",
+              "columnNumber": 4,
+              "native": false
+            }
+          ]
+        },
+        "at": "assertion:0 in test-script",
+        "source": {
+          "id": "699f56b1-747d-4725-8ff2-4bf82659b800",
+          "name": "04 — Пополнение завершённой цели",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "goals",
+                "{{goalId}}",
+                "contributions"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "POST",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": 1,\n  \"note\": \"Should be rejected\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "03d13286-2581-4e79-aa8d-0e322cb5d349",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+                ],
+                "_lastExecutionId": "4ab7e3b1-f084-4652-bc56-d220bb1271b0"
+              }
+            }
+          ]
+        },
+        "parent": {
+          "_": {
+            "postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42"
+          },
+          "item": [
+            {
+              "id": "1613099e-2c79-4179-89d6-248425ca0e32",
+              "name": "01 — Малое пополнение",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "559cc33a-5276-47c7-8ec4-8cec39a3b9ec",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                      "const d=pm.response.json();pm.test(\"Contribution and updated goal returned\",function(){pm.expect(d.contribution.id).to.be.a(\"string\");pm.expect(Number(d.contribution.amount)).to.eql(1);pm.expect(d.goal.id).to.eql(pm.environment.get(\"goalId\"));});",
+                      "pm.environment.set(\"contributionId\",d.contribution.id);"
+                    ],
+                    "_lastExecutionId": "f1a55ffe-18c9-4e2c-a2ec-6691ba0fb195"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "4c11fe68-a6c7-41f9-85c6-0a158c9138fc",
+              "name": "02 — Некорректная сумма",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 0,\n  \"note\": \"Invalid amount\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "02692a86-d9bb-422e-9985-12744eacca62",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                    ],
+                    "_lastExecutionId": "11b543ed-f5c8-4b1b-a20a-7f417c85672e"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "d3ab55c5-6db0-4d4c-841b-d32f3b025aad",
+              "name": "03 — Довести цель до выполнения",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 100000,\n  \"note\": \"Достижение целевой суммы\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "dcbfe7ee-d3d8-4728-aaa2-b54f0c92019e",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+                      "const d=pm.response.json();pm.test(\"Goal completed when target reached\",function(){pm.expect(d.goal.achieved).to.eql(true);pm.expect(d.goal.status).to.eql(\"COMPLETED\");pm.expect(Number(d.goal.savedAmount)).to.be.at.least(Number(d.goal.targetAmount));});"
+                    ],
+                    "_lastExecutionId": "44929327-43a6-473a-a049-a5102c251173"
+                  }
+                }
+              ]
+            },
+            {
+              "id": "699f56b1-747d-4725-8ff2-4bf82659b800",
+              "name": "04 — Пополнение завершённой цели",
+              "request": {
+                "url": {
+                  "path": [
+                    "v1",
+                    "goals",
+                    "{{goalId}}",
+                    "contributions"
+                  ],
+                  "host": [
+                    "{{baseUrl}}"
+                  ],
+                  "query": [],
+                  "variable": []
+                },
+                "header": [
+                  {
+                    "key": "Accept",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "method": "POST",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"amount\": 1,\n  \"note\": \"Should be rejected\"\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              },
+              "response": [],
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "id": "03d13286-2581-4e79-aa8d-0e322cb5d349",
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+                    ],
+                    "_lastExecutionId": "4ab7e3b1-f084-4652-bc56-d220bb1271b0"
+                  }
+                }
+              ]
+            }
+          ],
+          "event": [],
+          "variable": [
+            {
+              "type": "any",
+              "value": "http://localhost:8080",
+              "key": "baseUrl"
+            },
+            {
+              "type": "any",
+              "value": "http://localhost:8081",
+              "key": "sameBankBaseUrl"
+            }
+          ],
+          "info": {
+            "_postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42",
+            "name": "07 — POST /v1/goals/{goalId}/contributions",
+            "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+            "description": {
+              "content": "Последовательный сценарий накопления: создать взнос, проверить валидацию, достичь целевой суммы и проверить запрет дальнейшего пополнения. Перед запуском сначала выполните коллекцию 04 — POST /v1/goals, чтобы получить свежий goalId.\n\nВажно: третья операция завершает цель. Для повторного прогона сначала повторно выполните коллекцию создания цели и получите новый goalId.",
+              "type": "text/plain"
+            }
+          }
+        },
+        "cursor": {
+          "ref": "66f34093-b7e9-4865-85de-f587c3d059c9",
+          "length": 4,
+          "cycles": 1,
+          "position": 3,
+          "iteration": 0,
+          "httpRequestId": "a1a393b0-a7c0-469e-83b7-10ec5f3da037",
+          "scriptId": "03d13286-2581-4e79-aa8d-0e322cb5d349",
+          "execution": "4ab7e3b1-f084-4652-bc56-d220bb1271b0"
+        }
+      }
+    ],
+    "error": null
+  }
+}

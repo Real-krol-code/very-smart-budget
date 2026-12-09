@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="16 — POST Same Bank /test/users/{externalUserId}/transactions" tests="4" time="0.030">
+  <testsuite name="01 — Добавить операцию" id="549a8fc5-5602-4a90-812f-3c790daa9d88" timestamp="2026-12-09T15:27:35.705Z" tests="1" failures="0" errors="0" time="0.019">
+    <testcase name="HTTP 200" time="0.019" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Повторная отправка того же payload" id="d030ac55-3927-45ba-9504-a1a21c5a342a" timestamp="2026-12-09T15:27:35.705Z" tests="1" failures="0" errors="0" time="0.004">
+    <testcase name="HTTP 200" time="0.004" classname="02Payload"/>
+  </testsuite>
+  <testsuite name="03 — Upsert с тем же id и другой суммой" id="84174123-d933-4e18-a50c-5186df238e95" timestamp="2026-12-09T15:27:35.705Z" tests="2" failures="0" errors="0" time="0.004">
+    <testcase name="HTTP 200" time="0.004" classname="03UpsertId"/>
+    <testcase name="Updated upsert is visible in GET result" time="0.004" classname="03UpsertId"/>
+  </testsuite>
+  <testsuite name="04 — Без service token" id="27a0a006-6187-4abb-b230-14d564a92e37" timestamp="2026-12-09T15:27:35.705Z" tests="1" failures="0" errors="0" time="0.003">
+    <testcase name="HTTP 401" time="0.003" classname="04ServiceToken"/>
+  </testsuite>
+</testsuites>

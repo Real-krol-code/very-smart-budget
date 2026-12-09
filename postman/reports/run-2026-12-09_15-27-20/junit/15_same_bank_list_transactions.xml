@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="15 — GET Same Bank /v1/users/{externalUserId}/transactions" tests="4" time="0.034">
+  <testsuite name="01 — Первая страница" id="0b44f72f-80b4-4663-b1a3-9ca565e23a5f" timestamp="2026-12-09T15:27:34.858Z" tests="2" failures="0" errors="0" time="0.020">
+    <testcase name="HTTP 200" time="0.020" classname="01"/>
+    <testcase name="First page and cursor" time="0.020" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Следующая страница" id="9c8b1598-7663-4f06-9911-4d40a383c38f" timestamp="2026-12-09T15:27:34.858Z" tests="2" failures="0" errors="0" time="0.005">
+    <testcase name="HTTP 200" time="0.005" classname="02"/>
+    <testcase name="Cursor moves to another page" time="0.005" classname="02"/>
+  </testsuite>
+  <testsuite name="03 — Некорректный month" id="eed19361-7cd0-4102-83d4-6401f135c566" timestamp="2026-12-09T15:27:34.858Z" tests="1" failures="0" errors="0" time="0.005">
+    <testcase name="HTTP 400" time="0.005" classname="03Month"/>
+  </testsuite>
+  <testsuite name="04 — Без service token" id="52ded4b5-04e3-4ef5-99f8-e43369b466a1" timestamp="2026-12-09T15:27:34.858Z" tests="1" failures="0" errors="0" time="0.004">
+    <testcase name="HTTP 401" time="0.004" classname="04ServiceToken"/>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="07 — POST /v1/goals/{goalId}/contributions" tests="4" time="0.062">
+  <testsuite name="01 — Малое пополнение" id="752344a6-a3ad-400c-a65a-aea5e1e85c10" timestamp="2026-12-09T16:14:46.024Z" tests="2" failures="0" errors="0" time="0.033">
+    <testcase name="HTTP 201" time="0.033" classname="01"/>
+    <testcase name="Contribution and updated goal returned" time="0.033" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Некорректная сумма" id="566c559d-bc9c-437c-acf3-95ff56f3c7e9" timestamp="2026-12-09T16:14:46.024Z" tests="1" failures="0" errors="0" time="0.007">
+    <testcase name="HTTP 400" time="0.007" classname="02"/>
+  </testsuite>
+  <testsuite name="03 — Довести цель до выполнения" id="940fa8a1-911b-4fcc-9ebc-b63f8f25ca28" timestamp="2026-12-09T16:14:46.024Z" tests="2" failures="0" errors="0" time="0.012">
+    <testcase name="HTTP 201" time="0.012" classname="03"/>
+    <testcase name="Goal completed when target reached" time="0.012" classname="03"/>
+  </testsuite>
+  <testsuite name="04 — Пополнение завершённой цели" id="9a2fbf98-65a0-4b57-a264-ffd874ba87a6" timestamp="2026-12-09T16:14:46.024Z" tests="1" failures="0" errors="0" time="0.010">
+    <testcase name="HTTP 409" time="0.010" classname="04"/>
+  </testsuite>
+</testsuites>

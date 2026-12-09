@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Postman E2E — PASS — Finance App</title>
+<style>
+:root {
+  --bg: #f6f7f9; --card: #ffffff; --ink: #16181d; --muted: #6b7280;
+  --line: #e5e7eb; --pass: #15803d; --pass-bg: #dcfce7; --fail: #b91c1c;
+  --fail-bg: #fee2e2; --error: #b45309; --error-bg: #fef3c7; --skip: #4b5563;
+  --skip-bg: #e5e7eb; --accent: #1d4ed8;
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+}
+.wrap { max-width: 1280px; margin: 0 auto; padding: 28px 20px 64px; }
+header.hero { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; justify-content: space-between; }
+h1 { margin: 0 0 4px; font-size: 24px; letter-spacing: -0.02em; }
+.sub { color: var(--muted); font-size: 13px; }
+.badge {
+  display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px;
+  font-weight: 700; font-size: 14px; letter-spacing: .04em; white-space: nowrap;
+}
+.badge.PASS { background: var(--pass-bg); color: var(--pass); }
+.badge.FAIL { background: var(--fail-bg); color: var(--fail); }
+.badge.ERROR { background: var(--error-bg); color: var(--error); }
+.badge.SKIP { background: var(--skip-bg); color: var(--skip); }
+.meta { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 22px 0 0; }
+.meta div { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.meta dt { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 2px; }
+.meta dd { margin: 0; font-size: 13px; word-break: break-all; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 22px 0; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.tile .v { font-size: 26px; font-weight: 700; letter-spacing: -0.03em; }
+.tile .k { font-size: 12px; color: var(--muted); }
+.tile.bad .v { color: var(--fail); }
+.tile.good .v { color: var(--pass); }
+.toolbar {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 8px 0 18px;
+  position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0;
+}
+.toolbar input[type="search"] {
+  flex: 1 1 260px; min-width: 200px; padding: 9px 12px; border: 1px solid var(--line);
+  border-radius: 9px; font-size: 13px; background: var(--card); color: var(--ink);
+}
+.toolbar label { display: inline-flex; gap: 7px; align-items: center; font-size: 13px; color: var(--muted); cursor: pointer; }
+.toolbar button {
+  padding: 8px 12px; border: 1px solid var(--line); background: var(--card);
+  border-radius: 9px; font-size: 13px; cursor: pointer; color: var(--ink);
+}
+.toolbar button:hover { border-color: #c7ccd6; }
+section.coll { background: var(--card); border: 1px solid var(--line); border-radius: 14px; margin: 0 0 18px; overflow: hidden; }
+.coll-head { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.coll-num { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--muted); font-size: 13px; min-width: 22px; }
+.coll-name { font-weight: 650; font-size: 15px; flex: 1 1 auto; }
+.coll-stats { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; letter-spacing: .04em; }
+.pill.PASS { background: var(--pass-bg); color: var(--pass); }
+.pill.FAIL { background: var(--fail-bg); color: var(--fail); }
+.pill.ERROR { background: var(--error-bg); color: var(--error); }
+.pill.SKIP { background: var(--skip-bg); color: var(--skip); }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); background: #fafbfc; font-weight: 600; }
+tr:last-child td { border-bottom: none; }
+tr.row.fail { background: #fff7f7; }
+.req { font-weight: 600; }
+.ep { color: var(--muted); font-size: 12px; word-break: break-all; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.method { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px; font-weight: 700; color: var(--accent); }
+.code { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; }
+.code.ok { color: var(--pass); }
+.code.bad { color: var(--fail); }
+.time { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.chip { display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 6px; border: 1px solid transparent; }
+.chip.ok { background: #f0fdf4; border-color: #bbf7d0; color: #166534; }
+.chip.bad { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
+details { margin-top: 6px; }
+details summary { cursor: pointer; color: var(--accent); font-size: 12px; }
+pre {
+  margin: 8px 0 0; padding: 10px 12px; background: #0f172a; color: #e2e8f0;
+  border-radius: 8px; font-size: 11.5px; line-height: 1.45; overflow: auto; max-height: 340px;
+  white-space: pre-wrap; word-break: break-word;
+}
+.err { color: var(--fail); font-size: 12px; margin: 4px 0 0; }
+.empty { padding: 26px 18px; color: var(--muted); text-align: center; }
+.note { margin: 26px 0 0; color: var(--muted); font-size: 12px; }
+.note code { background: #eceef2; padding: 1px 5px; border-radius: 4px; }
+[hidden] { display: none !important; }
+@media (max-width: 720px) {
+  th:nth-child(4), td:nth-child(4), th:nth-child(5), td:nth-child(5) { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <h1>Postman E2E · Newman</h1>
+      <div class="sub">Finance App · прогон 09.12.2026 16:09:58 UTC · 17 коллекций · 66 запросов</div>
+    </div>
+    <span class="badge PASS">✓ ALL PASSED</span>
+  </header>
+
+  <dl class="meta">
+    <div><dt>Окружение</dt><dd>Finance App — local</dd></div>
+    <div><dt>baseUrl</dt><dd>http://localhost:8080</dd></div>
+    <div><dt>Same Bank</dt><dd>http://localhost:8081</dd></div>
+    <div><dt>Ветка / commit</dt><dd>— / —</dd></div>
+    <div><dt>connectionId (SQL)</dt><dd>cec7646b-32e1-4f41-8cb1-d0e54b69686f</dd></div>
+    <div><dt>CI run</dt><dd>локальный запуск</dd></div>
+  </dl>
+
+  <div class="tiles">
+    <div class="tile"><div class="v">17</div><div class="k">коллекций</div></div>
+    <div class="tile"><div class="v">66</div><div class="k">запросов</div></div>
+    <div class="tile good"><div class="v">0</div><div class="k">упавших запросов</div></div>
+    <div class="tile"><div class="v">94</div><div class="k">проверок</div></div>
+    <div class="tile good"><div class="v">0</div><div class="k">упавших проверок</div></div>
+    <div class="tile"><div class="v">100.0%</div><div class="k">pass rate</div></div>
+    <div class="tile"><div class="v">15.6 с</div><div class="k">длительность</div></div>
+  </div>
+
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="Поиск по запросу, endpoint или проверке…" aria-label="Поиск">
+    <label><input id="only-failed" type="checkbox"> только упавшие</label>
+    <button type="button" data-expand>Раскрыть детали</button>
+    <button type="button" data-collapse>Свернуть детали</button>
+    <span class="sub">показано: <b id="visible">66</b></span>
+  </div>
+
+  <section class="coll" data-prefix="00">
+  <div class="coll-head">
+    <span class="coll-num">00</span>
+    <span class="coll-name">Health check (Backend + Same Bank)</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">2 запросов · 2 проверок · 645 мс</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — backend health get http://localhost:8080/actuator/health ok backend is healthy">
+  <td class="time">1</td>
+  <td><div class="req">01 — Backend health</div><div class="ep">http://localhost:8080/actuator/health</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">22 мс</td>
+  <td><div class="chips"><span class="chip ok" title="Backend is healthy">✓ Backend is healthy</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — same bank health get http://localhost:8081/actuator/health ok same bank is healthy">
+  <td class="time">2</td>
+  <td><div class="req">02 — Same Bank health</div><div class="ep">http://localhost:8081/actuator/health</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="Same Bank is healthy">✓ Same Bank is healthy</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="01">
+  <div class="coll-head">
+    <span class="coll-num">01</span>
+    <span class="coll-name">POST /v1/auth/login</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 7 проверок · 1.4 с</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — успешный вход post http://localhost:8080/v1/auth/login ok http 200 jwt response no-store cache policy">
+  <td class="time">1</td>
+  <td><div class="req">01 — Успешный вход</div><div class="ep">http://localhost:8080/v1/auth/login</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">235 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="JWT response">✓ JWT response</span><span class="chip ok" title="No-store cache policy">✓ No-store cache policy</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — неверный пароль post http://localhost:8080/v1/auth/login unauthorized http 401">
+  <td class="time">2</td>
+  <td><div class="req">02 — Неверный пароль</div><div class="ep">http://localhost:8080/v1/auth/login</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code bad">401</span> <span class="time">Unauthorized</span></td>
+  <td class="time">211 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 401">✓ HTTP 401</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — пустой login post http://localhost:8080/v1/auth/login bad request http 400">
+  <td class="time">3</td>
+  <td><div class="req">03 — Пустой login</div><div class="ep">http://localhost:8080/v1/auth/login</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">5 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — login в верхнем регистре post http://localhost:8080/v1/auth/login ok http 200 case-insensitive login returns jwt">
+  <td class="time">4</td>
+  <td><div class="req">04 — Login в верхнем регистре</div><div class="ep">http://localhost:8080/v1/auth/login</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">211 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="Case-insensitive login returns JWT">✓ Case-insensitive login returns JWT</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="02">
+  <div class="coll-head">
+    <span class="coll-num">02</span>
+    <span class="coll-name">GET /v1/auth/me</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 5 проверок · 820 мс</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — текущий пользователь get http://localhost:8080/v1/auth/me ok http 200 user identity present">
+  <td class="time">1</td>
+  <td><div class="req">01 — Текущий пользователь</div><div class="ep">http://localhost:8080/v1/auth/me</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">23 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="User identity present">✓ User identity present</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — без токена get http://localhost:8080/v1/auth/me unauthorized http 401">
+  <td class="time">2</td>
+  <td><div class="req">02 — Без токена</div><div class="ep">http://localhost:8080/v1/auth/me</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">401</span> <span class="time">Unauthorized</span></td>
+  <td class="time">3 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 401">✓ HTTP 401</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — поддельный jwt get http://localhost:8080/v1/auth/me unauthorized http 401">
+  <td class="time">3</td>
+  <td><div class="req">03 — Поддельный JWT</div><div class="ep">http://localhost:8080/v1/auth/me</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">401</span> <span class="time">Unauthorized</span></td>
+  <td class="time">3 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 401">✓ HTTP 401</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — basic вместо bearer get http://localhost:8080/v1/auth/me unauthorized http 401">
+  <td class="time">4</td>
+  <td><div class="req">04 — Basic вместо Bearer</div><div class="ep">http://localhost:8080/v1/auth/me</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">401</span> <span class="time">Unauthorized</span></td>
+  <td class="time">3 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 401">✓ HTTP 401</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="03">
+  <div class="coll-head">
+    <span class="coll-num">03</span>
+    <span class="coll-name">GET /v1/categories</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 6 проверок · 821 мс</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — список категорий get http://localhost:8080/v1/categories ok http 200 category list contract">
+  <td class="time">1</td>
+  <td><div class="req">01 — Список категорий</div><div class="ep">http://localhost:8080/v1/categories</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">25 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="Category list contract">✓ Category list contract</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — без токена get http://localhost:8080/v1/categories unauthorized http 401">
+  <td class="time">2</td>
+  <td><div class="req">02 — Без токена</div><div class="ep">http://localhost:8080/v1/categories</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">401</span> <span class="time">Unauthorized</span></td>
+  <td class="time">3 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 401">✓ HTTP 401</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — некорректный jwt get http://localhost:8080/v1/categories unauthorized http 401">
+  <td class="time">3</td>
+  <td><div class="req">03 — Некорректный JWT</div><div class="ep">http://localhost:8080/v1/categories</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">401</span> <span class="time">Unauthorized</span></td>
+  <td class="time">4 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 401">✓ HTTP 401</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — bearer в нижнем регистре get http://localhost:8080/v1/categories ok http 200 result remains json array">
+  <td class="time">4</td>
+  <td><div class="req">04 — Bearer в нижнем регистре</div><div class="ep">http://localhost:8080/v1/categories</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">5 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="Result remains JSON array">✓ Result remains JSON array</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="04">
+  <div class="coll-head">
+    <span class="coll-num">04</span>
+    <span class="coll-name">POST /v1/goals</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 5 проверок · 837 мс</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — создать цель post http://localhost:8080/v1/goals created http 201 created goal response has required fields">
+  <td class="time">1</td>
+  <td><div class="req">01 — Создать цель</div><div class="ep">http://localhost:8080/v1/goals</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code ok">201</span> <span class="time">Created</span></td>
+  <td class="time">30 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 201 Created">✓ HTTP 201 Created</span><span class="chip ok" title="Goal response has required fields">✓ Goal response has required fields</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — нулевая сумма post http://localhost:8080/v1/goals bad request http 400">
+  <td class="time">2</td>
+  <td><div class="req">02 — Нулевая сумма</div><div class="ep">http://localhost:8080/v1/goals</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — некорректная валюта post http://localhost:8080/v1/goals bad request http 400">
+  <td class="time">3</td>
+  <td><div class="req">03 — Некорректная валюта</div><div class="ep">http://localhost:8080/v1/goals</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">7 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — прошедшая targetdate post http://localhost:8080/v1/goals bad request http 400">
+  <td class="time">4</td>
+  <td><div class="req">04 — Прошедшая targetDate</div><div class="ep">http://localhost:8080/v1/goals</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="05">
+  <div class="coll-head">
+    <span class="coll-num">05</span>
+    <span class="coll-name">GET /v1/goals</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 7 проверок · 822 мс</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — список целей get http://localhost:8080/v1/goals?limit=50 ok http 200 goal page shape progress fields">
+  <td class="time">1</td>
+  <td><div class="req">01 — Список целей</div><div class="ep">http://localhost:8080/v1/goals?limit=50</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">25 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="Goal page shape">✓ Goal page shape</span><span class="chip ok" title="Progress fields">✓ Progress fields</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — фильтр активных целей get http://localhost:8080/v1/goals?status=active&amp;limit=50 ok http 200 every item is active">
+  <td class="time">2</td>
+  <td><div class="req">02 — Фильтр активных целей</div><div class="ep">http://localhost:8080/v1/goals?status=ACTIVE&amp;limit=50</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">7 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="Every item is ACTIVE">✓ Every item is ACTIVE</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — неизвестный статус get http://localhost:8080/v1/goals?status=unknown bad request http 400">
+  <td class="time">3</td>
+  <td><div class="req">03 — Неизвестный статус</div><div class="ep">http://localhost:8080/v1/goals?status=UNKNOWN</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — некорректный cursor get http://localhost:8080/v1/goals?cursor=not-a-valid-cursor bad request http 400">
+  <td class="time">4</td>
+  <td><div class="req">04 — Некорректный cursor</div><div class="ep">http://localhost:8080/v1/goals?cursor=not-a-valid-cursor</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">9 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="06">
+  <div class="coll-head">
+    <span class="coll-num">06</span>
+    <span class="coll-name">GET /v1/goals/{goalId}</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 5 проверок · 837 мс</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — получить созданную цель get http://localhost:8080/v1/goals/80b46dd6-6144-4066-b8ca-ff60926f98fa ok http 200 requested goal returned">
+  <td class="time">1</td>
+  <td><div class="req">01 — Получить созданную цель</div><div class="ep">http://localhost:8080/v1/goals/80b46dd6-6144-4066-b8ca-ff60926f98fa</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">24 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="Requested goal returned">✓ Requested goal returned</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — несуществующая цель get http://localhost:8080/v1/goals/00000000-0000-4000-8000-000000000001 not found http 404">
+  <td class="time">2</td>
+  <td><div class="req">02 — Несуществующая цель</div><div class="ep">http://localhost:8080/v1/goals/00000000-0000-4000-8000-000000000001</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">404</span> <span class="time">Not Found</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 404">✓ HTTP 404</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — некорректный uuid get http://localhost:8080/v1/goals/not-a-uuid bad request http 400">
+  <td class="time">3</td>
+  <td><div class="req">03 — Некорректный UUID</div><div class="ep">http://localhost:8080/v1/goals/not-a-uuid</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">7 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — без токена get http://localhost:8080/v1/goals/80b46dd6-6144-4066-b8ca-ff60926f98fa unauthorized http 401">
+  <td class="time">4</td>
+  <td><div class="req">04 — Без токена</div><div class="ep">http://localhost:8080/v1/goals/80b46dd6-6144-4066-b8ca-ff60926f98fa</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">401</span> <span class="time">Unauthorized</span></td>
+  <td class="time">5 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 401">✓ HTTP 401</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="07">
+  <div class="coll-head">
+    <span class="coll-num">07</span>
+    <span class="coll-name">POST /v1/goals/{goalId}/contributions</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 6 проверок · 837 мс</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — малое пополнение post http://localhost:8080/v1/goals/80b46dd6-6144-4066-b8ca-ff60926f98fa/contributions created http 201 contribution and updated goal returned">
+  <td class="time">1</td>
+  <td><div class="req">01 — Малое пополнение</div><div class="ep">http://localhost:8080/v1/goals/80b46dd6-6144-4066-b8ca-ff60926f98fa/contributions</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code ok">201</span> <span class="time">Created</span></td>
+  <td class="time">35 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 201">✓ HTTP 201</span><span class="chip ok" title="Contribution and updated goal returned">✓ Contribution and updated goal returned</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — некорректная сумма post http://localhost:8080/v1/goals/80b46dd6-6144-4066-b8ca-ff60926f98fa/contributions bad request http 400">
+  <td class="time">2</td>
+  <td><div class="req">02 — Некорректная сумма</div><div class="ep">http://localhost:8080/v1/goals/80b46dd6-6144-4066-b8ca-ff60926f98fa/contributions</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — довести цель до выполнения post http://localhost:8080/v1/goals/80b46dd6-6144-4066-b8ca-ff60926f98fa/contributions created http 201 goal completed when target reached">
+  <td class="time">3</td>
+  <td><div class="req">03 — Довести цель до выполнения</div><div class="ep">http://localhost:8080/v1/goals/80b46dd6-6144-4066-b8ca-ff60926f98fa/contributions</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code ok">201</span> <span class="time">Created</span></td>
+  <td class="time">10 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 201">✓ HTTP 201</span><span class="chip ok" title="Goal completed when target reached">✓ Goal completed when target reached</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — пополнение завершённой цели post http://localhost:8080/v1/goals/80b46dd6-6144-4066-b8ca-ff60926f98fa/contributions conflict http 409">
+  <td class="time">4</td>
+  <td><div class="req">04 — Пополнение завершённой цели</div><div class="ep">http://localhost:8080/v1/goals/80b46dd6-6144-4066-b8ca-ff60926f98fa/contributions</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code bad">409</span> <span class="time">Conflict</span></td>
+  <td class="time">7 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 409">✓ HTTP 409</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="08">
+  <div class="coll-head">
+    <span class="coll-num">08</span>
+    <span class="coll-name">POST /v1/sync/bank-connections/{connectionId}</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 7 проверок · 1.6 с</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — запустить синхронизацию post http://localhost:8080/v1/sync/bank-connections/cec7646b-32e1-4f41-8cb1-d0e54b69686f?month=2026-12 ok http 200 sync successful">
+  <td class="time">1</td>
+  <td><div class="req">01 — Запустить синхронизацию</div><div class="ep">http://localhost:8080/v1/sync/bank-connections/cec7646b-32e1-4f41-8cb1-d0e54b69686f?month=2026-12</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">417 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="Sync successful">✓ Sync successful</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — неверный формат месяца post http://localhost:8080/v1/sync/bank-connections/cec7646b-32e1-4f41-8cb1-d0e54b69686f?month=2026-99 bad request http 400">
+  <td class="time">2</td>
+  <td><div class="req">02 — Неверный формат месяца</div><div class="ep">http://localhost:8080/v1/sync/bank-connections/cec7646b-32e1-4f41-8cb1-d0e54b69686f?month=2026-99</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — подключение не найдено post http://localhost:8080/v1/sync/bank-connections/00000000-0000-4000-8000-000000000005?month=2026-12 not found http 404">
+  <td class="time">3</td>
+  <td><div class="req">03 — Подключение не найдено</div><div class="ep">http://localhost:8080/v1/sync/bank-connections/00000000-0000-4000-8000-000000000005?month=2026-12</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code bad">404</span> <span class="time">Not Found</span></td>
+  <td class="time">9 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 404">✓ HTTP 404</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — повторная синхронизация post http://localhost:8080/v1/sync/bank-connections/cec7646b-32e1-4f41-8cb1-d0e54b69686f?month=2026-12 ok http 200 after completed run a new completed run is returned seed records are deduplicated">
+  <td class="time">4</td>
+  <td><div class="req">04 — Повторная синхронизация</div><div class="ep">http://localhost:8080/v1/sync/bank-connections/cec7646b-32e1-4f41-8cb1-d0e54b69686f?month=2026-12</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">375 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200 after completed run">✓ HTTP 200 after completed run</span><span class="chip ok" title="A new completed run is returned">✓ A new completed run is returned</span><span class="chip ok" title="Seed records are deduplicated">✓ Seed records are deduplicated</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="09">
+  <div class="coll-head">
+    <span class="coll-num">09</span>
+    <span class="coll-name">GET /v1/transactions</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 7 проверок · 869 мс</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — транзакции за месяц get http://localhost:8080/v1/transactions?month=2026-12&amp;limit=10 ok http 200 transaction page shape seed transaction available">
+  <td class="time">1</td>
+  <td><div class="req">01 — Транзакции за месяц</div><div class="ep">http://localhost:8080/v1/transactions?month=2026-12&amp;limit=10</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">23 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="Transaction page shape">✓ Transaction page shape</span><span class="chip ok" title="Seed transaction available">✓ Seed transaction available</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — только расходы get http://localhost:8080/v1/transactions?month=2026-12&amp;limit=50&amp;type=expense ok http 200 all rows are expenses">
+  <td class="time">2</td>
+  <td><div class="req">02 — Только расходы</div><div class="ep">http://localhost:8080/v1/transactions?month=2026-12&amp;limit=50&amp;type=EXPENSE</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">9 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="All rows are expenses">✓ All rows are expenses</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — неизвестный тип get http://localhost:8080/v1/transactions?month=2026-12&amp;type=refund bad request http 400">
+  <td class="time">3</td>
+  <td><div class="req">03 — Неизвестный тип</div><div class="ep">http://localhost:8080/v1/transactions?month=2026-12&amp;type=REFUND</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — некорректный cursor get http://localhost:8080/v1/transactions?month=2026-12&amp;cursor=bad-cursor bad request http 400">
+  <td class="time">4</td>
+  <td><div class="req">04 — Некорректный cursor</div><div class="ep">http://localhost:8080/v1/transactions?month=2026-12&amp;cursor=bad-cursor</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">7 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="10">
+  <div class="coll-head">
+    <span class="coll-num">10</span>
+    <span class="coll-name">GET /v1/transactions/{transactionId}</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 5 проверок · 834 мс</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — получить транзакцию get http://localhost:8080/v1/transactions/d41c0915-d50c-463c-a31e-f51520cec89c ok http 200 transaction shape">
+  <td class="time">1</td>
+  <td><div class="req">01 — Получить транзакцию</div><div class="ep">http://localhost:8080/v1/transactions/d41c0915-d50c-463c-a31e-f51520cec89c</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">24 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="Transaction shape">✓ Transaction shape</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — несуществующий uuid get http://localhost:8080/v1/transactions/00000000-0000-4000-8000-000000000002 not found http 404">
+  <td class="time">2</td>
+  <td><div class="req">02 — Несуществующий UUID</div><div class="ep">http://localhost:8080/v1/transactions/00000000-0000-4000-8000-000000000002</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">404</span> <span class="time">Not Found</span></td>
+  <td class="time">7 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 404">✓ HTTP 404</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — некорректный uuid get http://localhost:8080/v1/transactions/not-a-uuid bad request http 400">
+  <td class="time">3</td>
+  <td><div class="req">03 — Некорректный UUID</div><div class="ep">http://localhost:8080/v1/transactions/not-a-uuid</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — без токена get http://localhost:8080/v1/transactions/d41c0915-d50c-463c-a31e-f51520cec89c unauthorized http 401">
+  <td class="time">4</td>
+  <td><div class="req">04 — Без токена</div><div class="ep">http://localhost:8080/v1/transactions/d41c0915-d50c-463c-a31e-f51520cec89c</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">401</span> <span class="time">Unauthorized</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 401">✓ HTTP 401</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="11">
+  <div class="coll-head">
+    <span class="coll-num">11</span>
+    <span class="coll-name">PUT /v1/transactions/{transactionId}/category</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 5 проверок · 867 мс</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — изменить категорию put http://localhost:8080/v1/transactions/d41c0915-d50c-463c-a31e-f51520cec89c/category ok http 200 category assigned and version advanced">
+  <td class="time">1</td>
+  <td><div class="req">01 — Изменить категорию</div><div class="ep">http://localhost:8080/v1/transactions/d41c0915-d50c-463c-a31e-f51520cec89c/category</div></td>
+  <td><span class="method">PUT</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">29 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="Category assigned and version advanced">✓ Category assigned and version advanced</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — старая версия put http://localhost:8080/v1/transactions/d41c0915-d50c-463c-a31e-f51520cec89c/category conflict http 409">
+  <td class="time">2</td>
+  <td><div class="req">02 — Старая версия</div><div class="ep">http://localhost:8080/v1/transactions/d41c0915-d50c-463c-a31e-f51520cec89c/category</div></td>
+  <td><span class="method">PUT</span></td>
+  <td><span class="code bad">409</span> <span class="time">Conflict</span></td>
+  <td class="time">8 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 409">✓ HTTP 409</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — отрицательная версия put http://localhost:8080/v1/transactions/d41c0915-d50c-463c-a31e-f51520cec89c/category bad request http 400">
+  <td class="time">3</td>
+  <td><div class="req">03 — Отрицательная версия</div><div class="ep">http://localhost:8080/v1/transactions/d41c0915-d50c-463c-a31e-f51520cec89c/category</div></td>
+  <td><span class="method">PUT</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">7 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — транзакция не найдена put http://localhost:8080/v1/transactions/00000000-0000-4000-8000-000000000003/category not found http 404">
+  <td class="time">4</td>
+  <td><div class="req">04 — Транзакция не найдена</div><div class="ep">http://localhost:8080/v1/transactions/00000000-0000-4000-8000-000000000003/category</div></td>
+  <td><span class="method">PUT</span></td>
+  <td><span class="code bad">404</span> <span class="time">Not Found</span></td>
+  <td class="time">9 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 404">✓ HTTP 404</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="12">
+  <div class="coll-head">
+    <span class="coll-num">12</span>
+    <span class="coll-name">POST /v1/budgets</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 6 проверок · 867 мс</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — создать бюджет post http://localhost:8080/v1/budgets created http 201 budget created">
+  <td class="time">1</td>
+  <td><div class="req">01 — Создать бюджет</div><div class="ep">http://localhost:8080/v1/budgets</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code ok">201</span> <span class="time">Created</span></td>
+  <td class="time">28 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 201">✓ HTTP 201</span><span class="chip ok" title="Budget created">✓ Budget created</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — идемпотентный повтор post http://localhost:8080/v1/budgets created same idempotent request replays 201 no duplicate budget">
+  <td class="time">2</td>
+  <td><div class="req">02 — Идемпотентный повтор</div><div class="ep">http://localhost:8080/v1/budgets</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code ok">201</span> <span class="time">Created</span></td>
+  <td class="time">7 мс</td>
+  <td><div class="chips"><span class="chip ok" title="Same idempotent request replays 201">✓ Same idempotent request replays 201</span><span class="chip ok" title="No duplicate budget">✓ No duplicate budget</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — ключ с изменённым payload post http://localhost:8080/v1/budgets conflict http 409">
+  <td class="time">3</td>
+  <td><div class="req">03 — Ключ с изменённым payload</div><div class="ep">http://localhost:8080/v1/budgets</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code bad">409</span> <span class="time">Conflict</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 409">✓ HTTP 409</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — без idempotency-key post http://localhost:8080/v1/budgets bad request http 400">
+  <td class="time">4</td>
+  <td><div class="req">04 — Без Idempotency-Key</div><div class="ep">http://localhost:8080/v1/budgets</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="13">
+  <div class="coll-head">
+    <span class="coll-num">13</span>
+    <span class="coll-name">GET /v1/budgets/{budgetId}</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 5 проверок · 835 мс</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — получить бюджет get http://localhost:8080/v1/budgets/caa0ae9f-a6b7-420a-9bb6-eb4833b6ac6b ok http 200 budget details">
+  <td class="time">1</td>
+  <td><div class="req">01 — Получить бюджет</div><div class="ep">http://localhost:8080/v1/budgets/caa0ae9f-a6b7-420a-9bb6-eb4833b6ac6b</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">25 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="Budget details">✓ Budget details</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — бюджет не найден get http://localhost:8080/v1/budgets/00000000-0000-4000-8000-000000000004 not found http 404">
+  <td class="time">2</td>
+  <td><div class="req">02 — Бюджет не найден</div><div class="ep">http://localhost:8080/v1/budgets/00000000-0000-4000-8000-000000000004</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">404</span> <span class="time">Not Found</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 404">✓ HTTP 404</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — некорректный uuid get http://localhost:8080/v1/budgets/not-a-uuid bad request http 400">
+  <td class="time">3</td>
+  <td><div class="req">03 — Некорректный UUID</div><div class="ep">http://localhost:8080/v1/budgets/not-a-uuid</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — без токена get http://localhost:8080/v1/budgets/caa0ae9f-a6b7-420a-9bb6-eb4833b6ac6b unauthorized http 401">
+  <td class="time">4</td>
+  <td><div class="req">04 — Без токена</div><div class="ep">http://localhost:8080/v1/budgets/caa0ae9f-a6b7-420a-9bb6-eb4833b6ac6b</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">401</span> <span class="time">Unauthorized</span></td>
+  <td class="time">5 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 401">✓ HTTP 401</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="14">
+  <div class="coll-head">
+    <span class="coll-num">14</span>
+    <span class="coll-name">PUT /v1/budgets/{budgetId}</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 5 проверок · 852 мс</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — обновить бюджет put http://localhost:8080/v1/budgets/caa0ae9f-a6b7-420a-9bb6-eb4833b6ac6b ok http 200 version advanced">
+  <td class="time">1</td>
+  <td><div class="req">01 — Обновить бюджет</div><div class="ep">http://localhost:8080/v1/budgets/caa0ae9f-a6b7-420a-9bb6-eb4833b6ac6b</div></td>
+  <td><span class="method">PUT</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">27 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="Version advanced">✓ Version advanced</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — конфликт версии put http://localhost:8080/v1/budgets/caa0ae9f-a6b7-420a-9bb6-eb4833b6ac6b conflict http 409">
+  <td class="time">2</td>
+  <td><div class="req">02 — Конфликт версии</div><div class="ep">http://localhost:8080/v1/budgets/caa0ae9f-a6b7-420a-9bb6-eb4833b6ac6b</div></td>
+  <td><span class="method">PUT</span></td>
+  <td><span class="code bad">409</span> <span class="time">Conflict</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 409">✓ HTTP 409</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — некорректная сумма allocations put http://localhost:8080/v1/budgets/caa0ae9f-a6b7-420a-9bb6-eb4833b6ac6b unprocessable entity (webdav) (rfc 4918) http 422">
+  <td class="time">3</td>
+  <td><div class="req">03 — Некорректная сумма allocations</div><div class="ep">http://localhost:8080/v1/budgets/caa0ae9f-a6b7-420a-9bb6-eb4833b6ac6b</div></td>
+  <td><span class="method">PUT</span></td>
+  <td><span class="code bad">422</span> <span class="time">Unprocessable Entity (WebDAV) (RFC 4918)</span></td>
+  <td class="time">6 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 422">✓ HTTP 422</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — нулевая версия put http://localhost:8080/v1/budgets/caa0ae9f-a6b7-420a-9bb6-eb4833b6ac6b bad request http 400">
+  <td class="time">4</td>
+  <td><div class="req">04 — Нулевая версия</div><div class="ep">http://localhost:8080/v1/budgets/caa0ae9f-a6b7-420a-9bb6-eb4833b6ac6b</div></td>
+  <td><span class="method">PUT</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">5 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="15">
+  <div class="coll-head">
+    <span class="coll-num">15</span>
+    <span class="coll-name">GET Same Bank /v1/users/{externalUserId}/transactions</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 6 проверок · 838 мс</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — первая страница get http://localhost:8081/v1/users/ext-user-1/transactions?month=2026-12&amp;limit=10 ok http 200 first page and cursor">
+  <td class="time">1</td>
+  <td><div class="req">01 — Первая страница</div><div class="ep">http://localhost:8081/v1/users/ext-user-1/transactions?month=2026-12&amp;limit=10</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">20 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="First page and cursor">✓ First page and cursor</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — следующая страница get http://localhost:8081/v1/users/ext-user-1/transactions?month=2026-12&amp;limit=10&amp;cursor=mjayni0xmi0wmlqymtowmfp8dhhultawoq ok http 200 cursor moves to another page">
+  <td class="time">2</td>
+  <td><div class="req">02 — Следующая страница</div><div class="ep">http://localhost:8081/v1/users/ext-user-1/transactions?month=2026-12&amp;limit=10&amp;cursor=MjAyNi0xMi0wMlQyMTowMFp8dHhuLTAwOQ</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">4 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="Cursor moves to another page">✓ Cursor moves to another page</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — некорректный month get http://localhost:8081/v1/users/ext-user-1/transactions?month=2026-99 bad request http 400">
+  <td class="time">3</td>
+  <td><div class="req">03 — Некорректный month</div><div class="ep">http://localhost:8081/v1/users/ext-user-1/transactions?month=2026-99</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">400</span> <span class="time">Bad Request</span></td>
+  <td class="time">9 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 400">✓ HTTP 400</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — без service token get http://localhost:8081/v1/users/ext-user-1/transactions?month=2026-12 unauthorized http 401">
+  <td class="time">4</td>
+  <td><div class="req">04 — Без service token</div><div class="ep">http://localhost:8081/v1/users/ext-user-1/transactions?month=2026-12</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code bad">401</span> <span class="time">Unauthorized</span></td>
+  <td class="time">4 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 401">✓ HTTP 401</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+<section class="coll" data-prefix="16">
+  <div class="coll-head">
+    <span class="coll-num">16</span>
+    <span class="coll-name">POST Same Bank /test/users/{externalUserId}/transactions</span>
+    <span class="pill PASS">PASS</span>
+    <span class="coll-stats">4 запросов · 5 проверок · 900 мс</span>
+  </div>
+  <table>
+    <thead><tr><th style="width:42px">#</th><th>Запрос</th><th style="width:70px">Метод</th><th style="width:120px">Ответ</th><th style="width:90px">Время</th><th>Проверки</th></tr></thead>
+    <tbody><tr class="row" data-status="pass" data-search="01 — добавить операцию post http://localhost:8081/test/users/ext-user-1/transactions ok http 200">
+  <td class="time">1</td>
+  <td><div class="req">01 — Добавить операцию</div><div class="ep">http://localhost:8081/test/users/ext-user-1/transactions</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">24 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="02 — повторная отправка того же payload post http://localhost:8081/test/users/ext-user-1/transactions ok http 200">
+  <td class="time">2</td>
+  <td><div class="req">02 — Повторная отправка того же payload</div><div class="ep">http://localhost:8081/test/users/ext-user-1/transactions</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">4 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="03 — upsert с тем же id и другой суммой get http://localhost:8081/v1/users/ext-user-1/transactions?month=2026-12&amp;limit=200 ok http 200 updated upsert is visible in get result">
+  <td class="time">3</td>
+  <td><div class="req">03 — Upsert с тем же id и другой суммой</div><div class="ep">http://localhost:8081/v1/users/ext-user-1/transactions?month=2026-12&amp;limit=200</div></td>
+  <td><span class="method">GET</span></td>
+  <td><span class="code ok">200</span> <span class="time">OK</span></td>
+  <td class="time">5 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 200">✓ HTTP 200</span><span class="chip ok" title="Updated upsert is visible in GET result">✓ Updated upsert is visible in GET result</span></div></td>
+</tr>
+<tr class="row" data-status="pass" data-search="04 — без service token post http://localhost:8081/test/users/ext-user-1/transactions unauthorized http 401">
+  <td class="time">4</td>
+  <td><div class="req">04 — Без service token</div><div class="ep">http://localhost:8081/test/users/ext-user-1/transactions</div></td>
+  <td><span class="method">POST</span></td>
+  <td><span class="code bad">401</span> <span class="time">Unauthorized</span></td>
+  <td class="time">5 мс</td>
+  <td><div class="chips"><span class="chip ok" title="HTTP 401">✓ HTTP 401</span></div></td>
+</tr></tbody>
+  </table>
+</section>
+
+  <p class="note">
+    Отчёт собран из JSON-экспортов newman. Коллекции выполнялись в порядке числовых префиксов
+    (<code>00 → 16</code>); состояние между ними передаётся через Postman Environment.
+    Повторная сборка: <code>node postman/scripts/qa-run.mjs report --out &lt;каталог&gt;</code>.
+  </p>
+</div>
+<script>
+(function () {
+  var search = document.getElementById('q');
+  var failedOnly = document.getElementById('only-failed');
+  var rows = Array.prototype.slice.call(document.querySelectorAll('tr.row'));
+  var sections = Array.prototype.slice.call(document.querySelectorAll('section.coll'));
+  var counter = document.getElementById('visible');
+  function apply() {
+    var term = (search.value || '').trim().toLowerCase();
+    var onlyFailed = failedOnly.checked;
+    var shown = 0;
+    rows.forEach(function (row) {
+      var text = (row.dataset.search || '');
+      var fail = row.dataset.status !== 'pass';
+      var match = (!term || text.indexOf(term) !== -1) && (!onlyFailed || fail);
+      row.hidden = !match;
+      if (match) shown += 1;
+    });
+    sections.forEach(function (section) {
+      var visible = section.querySelectorAll('tr.row:not([hidden])').length;
+      section.hidden = visible === 0;
+      var head = section.querySelector('.coll-stats');
+      if (head) head.dataset.visible = String(visible);
+    });
+    if (counter) counter.textContent = String(shown);
+  }
+  if (search) search.addEventListener('input', apply);
+  if (failedOnly) failedOnly.addEventListener('change', apply);
+  document.querySelectorAll('[data-expand]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('details').forEach(function (d) { d.open = true; });
+    });
+  });
+  document.querySelectorAll('[data-collapse]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      document.querySelectorAll('details').forEach(function (d) { d.open = false; });
+    });
+  });
+  apply();
+})();
+</script>
+</body>
+</html>

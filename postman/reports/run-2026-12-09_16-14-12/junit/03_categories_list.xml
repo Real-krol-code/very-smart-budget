@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="03 — GET /v1/categories" tests="4" time="0.047">
+  <testsuite name="01 — Список категорий" id="67f0c139-b82d-4c5d-92e0-becf51866f2f" timestamp="2026-12-09T16:14:42.689Z" tests="2" failures="0" errors="0" time="0.032">
+    <testcase name="HTTP 200" time="0.032" classname="01"/>
+    <testcase name="Category list contract" time="0.032" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Без токена" id="51dd8319-bb99-46dc-9cac-89e42cdfa442" timestamp="2026-12-09T16:14:42.689Z" tests="1" failures="0" errors="0" time="0.004">
+    <testcase name="HTTP 401" time="0.004" classname="02"/>
+  </testsuite>
+  <testsuite name="03 — Некорректный JWT" id="7d11d76b-59d2-48ab-8309-16fd129ab219" timestamp="2026-12-09T16:14:42.689Z" tests="1" failures="0" errors="0" time="0.004">
+    <testcase name="HTTP 401" time="0.004" classname="03Jwt"/>
+  </testsuite>
+  <testsuite name="04 — Bearer в нижнем регистре" id="cb0a0152-393d-4cde-9c93-57afd2eae62d" timestamp="2026-12-09T16:14:42.689Z" tests="2" failures="0" errors="0" time="0.007">
+    <testcase name="HTTP 200" time="0.007" classname="04Bearer"/>
+    <testcase name="Result remains JSON array" time="0.007" classname="04Bearer"/>
+  </testsuite>
+</testsuites>

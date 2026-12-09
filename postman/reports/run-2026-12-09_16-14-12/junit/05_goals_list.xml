@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="05 — GET /v1/goals" tests="4" time="0.062">
+  <testsuite name="01 — Список целей" id="b6eacf9b-3f98-4ad3-b190-f78d2b99cf37" timestamp="2026-12-09T16:14:44.378Z" tests="3" failures="0" errors="0" time="0.030">
+    <testcase name="HTTP 200" time="0.030" classname="01"/>
+    <testcase name="Goal page shape" time="0.030" classname="01"/>
+    <testcase name="Progress fields" time="0.030" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Фильтр активных целей" id="90a6d568-524a-41c7-97db-df426f2e87dd" timestamp="2026-12-09T16:14:44.378Z" tests="2" failures="0" errors="0" time="0.008">
+    <testcase name="HTTP 200" time="0.008" classname="02"/>
+    <testcase name="Every item is ACTIVE" time="0.008" classname="02"/>
+  </testsuite>
+  <testsuite name="03 — Неизвестный статус" id="0a69109c-ead7-41df-bd50-07a9c6428e90" timestamp="2026-12-09T16:14:44.378Z" tests="1" failures="0" errors="0" time="0.015">
+    <testcase name="HTTP 400" time="0.015" classname="03"/>
+  </testsuite>
+  <testsuite name="04 — Некорректный cursor" id="e30d5d7f-cf3d-42d2-8002-0cb2fa1690b3" timestamp="2026-12-09T16:14:44.378Z" tests="1" failures="0" errors="0" time="0.009">
+    <testcase name="HTTP 400" time="0.009" classname="04Cursor"/>
+  </testsuite>
+</testsuites>

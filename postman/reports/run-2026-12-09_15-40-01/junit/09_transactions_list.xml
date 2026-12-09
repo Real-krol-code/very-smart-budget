@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="09 — GET /v1/transactions" tests="4" time="0.061">
+  <testsuite name="01 — Транзакции за месяц" id="b198b464-568a-4385-84ae-0018022994aa" timestamp="2026-12-09T15:40:37.316Z" tests="3" failures="0" errors="0" time="0.030">
+    <testcase name="HTTP 200" time="0.030" classname="01"/>
+    <testcase name="Transaction page shape" time="0.030" classname="01"/>
+    <testcase name="Seed transaction available" time="0.030" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Только расходы" id="b1fff0a2-1e85-4f7c-be4a-61f17bea5f4d" timestamp="2026-12-09T15:40:37.316Z" tests="2" failures="0" errors="0" time="0.012">
+    <testcase name="HTTP 200" time="0.012" classname="02"/>
+    <testcase name="All rows are expenses" time="0.012" classname="02"/>
+  </testsuite>
+  <testsuite name="03 — Неизвестный тип" id="e6e4ff15-2112-45ae-ab56-2bb2196c0dae" timestamp="2026-12-09T15:40:37.316Z" tests="1" failures="0" errors="0" time="0.012">
+    <testcase name="HTTP 400" time="0.012" classname="03"/>
+  </testsuite>
+  <testsuite name="04 — Некорректный cursor" id="c1fe20b4-ff1c-4d95-b805-62714fa5f8cd" timestamp="2026-12-09T15:40:37.316Z" tests="1" failures="0" errors="0" time="0.007">
+    <testcase name="HTTP 400" time="0.007" classname="04Cursor"/>
+  </testsuite>
+</testsuites>

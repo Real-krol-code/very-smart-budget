@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="08 — POST /v1/sync/bank-connections/{connectionId}" tests="4" time="0.642">
+  <testsuite name="01 — Запустить синхронизацию" id="2931080d-5aae-4831-969d-d6998c58634f" timestamp="2026-12-09T15:40:35.871Z" tests="2" failures="0" errors="0" time="0.391">
+    <testcase name="HTTP 200" time="0.391" classname="01"/>
+    <testcase name="Sync successful" time="0.391" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Неверный формат месяца" id="9f79390d-565e-4216-acac-968c488378bb" timestamp="2026-12-09T15:40:35.871Z" tests="1" failures="0" errors="0" time="0.008">
+    <testcase name="HTTP 400" time="0.008" classname="02"/>
+  </testsuite>
+  <testsuite name="03 — Подключение не найдено" id="8116613a-c4ce-482f-9ce8-a6061120fc0a" timestamp="2026-12-09T15:40:35.871Z" tests="1" failures="0" errors="0" time="0.010">
+    <testcase name="HTTP 404" time="0.010" classname="03"/>
+  </testsuite>
+  <testsuite name="04 — Повторная синхронизация" id="7a6c8fb9-710e-4fb2-88fb-9ae7c71a8e12" timestamp="2026-12-09T15:40:35.871Z" tests="3" failures="0" errors="0" time="0.233">
+    <testcase name="HTTP 200 after completed run" time="0.233" classname="04"/>
+    <testcase name="A new completed run is returned" time="0.233" classname="04"/>
+    <testcase name="Seed records are deduplicated" time="0.233" classname="04"/>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,26 @@
+## Postman E2E (newman) — ✅ PASS
+
+**Окружение:** `Finance App — local` · **baseUrl:** `http://localhost:8080` · **Same Bank:** `http://localhost:8081`
+**Коллекций:** 17 · **запросов:** 66 · **проверок:** 94 · **упало проверок:** 0 · **упало запросов:** 0 · **время:** 15.8 с
+
+| № | Коллекция | Запросы | Проверки | Статус | Время |
+|---:|---|---:|---:|---|---:|
+| 00 | Health check (Backend + Same Bank) | 2 / 0 | 2 / 0 | ✅ PASS | 834 мс |
+| 01 | POST /v1/auth/login | 4 / 0 | 7 / 0 | ✅ PASS | 1.6 с |
+| 02 | GET /v1/auth/me | 4 / 0 | 5 / 0 | ✅ PASS | 867 мс |
+| 03 | GET /v1/categories | 4 / 0 | 6 / 0 | ✅ PASS | 834 мс |
+| 04 | POST /v1/goals | 4 / 0 | 5 / 0 | ✅ PASS | 850 мс |
+| 05 | GET /v1/goals | 4 / 0 | 7 / 0 | ✅ PASS | 837 мс |
+| 06 | GET /v1/goals/{goalId} | 4 / 0 | 5 / 0 | ✅ PASS | 821 мс |
+| 07 | POST /v1/goals/{goalId}/contributions | 4 / 0 | 6 / 0 | ✅ PASS | 851 мс |
+| 08 | POST /v1/sync/bank-connections/{connectionId} | 4 / 0 | 7 / 0 | ✅ PASS | 1.5 с |
+| 09 | GET /v1/transactions | 4 / 0 | 7 / 0 | ✅ PASS | 839 мс |
+| 10 | GET /v1/transactions/{transactionId} | 4 / 0 | 5 / 0 | ✅ PASS | 849 мс |
+| 11 | PUT /v1/transactions/{transactionId}/category | 4 / 0 | 5 / 0 | ✅ PASS | 882 мс |
+| 12 | POST /v1/budgets | 4 / 0 | 6 / 0 | ✅ PASS | 851 мс |
+| 13 | GET /v1/budgets/{budgetId} | 4 / 0 | 5 / 0 | ✅ PASS | 820 мс |
+| 14 | PUT /v1/budgets/{budgetId} | 4 / 0 | 5 / 0 | ✅ PASS | 884 мс |
+| 15 | GET Same Bank /v1/users/{externalUserId}/transactions | 4 / 0 | 6 / 0 | ✅ PASS | 851 мс |
+| 16 | POST Same Bank /test/users/{externalUserId}/transactions | 4 / 0 | 5 / 0 | ✅ PASS | 947 мс |
+
+> Полный отчёт: `report.html` в артефактах прогона. Перезапуск: `node postman/scripts/qa-run.mjs run --reset`.

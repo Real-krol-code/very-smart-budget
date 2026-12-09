@@ -1,0 +1,1854 @@
+{
+  "generatedAt": "2026-12-09T16:14:54.799Z",
+  "status": "PASS",
+  "environmentName": "Finance App — local",
+  "baseUrl": "http://localhost:8080",
+  "sameBankBaseUrl": "http://localhost:8081",
+  "login": "admin@example.com",
+  "git": {
+    "branch": null,
+    "commit": ""
+  },
+  "ci": {
+    "runId": null,
+    "serverUrl": null,
+    "repository": null,
+    "workflow": null
+  },
+  "dataset": {
+    "prepared": true,
+    "connectionId": "48e36ff8-60a4-4309-a930-bc89f7ae8176"
+  },
+  "startedAt": "2026-12-09T16:14:12.937Z",
+  "finishedAt": "2026-12-09T16:14:54.792Z",
+  "totals": {
+    "collections": 17,
+    "skippedCollections": 0,
+    "requests": 66,
+    "failedRequests": 0,
+    "assertions": 94,
+    "failedAssertions": 0,
+    "errors": 0,
+    "durationMs": 15838
+  },
+  "collections": [
+    {
+      "prefix": "00",
+      "name": "00 — Health check (Backend + Same Bank)",
+      "title": "Health check (Backend + Same Bank)",
+      "file": "00_health_check.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 834,
+      "requests": [
+        {
+          "name": "01 — Backend health",
+          "method": "GET",
+          "url": "http://localhost:8080/actuator/health",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 25,
+          "sizeBytes": 49,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "Backend is healthy",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"groups\":[\"liveness\",\"readiness\"],\"status\":\"UP\"}",
+          "passed": true
+        },
+        {
+          "name": "02 — Same Bank health",
+          "method": "GET",
+          "url": "http://localhost:8081/actuator/health",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 7,
+          "sizeBytes": 49,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "Same Bank is healthy",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"groups\":[\"liveness\",\"readiness\"],\"status\":\"UP\"}",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 2,
+        "failedRequests": 0,
+        "assertions": 2,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "01",
+      "name": "01 — POST /v1/auth/login",
+      "title": "POST /v1/auth/login",
+      "file": "01_auth_login.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 1566,
+      "requests": [
+        {
+          "name": "01 — Успешный вход",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/auth/login",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 343,
+          "sizeBytes": 269,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "JWT response",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "No-store cache policy",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"login\": \"admin@example.com\",\n  \"password\": \"AdminPassword123!\"\n}",
+          "responseBody": "{\"accessToken\":\"eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6IjdhOGIyZmIyLTFkMjctNGE4Yy1iMTY1LTQ1ZTQwZTdmNGQyYSIsImlhdCI6MTc5NjgzMjg4MCwiZXhwIjoxNzk2ODMzNzgwfQ.mc0jN0VGIvhDXFwBkBGBqx_EeM0y4VIkYqKyabz3DUc\",\"tokenType\":\"Bearer\",\"expiresInSeconds\":900}",
+          "passed": true
+        },
+        {
+          "name": "02 — Неверный пароль",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/auth/login",
+          "code": 401,
+          "statusText": "Unauthorized",
+          "timeMs": 216,
+          "sizeBytes": 127,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 401",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"login\": \"admin@example.com\",\n  \"password\": \"Wrong-Password-998!\"\n}",
+          "responseBody": "{\"code\":\"UNAUTHORIZED\",\"message\":\"Недействительные учётные данные или токен\",\"details\":[]}",
+          "passed": true
+        },
+        {
+          "name": "03 — Пустой login",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/auth/login",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 11,
+          "sizeBytes": 151,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"login\": \"\",\n  \"password\": \"AdminPassword123!\"\n}",
+          "responseBody": "{\"code\":\"INVALID_REQUEST\",\"message\":\"Некорректный запрос\",\"details\":[{\"field\":\"login\",\"reason\":\"Обязательное поле\"}]}",
+          "passed": true
+        },
+        {
+          "name": "04 — Login в верхнем регистре",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/auth/login",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 215,
+          "sizeBytes": 269,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Case-insensitive login returns JWT",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"login\": \"ADMIN@EXAMPLE.COM\",\n  \"password\": \"AdminPassword123!\"\n}",
+          "responseBody": "{\"accessToken\":\"eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6IjdhOGIyZmIyLTFkMjctNGE4Yy1iMTY1LTQ1ZTQwZTdmNGQyYSIsImlhdCI6MTc5NjgzMjg4MSwiZXhwIjoxNzk2ODMzNzgxfQ.h4wcT-j8dcsZB_3EoihGGhPeAGg1J4bPLLLg1zXQMC4\",\"tokenType\":\"Bearer\",\"expiresInSeconds\":900}",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 7,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "02",
+      "name": "02 — GET /v1/auth/me",
+      "title": "GET /v1/auth/me",
+      "file": "02_auth_me.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 867,
+      "requests": [
+        {
+          "name": "01 — Текущий пользователь",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/auth/me",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 55,
+          "sizeBytes": 49,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "User identity present",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"userId\":\"7a8b2fb2-1d27-4a8c-b165-45e40e7f4d2a\"}",
+          "passed": true
+        },
+        {
+          "name": "02 — Без токена",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/auth/me",
+          "code": 401,
+          "statusText": "Unauthorized",
+          "timeMs": 7,
+          "sizeBytes": 128,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 401",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"code\":\"UNAUTHORIZED\",\"message\":\"Недействительные учётные данные или токен\",\"details\":[]}\n",
+          "passed": true
+        },
+        {
+          "name": "03 — Поддельный JWT",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/auth/me",
+          "code": 401,
+          "statusText": "Unauthorized",
+          "timeMs": 5,
+          "sizeBytes": 128,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 401",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"code\":\"UNAUTHORIZED\",\"message\":\"Недействительные учётные данные или токен\",\"details\":[]}\n",
+          "passed": true
+        },
+        {
+          "name": "04 — Basic вместо Bearer",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/auth/me",
+          "code": 401,
+          "statusText": "Unauthorized",
+          "timeMs": 4,
+          "sizeBytes": 128,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 401",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"code\":\"UNAUTHORIZED\",\"message\":\"Недействительные учётные данные или токен\",\"details\":[]}\n",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 5,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "03",
+      "name": "03 — GET /v1/categories",
+      "title": "GET /v1/categories",
+      "file": "03_categories_list.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 834,
+      "requests": [
+        {
+          "name": "01 — Список категорий",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/categories",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 32,
+          "sizeBytes": 137,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Category list contract",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "[{\"id\":\"81ad789b-c09d-45c1-a74b-a840cf7c61b1\",\"name\":\"QA Groceries\"},{\"id\":\"e80a7343-69fe-4df8-8de7-6fb3c75c50d8\",\"name\":\"QA Transport\"}]",
+          "passed": true
+        },
+        {
+          "name": "02 — Без токена",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/categories",
+          "code": 401,
+          "statusText": "Unauthorized",
+          "timeMs": 4,
+          "sizeBytes": 128,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 401",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"code\":\"UNAUTHORIZED\",\"message\":\"Недействительные учётные данные или токен\",\"details\":[]}\n",
+          "passed": true
+        },
+        {
+          "name": "03 — Некорректный JWT",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/categories",
+          "code": 401,
+          "statusText": "Unauthorized",
+          "timeMs": 4,
+          "sizeBytes": 128,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 401",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"code\":\"UNAUTHORIZED\",\"message\":\"Недействительные учётные данные или токен\",\"details\":[]}\n",
+          "passed": true
+        },
+        {
+          "name": "04 — Bearer в нижнем регистре",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/categories",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 7,
+          "sizeBytes": 137,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Result remains JSON array",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "[{\"id\":\"81ad789b-c09d-45c1-a74b-a840cf7c61b1\",\"name\":\"QA Groceries\"},{\"id\":\"e80a7343-69fe-4df8-8de7-6fb3c75c50d8\",\"name\":\"QA Transport\"}]",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 6,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "04",
+      "name": "04 — POST /v1/goals",
+      "title": "POST /v1/goals",
+      "file": "04_goals_create.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 850,
+      "requests": [
+        {
+          "name": "01 — Создать цель",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/goals",
+          "code": 201,
+          "statusText": "Created",
+          "timeMs": 43,
+          "sizeBytes": 454,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 201 Created",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Goal response has required fields",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"name\": \"QA накопительная цель\",\n  \"description\": \"Тестовая цель для Postman\",\n  \"targetAmount\": 100000,\n  \"currency\": \"RUB\",\n  \"targetDate\": \"2030-12-31\"\n}",
+          "responseBody": "{\"id\":\"609bd114-207d-413f-924c-1189f5cfea92\",\"name\":\"QA накопительная цель\",\"description\":\"Тестовая цель для Postman\",\"targetAmount\":100000.0000,\"currency\":\"RUB\",\"targetDate\":\"2030-12-31\",\"status\":\"ACTIVE\",\"createdAt\":\"2026-12-09T16:14:43.55361Z\",\"savedAmount\":0,\"remainingAmount\":100000.0000,\"progressPercent\":0.00,\"daysLeft\":1483,\"monthsLeft\":50,\"recommendedMonthlyContribution\":2000.00,\"achieved\":false,\"overdue\":false}",
+          "passed": true
+        },
+        {
+          "name": "02 — Нулевая сумма",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/goals",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 10,
+          "sizeBytes": 61,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"name\": \"Invalid amount\",\n  \"targetAmount\": 0,\n  \"currency\": \"RUB\",\n  \"targetDate\": \"2030-12-31\"\n}",
+          "responseBody": "{\"errors\":[{\"field\":\"targetAmount\",\"message\":\"must be > 0\"}]}",
+          "passed": true
+        },
+        {
+          "name": "03 — Некорректная валюта",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/goals",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 9,
+          "sizeBytes": 62,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"name\": \"Invalid currency\",\n  \"targetAmount\": 1000,\n  \"currency\": \"RUB1\",\n  \"targetDate\": \"2030-12-31\"\n}",
+          "responseBody": "{\"errors\":[{\"field\":\"currency\",\"message\":\"ISO-4217 alpha-3\"}]}",
+          "passed": true
+        },
+        {
+          "name": "04 — Прошедшая targetDate",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/goals",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 7,
+          "sizeBytes": 69,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"name\": \"Past date\",\n  \"targetAmount\": 1000,\n  \"currency\": \"RUB\",\n  \"targetDate\": \"2020-01-01\"\n}",
+          "responseBody": "{\"errors\":[{\"field\":\"targetDate\",\"message\":\"must be in the future\"}]}",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 5,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "05",
+      "name": "05 — GET /v1/goals",
+      "title": "GET /v1/goals",
+      "file": "05_goals_list.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 837,
+      "requests": [
+        {
+          "name": "01 — Список целей",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/goals?limit=50",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 30,
+          "sizeBytes": 484,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Goal page shape",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Progress fields",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"items\":[{\"id\":\"609bd114-207d-413f-924c-1189f5cfea92\",\"name\":\"QA накопительная цель\",\"description\":\"Тестовая цель для Postman\",\"targetAmount\":100000.0000,\"currency\":\"RUB\",\"targetDate\":\"2030-12-31\",\"status\":\"ACTIVE\",\"createdAt\":\"2026-12-09T16:14:43.55361Z\",\"savedAmount\":0,\"remainingAmount\":100000.0000,\"progressPercent\":0.00,\"daysLeft\":1483,\"monthsLeft\":50,\"recommendedMonthlyContribution\":2000.00,\"achieved\":false,\"overdue\":false}],\"nextCursor\":null}",
+          "passed": true
+        },
+        {
+          "name": "02 — Фильтр активных целей",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/goals?status=ACTIVE&limit=50",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 8,
+          "sizeBytes": 484,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Every item is ACTIVE",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"items\":[{\"id\":\"609bd114-207d-413f-924c-1189f5cfea92\",\"name\":\"QA накопительная цель\",\"description\":\"Тестовая цель для Postman\",\"targetAmount\":100000.0000,\"currency\":\"RUB\",\"targetDate\":\"2030-12-31\",\"status\":\"ACTIVE\",\"createdAt\":\"2026-12-09T16:14:43.55361Z\",\"savedAmount\":0,\"remainingAmount\":100000.0000,\"progressPercent\":0.00,\"daysLeft\":1483,\"monthsLeft\":50,\"recommendedMonthlyContribution\":2000.00,\"achieved\":false,\"overdue\":false}],\"nextCursor\":null}",
+          "passed": true
+        },
+        {
+          "name": "03 — Неизвестный статус",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/goals?status=UNKNOWN",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 15,
+          "sizeBytes": 94,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:44.602Z\",\"status\":400,\"error\":\"Bad Request\",\"path\":\"/v1/goals\"}",
+          "passed": true
+        },
+        {
+          "name": "04 — Некорректный cursor",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/goals?cursor=not-a-valid-cursor",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 9,
+          "sizeBytes": 94,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:44.694Z\",\"status\":400,\"error\":\"Bad Request\",\"path\":\"/v1/goals\"}",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 7,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "06",
+      "name": "06 — GET /v1/goals/{goalId}",
+      "title": "GET /v1/goals/{goalId}",
+      "file": "06_goals_get.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 821,
+      "requests": [
+        {
+          "name": "01 — Получить созданную цель",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/goals/609bd114-207d-413f-924c-1189f5cfea92",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 23,
+          "sizeBytes": 454,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Requested goal returned",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"id\":\"609bd114-207d-413f-924c-1189f5cfea92\",\"name\":\"QA накопительная цель\",\"description\":\"Тестовая цель для Postman\",\"targetAmount\":100000.0000,\"currency\":\"RUB\",\"targetDate\":\"2030-12-31\",\"status\":\"ACTIVE\",\"createdAt\":\"2026-12-09T16:14:43.55361Z\",\"savedAmount\":0,\"remainingAmount\":100000.0000,\"progressPercent\":0.00,\"daysLeft\":1483,\"monthsLeft\":50,\"recommendedMonthlyContribution\":2000.00,\"achieved\":false,\"overdue\":false}",
+          "passed": true
+        },
+        {
+          "name": "02 — Несуществующая цель",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/goals/00000000-0000-4000-8000-000000000001",
+          "code": 404,
+          "statusText": "Not Found",
+          "timeMs": 8,
+          "sizeBytes": 129,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 404",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:45.328Z\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/v1/goals/00000000-0000-4000-8000-000000000001\"}",
+          "passed": true
+        },
+        {
+          "name": "03 — Некорректный UUID",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/goals/not-a-uuid",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 9,
+          "sizeBytes": 105,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:45.422Z\",\"status\":400,\"error\":\"Bad Request\",\"path\":\"/v1/goals/not-a-uuid\"}",
+          "passed": true
+        },
+        {
+          "name": "04 — Без токена",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/goals/609bd114-207d-413f-924c-1189f5cfea92",
+          "code": 401,
+          "statusText": "Unauthorized",
+          "timeMs": 5,
+          "sizeBytes": 128,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 401",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"code\":\"UNAUTHORIZED\",\"message\":\"Недействительные учётные данные или токен\",\"details\":[]}\n",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 5,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "07",
+      "name": "07 — POST /v1/goals/{goalId}/contributions",
+      "title": "POST /v1/goals/{goalId}/contributions",
+      "file": "07_goals_contributions.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 851,
+      "requests": [
+        {
+          "name": "01 — Малое пополнение",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/goals/609bd114-207d-413f-924c-1189f5cfea92/contributions",
+          "code": 201,
+          "statusText": "Created",
+          "timeMs": 33,
+          "sizeBytes": 635,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 201",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Contribution and updated goal returned",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+          "responseBody": "{\"contribution\":{\"id\":\"d2154672-bbc3-493c-a00d-a460567768fd\",\"amount\":1,\"note\":\"Первый тестовый взнос\",\"contributedAt\":\"2026-12-09T16:14:46.053831Z\"},\"goal\":{\"id\":\"609bd114-207d-413f-924c-1189f5cfea92\",\"name\":\"QA накопительная цель\",\"description\":\"Тестовая цель для Postman\",\"targetAmount\":100000.0000,\"currency\":\"RUB\",\"targetDate\":\"2030-12-31\",\"status\":\"ACTIVE\",\"createdAt\":\"2026-12-09T16:14:43.55361Z\",\"savedAmount\":1.0000,\"remainingAmount\":99999.0000,\"progressPercent\":0.00,\"daysLeft\":1483,\"monthsLeft\":50,\"recommendedMonthlyContribution\":1999.98,\"achieved\":false,\"overdue\":false}}",
+          "passed": true
+        },
+        {
+          "name": "02 — Некорректная сумма",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/goals/609bd114-207d-413f-924c-1189f5cfea92/contributions",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 7,
+          "sizeBytes": 55,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"amount\": 0,\n  \"note\": \"Invalid amount\"\n}",
+          "responseBody": "{\"errors\":[{\"field\":\"amount\",\"message\":\"must be > 0\"}]}",
+          "passed": true
+        },
+        {
+          "name": "03 — Довести цель до выполнения",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/goals/609bd114-207d-413f-924c-1189f5cfea92/contributions",
+          "code": 201,
+          "statusText": "Created",
+          "timeMs": 12,
+          "sizeBytes": 643,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 201",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Goal completed when target reached",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"amount\": 100000,\n  \"note\": \"Достижение целевой суммы\"\n}",
+          "responseBody": "{\"contribution\":{\"id\":\"5132443f-0600-4fa3-82df-4c060ca0b16f\",\"amount\":100000,\"note\":\"Достижение целевой суммы\",\"contributedAt\":\"2026-12-09T16:14:46.257392Z\"},\"goal\":{\"id\":\"609bd114-207d-413f-924c-1189f5cfea92\",\"name\":\"QA накопительная цель\",\"description\":\"Тестовая цель для Postman\",\"targetAmount\":100000.0000,\"currency\":\"RUB\",\"targetDate\":\"2030-12-31\",\"status\":\"COMPLETED\",\"createdAt\":\"2026-12-09T16:14:43.55361Z\",\"savedAmount\":100001.0000,\"remainingAmount\":0,\"progressPercent\":100.00,\"daysLeft\":1483,\"monthsLeft\":50,\"recommendedMonthlyContribution\":0.00,\"achieved\":true,\"overdue\":false}}",
+          "passed": true
+        },
+        {
+          "name": "04 — Пополнение завершённой цели",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/goals/609bd114-207d-413f-924c-1189f5cfea92/contributions",
+          "code": 409,
+          "statusText": "Conflict",
+          "timeMs": 10,
+          "sizeBytes": 142,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 409",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"amount\": 1,\n  \"note\": \"Should be rejected\"\n}",
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:46.352Z\",\"status\":409,\"error\":\"Conflict\",\"path\":\"/v1/goals/609bd114-207d-413f-924c-1189f5cfea92/contributions\"}",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 6,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "08",
+      "name": "08 — POST /v1/sync/bank-connections/{connectionId}",
+      "title": "POST /v1/sync/bank-connections/{connectionId}",
+      "file": "08_sync_bank_connection.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 1455,
+      "requests": [
+        {
+          "name": "01 — Запустить синхронизацию",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/sync/bank-connections/48e36ff8-60a4-4309-a930-bc89f7ae8176?month=2026-12",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 393,
+          "sizeBytes": 167,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Sync successful",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"runId\":\"fae12284-8d72-4005-8d47-4c34b6eb710f\",\"status\":\"SUCCESS\",\"fetched\":120,\"inserted\":120,\"updated\":0,\"unchanged\":0,\"changedDuplicates\":0,\"invalid\":0,\"failed\":0}",
+          "passed": true
+        },
+        {
+          "name": "02 — Неверный формат месяца",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/sync/bank-connections/48e36ff8-60a4-4309-a930-bc89f7ae8176?month=2026-99",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 8,
+          "sizeBytes": 147,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:47.403Z\",\"status\":400,\"error\":\"Bad Request\",\"path\":\"/v1/sync/bank-connections/48e36ff8-60a4-4309-a930-bc89f7ae8176\"}",
+          "passed": true
+        },
+        {
+          "name": "03 — Подключение не найдено",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/sync/bank-connections/00000000-0000-4000-8000-000000000005?month=2026-12",
+          "code": 404,
+          "statusText": "Not Found",
+          "timeMs": 9,
+          "sizeBytes": 145,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 404",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:47.498Z\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/v1/sync/bank-connections/00000000-0000-4000-8000-000000000005\"}",
+          "passed": true
+        },
+        {
+          "name": "04 — Повторная синхронизация",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/sync/bank-connections/48e36ff8-60a4-4309-a930-bc89f7ae8176?month=2026-12",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 229,
+          "sizeBytes": 167,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200 after completed run",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "A new completed run is returned",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Seed records are deduplicated",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"runId\":\"39fc6d44-8eba-4420-9dfb-c29669877125\",\"status\":\"SUCCESS\",\"fetched\":120,\"inserted\":0,\"updated\":0,\"unchanged\":120,\"changedDuplicates\":0,\"invalid\":0,\"failed\":0}",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 7,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "09",
+      "name": "09 — GET /v1/transactions",
+      "title": "GET /v1/transactions",
+      "file": "09_transactions_list.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 839,
+      "requests": [
+        {
+          "name": "01 — Транзакции за месяц",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/transactions?month=2026-12&limit=10",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 30,
+          "sizeBytes": 3704,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Transaction page shape",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Seed transaction available",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"items\":[{\"id\":\"55390b39-8b63-41ca-8d6d-f802971b458b\",\"occurredAt\":\"2026-12-25T19:00:00Z\",\"amount\":9.3300,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 119\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.300714Z\",\"version\":0},{\"id\":\"89feb8fb-5b45-40c3-964d-9acf9ef4cc51\",\"occurredAt\":\"2026-12-25T14:00:00Z\",\"amount\":9.2600,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 118\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.298854Z\",\"version\":0},{\"id\":\"684d612f-7434-4939-a332-39292781417e\",\"occurredAt\":\"2026-12-25T09:00:00Z\",\"amount\":9.1900,\"currency\":\"RUB\",\"type\":\"INCOME\",\"status\":\"POSTED\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 117\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.297111Z\",\"version\":0},{\"id\":\"0891b4d1-baba-48d3-a7a5-ab39f78d8aec\",\"occurredAt\":\"2026-12-25T04:00:00Z\",\"amount\":9.1200,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 116\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.295364Z\",\"version\":0},{\"id\":\"0ab6688d-dcea-484e-98de-bc2018dcd338\",\"occurredAt\":\"2026-12-24T23:00:00Z\",\"amount\":9.0500,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 115\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.293637Z\",\"version\":0},{\"id\":\"e408d1a4-25d9-4d27-9874-efd6f4738c07\",\"occurredAt\":\"2026-12-24T18:00:00Z\",\"amount\":8.9800,\"currency\":\"RUB\",\"type\":\"INCOME\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 114\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.291903Z\",\"version\":0},{\"id\":\"a31ee2d0-7c80-47a7-817c-e160483f836f\",\"occurredAt\":\"2026-12-24T13:00:00Z\",\"amount\":8.9100,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 113\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.28986Z\",\"version\":0},{\"id\":\"57ce19b5-c7a5-4e9c-a139-fd3851114814\",\"occurredAt\":\"2026-12-24T08:00:00Z\",\"amount\":8.8400,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 112\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.288112Z\",\"version\":0},{\"id\":\"b39bf831-3100-4a02-a9f1-f73dd2b94ea2\",\"occurredAt\":\"2026-12-24T03:00:00Z\",\"amount\":8.7700,\"currency\":\"RUB\",\"type\":\"INCOME\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 111\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.28637Z\",\"version\":0},{\"id\":\"60af046f-b2f1-46bd-88fa-7bc48eb78120\",\"occurredAt\":\"2026-12-23T22:00:00Z\",\"amount\":8.7000,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 110\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.284499Z\",\"version\":0}],\"nextCursor\":\"MjAyNi0xMi0yM1QyMjowMFp8NjBhZjA0NmYtYjJmMS00NmJkLTg4ZmEtN2JjNDhlYjc4MTIw\",\"limit\":10}",
+          "passed": true
+        },
+        {
+          "name": "02 — Только расходы",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/transactions?month=2026-12&limit=50&type=EXPENSE",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 11,
+          "sizeBytes": 18057,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "All rows are expenses",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"items\":[{\"id\":\"55390b39-8b63-41ca-8d6d-f802971b458b\",\"occurredAt\":\"2026-12-25T19:00:00Z\",\"amount\":9.3300,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 119\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.300714Z\",\"version\":0},{\"id\":\"89feb8fb-5b45-40c3-964d-9acf9ef4cc51\",\"occurredAt\":\"2026-12-25T14:00:00Z\",\"amount\":9.2600,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 118\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.298854Z\",\"version\":0},{\"id\":\"0891b4d1-baba-48d3-a7a5-ab39f78d8aec\",\"occurredAt\":\"2026-12-25T04:00:00Z\",\"amount\":9.1200,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 116\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.295364Z\",\"version\":0},{\"id\":\"0ab6688d-dcea-484e-98de-bc2018dcd338\",\"occurredAt\":\"2026-12-24T23:00:00Z\",\"amount\":9.0500,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 115\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.293637Z\",\"version\":0},{\"id\":\"a31ee2d0-7c80-47a7-817c-e160483f836f\",\"occurredAt\":\"2026-12-24T13:00:00Z\",\"amount\":8.9100,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 113\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.28986Z\",\"version\":0},{\"id\":\"57ce19b5-c7a5-4e9c-a139-fd3851114814\",\"occurredAt\":\"2026-12-24T08:00:00Z\",\"amount\":8.8400,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 112\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.288112Z\",\"version\":0},{\"id\":\"60af046f-b2f1-46bd-88fa-7bc48eb78120\",\"occurredAt\":\"2026-12-23T22:00:00Z\",\"amount\":8.7000,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 110\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.284499Z\",\"version\":0},{\"id\":\"6578608f-b32a-4c78-8ca0-dfacedf66911\",\"occurredAt\":\"2026-12-23T17:00:00Z\",\"amount\":8.6300,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 109\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.282825Z\",\"version\":0},{\"id\":\"ccfb58a4-f175-4854-9692-034156896aff\",\"occurredAt\":\"2026-12-23T07:00:00Z\",\"amount\":8.4900,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 107\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.279032Z\",\"version\":0},{\"id\":\"95ba60e8-c86b-4c30-acef-2b2747de4dca\",\"occurredAt\":\"2026-12-23T02:00:00Z\",\"amount\":8.4200,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 106\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.277223Z\",\"version\":0},{\"id\":\"1a029e5e-c167-404c-a177-6934cd7f251c\",\"occurredAt\":\"2026-12-22T16:00:00Z\",\"amount\":8.2800,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 104\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.273524Z\",\"version\":0},{\"id\":\"de5dfc9d-6165-4fd7-9995-a18ac42f570c\",\"occurredAt\":\"2026-12-22T11:00:00Z\",\"amount\":8.2100,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 103\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.27166Z\",\"version\":0},{\"id\":\"84f1a05e-fb66-4676-8aea-d3f4330d4d92\",\"occurredAt\":\"2026-12-22T01:00:00Z\",\"amount\":8.0700,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 101\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.267972Z\",\"version\":0},{\"id\":\"386a7699-b6d6-4082-91b0-805d7cd43c0c\",\"occurredAt\":\"2026-12-21T20:00:00Z\",\"amount\":8.0000,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 100\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.265354Z\",\"version\":0},{\"id\":\"f1037902-f997-46b0-a815-9eb66de7b9c4\",\"occurredAt\":\"2026-12-21T10:00:00Z\",\"amount\":7.8600,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 98\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.253739Z\",\"version\":0},{\"id\":\"55ed4eb2-5ca3-44ad-8eca-e9357aa715f5\",\"occurredAt\":\"2026-12-21T05:00:00Z\",\"amount\":7.7900,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 97\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.251989Z\",\"version\":0},{\"id\":\"0d6e617f-a6f6-44ee-aa7b-c37d82875867\",\"occurredAt\":\"2026-12-20T19:00:00Z\",\"amount\":7.6500,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 95\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.248377Z\",\"version\":0},{\"id\":\"7f319338-cad8-4981-9a60-363b10329606\",\"occurredAt\":\"2026-12-20T14:00:00Z\",\"amount\":7.5800,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 94\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.24658Z\",\"version\":0},{\"id\":\"7912eff0-bd2f-4981-945a-aa9721bede63\",\"occurredAt\":\"2026-12-20T04:00:00Z\",\"amount\":7.4400,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 92\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.24246Z\",\"version\":0},{\"id\":\"ce86a86e-9ad9-4265-b690-0d7c1ae38f4e\",\"occurredAt\":\"2026-12-19T23:00:00Z\",\"amount\":7.3700,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 91\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.240109Z\",\"version\":0},{\"id\":\"6d698360-83ab-4ff5-ae3b-81b861deaa74\",\"occurredAt\":\"2026-12-19T13:00:00Z\",\"amount\":7.2300,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 89\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.235695Z\",\"version\":0},{\"id\":\"035b985c-1c95-4c5c-87d4-f7ccdae83293\",\"occurredAt\":\"2026-12-19T08:00:00Z\",\"amount\":7.1600,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 88\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.233584Z\",\"version\":0},{\"id\":\"364707e7-a68b-46af-b42c-d37b72a30e64\",\"occurredAt\":\"2026-12-18T22:00:00Z\",\"amount\":7.0200,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 86\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.228917Z\",\"version\":0},{\"id\":\"fefb97f9-9fc3-481d-a23e-a34bb65241e5\",\"occurredAt\":\"2026-12-18T17:00:00Z\",\"amount\":6.9500,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 85\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.226548Z\",\"version\":0},{\"id\":\"7c0447f4-cd42-40ec-9695-74423162c67a\",\"occurredAt\":\"2026-12-18T07:00:00Z\",\"amount\":6.8100,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 83\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.222477Z\",\"version\":0},{\"id\":\"bdac4b94-f8a9-4200-8f7d-dd57b8c76a8e\",\"occurredAt\":\"2026-12-18T02:00:00Z\",\"amount\":6.7400,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 82\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.220333Z\",\"version\":0},{\"id\":\"d28cb068-5806-4bb9-ac5c-9b34c4697afb\",\"occurredAt\":\"2026-12-17T16:00:00Z\",\"amount\":6.6000,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 80\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.216381Z\",\"version\":0},{\"id\":\"2a1c84c6-b7cf-4728-b24b-1d47051e6d56\",\"occurredAt\":\"2026-12-17T11:00:00Z\",\"amount\":6.5300,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 79\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.214584Z\",\"version\":0},{\"id\":\"a9ef52e8-b7c0-4b5a-9a02-a7abd7ce3380\",\"occurredAt\":\"2026-12-17T01:00:00Z\",\"amount\":6.3900,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 77\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.21068Z\",\"version\":0},{\"id\":\"18fb7a8d-4cf8-4fc0-b5c3-29741e797dac\",\"occurredAt\":\"2026-12-16T20:00:00Z\",\"amount\":6.3200,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 76\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.208763Z\",\"version\":0},{\"id\":\"e4d825b1-dfa1-41b6-a54d-ae9369775be3\",\"occurredAt\":\"2026-12-16T10:00:00Z\",\"amount\":6.1800,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 74\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.204954Z\",\"version\":0},{\"id\":\"806d1578-2145-41c0-8e3c-211457842fe2\",\"occurredAt\":\"2026-12-16T05:00:00Z\",\"amount\":6.1100,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 73\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.202916Z\",\"version\":0},{\"id\":\"5c74ebd8-d175-47c8-80c7-5da1964d1516\",\"occurredAt\":\"2026-12-15T19:00:00Z\",\"amount\":5.9700,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 71\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.19903Z\",\"version\":0},{\"id\":\"2cae99e2-bfc5-4c43-b641-9d7c43e68f75\",\"occurredAt\":\"2026-12-15T14:00:00Z\",\"amount\":5.9000,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 70\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.197136Z\",\"version\":0},{\"id\":\"85806c08-85c2-49c4-b45d-6dd9be94d10c\",\"occurredAt\":\"2026-12-15T04:00:00Z\",\"amount\":5.7600,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 68\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.193362Z\",\"version\":0},{\"id\":\"7117b4f8-b1c5-4f5b-81b4-96e976f3bbc7\",\"occurredAt\":\"2026-12-14T23:00:00Z\",\"amount\":5.6900,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 67\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.191436Z\",\"version\":0},{\"id\":\"8956b367-a988-42d9-8e7b-b3750fc0f862\",\"occurredAt\":\"2026-12-14T13:00:00Z\",\"amount\":5.5500,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 65\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.187646Z\",\"version\":0},{\"id\":\"bca0542f-3173-4d1c-97ec-18057ec6dc4c\",\"occurredAt\":\"2026-12-14T08:00:00Z\",\"amount\":5.4800,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 64\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.185704Z\",\"version\":0},{\"id\":\"2cef2023-a39b-49bd-9632-982091cdb71b\",\"occurredAt\":\"2026-12-13T22:00:00Z\",\"amount\":5.3400,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 62\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.181808Z\",\"version\":0},{\"id\":\"d2f0c73b-ad13-4b1d-9aa0-2746fe3ff93f\",\"occurredAt\":\"2026-12-13T17:00:00Z\",\"amount\":5.2700,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 61\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.179684Z\",\"version\":0},{\"id\":\"e8be308d-85fb-474d-8959-fd03ee41c6e3\",\"occurredAt\":\"2026-12-13T07:00:00Z\",\"amount\":5.1300,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 59\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.175721Z\",\"version\":0},{\"id\":\"6c8e80f3-9cd7-4e91-8650-b7747ff95cc0\",\"occurredAt\":\"2026-12-13T02:00:00Z\",\"amount\":5.0600,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 58\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.173624Z\",\"version\":0},{\"id\":\"72b4b3e2-b8fe-4073-9e38-70ef626ce66f\",\"occurredAt\":\"2026-12-12T16:00:00Z\",\"amount\":4.9200,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 56\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.169725Z\",\"version\":0},{\"id\":\"980dbbb8-5878-4e46-ac39-9ba558ae7ba5\",\"occurredAt\":\"2026-12-12T11:00:00Z\",\"amount\":4.8500,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 55\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.167604Z\",\"version\":0},{\"id\":\"0b0798a7-7869-4ed8-9922-b896164c9325\",\"occurredAt\":\"2026-12-12T01:00:00Z\",\"amount\":4.7100,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 53\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.163514Z\",\"version\":0},{\"id\":\"8a7fe293-056a-4018-be4f-8480af6d7efe\",\"occurredAt\":\"2026-12-11T20:00:00Z\",\"amount\":4.6400,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 52\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.161299Z\",\"version\":0},{\"id\":\"741f1e55-c2ea-480b-8711-cbf1950fc047\",\"occurredAt\":\"2026-12-11T10:00:00Z\",\"amount\":4.5000,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 50\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.156405Z\",\"version\":0},{\"id\":\"0f5a012f-3757-4d81-8e5e-309ff7fafe7e\",\"occurredAt\":\"2026-12-11T05:00:00Z\",\"amount\":4.4300,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 49\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.142184Z\",\"version\":0},{\"id\":\"fef2271e-0ec5-4f37-8357-06db9d0a7b01\",\"occurredAt\":\"2026-12-10T19:00:00Z\",\"amount\":4.2900,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 47\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.137743Z\",\"version\":0},{\"id\":\"90a6b2a5-71b7-42a7-9f40-a02fb56c45cc\",\"occurredAt\":\"2026-12-10T14:00:00Z\",\"amount\":4.2200,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 46\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.135602Z\",\"version\":0}],\"nextCursor\":\"MjAyNi0xMi0xMFQxNDowMFp8OTBhNmIyYTUtNzFiNy00MmE3LTlmNDAtYTAyZmI1NmM0NWNj\",\"limit\":50}",
+          "passed": true
+        },
+        {
+          "name": "03 — Неизвестный тип",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/transactions?month=2026-12&type=REFUND",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 6,
+          "sizeBytes": 101,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:48.580Z\",\"status\":400,\"error\":\"Bad Request\",\"path\":\"/v1/transactions\"}",
+          "passed": true
+        },
+        {
+          "name": "04 — Некорректный cursor",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/transactions?month=2026-12&cursor=bad-cursor",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 9,
+          "sizeBytes": 101,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:48.659Z\",\"status\":400,\"error\":\"Bad Request\",\"path\":\"/v1/transactions\"}",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 7,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "10",
+      "name": "10 — GET /v1/transactions/{transactionId}",
+      "title": "GET /v1/transactions/{transactionId}",
+      "file": "10_transactions_get.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 849,
+      "requests": [
+        {
+          "name": "01 — Получить транзакцию",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/transactions/55390b39-8b63-41ca-8d6d-f802971b458b",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 37,
+          "sizeBytes": 356,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Transaction shape",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"id\":\"55390b39-8b63-41ca-8d6d-f802971b458b\",\"occurredAt\":\"2026-12-25T19:00:00Z\",\"amount\":9.3300,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 119\",\"categoryId\":null,\"categoryName\":null,\"source\":\"BANK\",\"classificationMethod\":\"NONE\",\"importedAt\":\"2026-12-09T16:14:47.300714Z\",\"version\":0}",
+          "passed": true
+        },
+        {
+          "name": "02 — Несуществующий UUID",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/transactions/00000000-0000-4000-8000-000000000002",
+          "code": 404,
+          "statusText": "Not Found",
+          "timeMs": 8,
+          "sizeBytes": 136,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 404",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:49.325Z\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/v1/transactions/00000000-0000-4000-8000-000000000002\"}",
+          "passed": true
+        },
+        {
+          "name": "03 — Некорректный UUID",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/transactions/not-a-uuid",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 7,
+          "sizeBytes": 112,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:49.416Z\",\"status\":400,\"error\":\"Bad Request\",\"path\":\"/v1/transactions/not-a-uuid\"}",
+          "passed": true
+        },
+        {
+          "name": "04 — Без токена",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/transactions/55390b39-8b63-41ca-8d6d-f802971b458b",
+          "code": 401,
+          "statusText": "Unauthorized",
+          "timeMs": 6,
+          "sizeBytes": 128,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 401",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"code\":\"UNAUTHORIZED\",\"message\":\"Недействительные учётные данные или токен\",\"details\":[]}\n",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 5,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "11",
+      "name": "11 — PUT /v1/transactions/{transactionId}/category",
+      "title": "PUT /v1/transactions/{transactionId}/category",
+      "file": "11_transactions_assign_category.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 882,
+      "requests": [
+        {
+          "name": "01 — Изменить категорию",
+          "method": "PUT",
+          "url": "http://localhost:8080/v1/transactions/55390b39-8b63-41ca-8d6d-f802971b458b/category",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 33,
+          "sizeBytes": 402,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Category assigned and version advanced",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"categoryId\": \"81ad789b-c09d-45c1-a74b-a840cf7c61b1\",\n  \"reason\": \"Postman QA: manual category assignment\",\n  \"version\": 0\n}",
+          "responseBody": "{\"id\":\"55390b39-8b63-41ca-8d6d-f802971b458b\",\"occurredAt\":\"2026-12-25T19:00:00Z\",\"amount\":9.3300,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"status\":\"POSTED\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 119\",\"categoryId\":\"81ad789b-c09d-45c1-a74b-a840cf7c61b1\",\"categoryName\":\"QA Groceries\",\"source\":\"BANK\",\"classificationMethod\":\"MANUAL\",\"importedAt\":\"2026-12-09T16:14:47.300714Z\",\"version\":1}",
+          "passed": true
+        },
+        {
+          "name": "02 — Старая версия",
+          "method": "PUT",
+          "url": "http://localhost:8080/v1/transactions/55390b39-8b63-41ca-8d6d-f802971b458b/category",
+          "code": 409,
+          "statusText": "Conflict",
+          "timeMs": 9,
+          "sizeBytes": 144,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 409",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"categoryId\": \"81ad789b-c09d-45c1-a74b-a840cf7c61b1\",\n  \"reason\": \"Stale version test\",\n  \"version\": 0\n}",
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:50.192Z\",\"status\":409,\"error\":\"Conflict\",\"path\":\"/v1/transactions/55390b39-8b63-41ca-8d6d-f802971b458b/category\"}",
+          "passed": true
+        },
+        {
+          "name": "03 — Отрицательная версия",
+          "method": "PUT",
+          "url": "http://localhost:8080/v1/transactions/55390b39-8b63-41ca-8d6d-f802971b458b/category",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 6,
+          "sizeBytes": 147,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"categoryId\": \"81ad789b-c09d-45c1-a74b-a840cf7c61b1\",\n  \"reason\": \"Invalid version test\",\n  \"version\": -1\n}",
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:50.282Z\",\"status\":400,\"error\":\"Bad Request\",\"path\":\"/v1/transactions/55390b39-8b63-41ca-8d6d-f802971b458b/category\"}",
+          "passed": true
+        },
+        {
+          "name": "04 — Транзакция не найдена",
+          "method": "PUT",
+          "url": "http://localhost:8080/v1/transactions/00000000-0000-4000-8000-000000000003/category",
+          "code": 404,
+          "statusText": "Not Found",
+          "timeMs": 10,
+          "sizeBytes": 145,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 404",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"categoryId\": \"81ad789b-c09d-45c1-a74b-a840cf7c61b1\",\n  \"reason\": \"Missing transaction\",\n  \"version\": 0\n}",
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:50.378Z\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/v1/transactions/00000000-0000-4000-8000-000000000003/category\"}",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 5,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "12",
+      "name": "12 — POST /v1/budgets",
+      "title": "POST /v1/budgets",
+      "file": "12_budgets_create.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 851,
+      "requests": [
+        {
+          "name": "01 — Создать бюджет",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/budgets",
+          "code": 201,
+          "statusText": "Created",
+          "timeMs": 41,
+          "sizeBytes": 235,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 201",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Budget created",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"month\": \"2026-12\",\n  \"plannedIncomeMinor\": 200000,\n  \"allocations\": [\n    {\"categoryId\": \"81ad789b-c09d-45c1-a74b-a840cf7c61b1\", \"shareBasisPoints\": 10000}\n  ]\n}",
+          "responseBody": "{\"id\":\"50716146-1148-4d1d-a780-256be3c067fb\",\"month\":\"2026-12\",\"version\":1,\"currency\":\"RUB\",\"plannedIncomeMinor\":200000,\"allocations\":[{\"categoryId\":\"81ad789b-c09d-45c1-a74b-a840cf7c61b1\",\"shareBasisPoints\":10000,\"limitMinor\":200000}]}",
+          "passed": true
+        },
+        {
+          "name": "02 — Идемпотентный повтор",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/budgets",
+          "code": 201,
+          "statusText": "Created",
+          "timeMs": 7,
+          "sizeBytes": 251,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "Same idempotent request replays 201",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "No duplicate budget",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"month\": \"2026-12\",\n  \"plannedIncomeMinor\": 200000,\n  \"allocations\": [\n    {\"categoryId\": \"81ad789b-c09d-45c1-a74b-a840cf7c61b1\", \"shareBasisPoints\": 10000}\n  ]\n}",
+          "responseBody": "{\"id\": \"50716146-1148-4d1d-a780-256be3c067fb\", \"month\": \"2026-12\", \"version\": 1, \"currency\": \"RUB\", \"allocations\": [{\"categoryId\": \"81ad789b-c09d-45c1-a74b-a840cf7c61b1\", \"limitMinor\": 200000, \"shareBasisPoints\": 10000}], \"plannedIncomeMinor\": 200000}",
+          "passed": true
+        },
+        {
+          "name": "03 — Ключ с изменённым payload",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/budgets",
+          "code": 409,
+          "statusText": "Conflict",
+          "timeMs": 7,
+          "sizeBytes": 137,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 409",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"month\": \"2026-12\",\n  \"plannedIncomeMinor\": 200001,\n  \"allocations\": [\n    {\"categoryId\": \"81ad789b-c09d-45c1-a74b-a840cf7c61b1\", \"shareBasisPoints\": 10000}\n  ]\n}",
+          "responseBody": "{\"code\":\"IDEMPOTENCY_CONFLICT\",\"message\":\"Этот ключ уже использован с другим запросом\",\"details\":[]}",
+          "passed": true
+        },
+        {
+          "name": "04 — Без Idempotency-Key",
+          "method": "POST",
+          "url": "http://localhost:8080/v1/budgets",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 7,
+          "sizeBytes": 186,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"month\": \"2026-12\",\n  \"plannedIncomeMinor\": 200000,\n  \"allocations\": [\n    {\"categoryId\": \"81ad789b-c09d-45c1-a74b-a840cf7c61b1\", \"shareBasisPoints\": 10000}\n  ]\n}",
+          "responseBody": "{\"code\":\"INVALID_REQUEST\",\"message\":\"Нужен Idempotency-Key длиной от 1 до 128 символов\",\"details\":[{\"field\":\"Idempotency-Key\",\"reason\":\"INVALID_IDEMPOTENCY_KEY\"}]}",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 6,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "13",
+      "name": "13 — GET /v1/budgets/{budgetId}",
+      "title": "GET /v1/budgets/{budgetId}",
+      "file": "13_budgets_get.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 820,
+      "requests": [
+        {
+          "name": "01 — Получить бюджет",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/budgets/50716146-1148-4d1d-a780-256be3c067fb",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 29,
+          "sizeBytes": 235,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Budget details",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"id\":\"50716146-1148-4d1d-a780-256be3c067fb\",\"month\":\"2026-12\",\"version\":1,\"currency\":\"RUB\",\"plannedIncomeMinor\":200000,\"allocations\":[{\"categoryId\":\"81ad789b-c09d-45c1-a74b-a840cf7c61b1\",\"shareBasisPoints\":10000,\"limitMinor\":200000}]}",
+          "passed": true
+        },
+        {
+          "name": "02 — Бюджет не найден",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/budgets/00000000-0000-4000-8000-000000000004",
+          "code": 404,
+          "statusText": "Not Found",
+          "timeMs": 6,
+          "sizeBytes": 76,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 404",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"code\":\"NOT_FOUND\",\"message\":\"Бюджет не найден\",\"details\":[]}",
+          "passed": true
+        },
+        {
+          "name": "03 — Некорректный UUID",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/budgets/not-a-uuid",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 7,
+          "sizeBytes": 107,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:51.986Z\",\"status\":400,\"error\":\"Bad Request\",\"path\":\"/v1/budgets/not-a-uuid\"}",
+          "passed": true
+        },
+        {
+          "name": "04 — Без токена",
+          "method": "GET",
+          "url": "http://localhost:8080/v1/budgets/50716146-1148-4d1d-a780-256be3c067fb",
+          "code": 401,
+          "statusText": "Unauthorized",
+          "timeMs": 5,
+          "sizeBytes": 128,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 401",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"code\":\"UNAUTHORIZED\",\"message\":\"Недействительные учётные данные или токен\",\"details\":[]}\n",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 5,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "14",
+      "name": "14 — PUT /v1/budgets/{budgetId}",
+      "title": "PUT /v1/budgets/{budgetId}",
+      "file": "14_budgets_update.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 884,
+      "requests": [
+        {
+          "name": "01 — Обновить бюджет",
+          "method": "PUT",
+          "url": "http://localhost:8080/v1/budgets/50716146-1148-4d1d-a780-256be3c067fb",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 30,
+          "sizeBytes": 235,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Version advanced",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"version\": 1,\n  \"plannedIncomeMinor\": 210000,\n  \"allocations\": [{\"categoryId\": \"81ad789b-c09d-45c1-a74b-a840cf7c61b1\", \"shareBasisPoints\": 10000}]\n}",
+          "responseBody": "{\"id\":\"50716146-1148-4d1d-a780-256be3c067fb\",\"month\":\"2026-12\",\"version\":2,\"currency\":\"RUB\",\"plannedIncomeMinor\":210000,\"allocations\":[{\"categoryId\":\"81ad789b-c09d-45c1-a74b-a840cf7c61b1\",\"shareBasisPoints\":10000,\"limitMinor\":210000}]}",
+          "passed": true
+        },
+        {
+          "name": "02 — Конфликт версии",
+          "method": "PUT",
+          "url": "http://localhost:8080/v1/budgets/50716146-1148-4d1d-a780-256be3c067fb",
+          "code": 409,
+          "statusText": "Conflict",
+          "timeMs": 6,
+          "sizeBytes": 118,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 409",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"version\": 1,\n  \"plannedIncomeMinor\": 220000,\n  \"allocations\": [{\"categoryId\": \"81ad789b-c09d-45c1-a74b-a840cf7c61b1\", \"shareBasisPoints\": 10000}]\n}",
+          "responseBody": "{\"code\":\"VERSION_CONFLICT\",\"message\":\"Бюджет уже изменён. Обновите данные\",\"details\":[]}",
+          "passed": true
+        },
+        {
+          "name": "03 — Некорректная сумма allocations",
+          "method": "PUT",
+          "url": "http://localhost:8080/v1/budgets/50716146-1148-4d1d-a780-256be3c067fb",
+          "code": 422,
+          "statusText": "Unprocessable Entity (WebDAV) (RFC 4918)",
+          "timeMs": 7,
+          "sizeBytes": 177,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 422",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"version\": 2,\n  \"plannedIncomeMinor\": 210000,\n  \"allocations\": [{\"categoryId\": \"81ad789b-c09d-45c1-a74b-a840cf7c61b1\", \"shareBasisPoints\": 9000}]\n}",
+          "responseBody": "{\"code\":\"VALIDATION_FAILED\",\"message\":\"Сумма долей должна быть равна 10000\",\"details\":[{\"field\":\"allocations\",\"reason\":\"SHARES_TOTAL_NOT_100_PERCENT\"}]}",
+          "passed": true
+        },
+        {
+          "name": "04 — Нулевая версия",
+          "method": "PUT",
+          "url": "http://localhost:8080/v1/budgets/50716146-1148-4d1d-a780-256be3c067fb",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 6,
+          "sizeBytes": 149,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"version\": 0,\n  \"plannedIncomeMinor\": 210000,\n  \"allocations\": [{\"categoryId\": \"81ad789b-c09d-45c1-a74b-a840cf7c61b1\", \"shareBasisPoints\": 10000}]\n}",
+          "responseBody": "{\"code\":\"INVALID_REQUEST\",\"message\":\"Некорректный формат запроса\",\"details\":[{\"field\":\"version\",\"reason\":\"INVALID_FORMAT\"}]}",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 5,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "15",
+      "name": "15 — GET Same Bank /v1/users/{externalUserId}/transactions",
+      "title": "GET Same Bank /v1/users/{externalUserId}/transactions",
+      "file": "15_same_bank_list_transactions.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 851,
+      "requests": [
+        {
+          "name": "01 — Первая страница",
+          "method": "GET",
+          "url": "http://localhost:8081/v1/users/ext-user-1/transactions?month=2026-12&limit=10",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 20,
+          "sizeBytes": 1933,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "First page and cursor",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"items\":[{\"id\":\"txn-000\",\"amount\":1.00,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 0\",\"occurredAt\":\"2026-12-01T00:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-001\",\"amount\":1.07,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 1\",\"occurredAt\":\"2026-12-01T05:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-002\",\"amount\":1.14,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 2\",\"occurredAt\":\"2026-12-01T10:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-003\",\"amount\":1.21,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 3\",\"occurredAt\":\"2026-12-01T15:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-004\",\"amount\":1.28,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 4\",\"occurredAt\":\"2026-12-01T20:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-005\",\"amount\":1.35,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 5\",\"occurredAt\":\"2026-12-02T01:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-006\",\"amount\":1.42,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 6\",\"occurredAt\":\"2026-12-02T06:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-007\",\"amount\":1.49,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 7\",\"occurredAt\":\"2026-12-02T11:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-008\",\"amount\":1.56,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 8\",\"occurredAt\":\"2026-12-02T16:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-009\",\"amount\":1.63,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 9\",\"occurredAt\":\"2026-12-02T21:00:00Z\",\"status\":\"POSTED\"}],\"nextCursor\":\"MjAyNi0xMi0wMlQyMTowMFp8dHhuLTAwOQ\"}",
+          "passed": true
+        },
+        {
+          "name": "02 — Следующая страница",
+          "method": "GET",
+          "url": "http://localhost:8081/v1/users/ext-user-1/transactions?month=2026-12&limit=10&cursor=MjAyNi0xMi0wMlQyMTowMFp8dHhuLTAwOQ",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 5,
+          "sizeBytes": 1947,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Cursor moves to another page",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"items\":[{\"id\":\"txn-010\",\"amount\":1.70,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 10\",\"occurredAt\":\"2026-12-03T02:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-011\",\"amount\":1.77,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 11\",\"occurredAt\":\"2026-12-03T07:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-012\",\"amount\":1.84,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 12\",\"occurredAt\":\"2026-12-03T12:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-013\",\"amount\":1.91,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 13\",\"occurredAt\":\"2026-12-03T17:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-014\",\"amount\":1.98,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 14\",\"occurredAt\":\"2026-12-03T22:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-015\",\"amount\":2.05,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 15\",\"occurredAt\":\"2026-12-04T03:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-016\",\"amount\":2.12,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 16\",\"occurredAt\":\"2026-12-04T08:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-017\",\"amount\":2.19,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 17\",\"occurredAt\":\"2026-12-04T13:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-018\",\"amount\":2.26,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 18\",\"occurredAt\":\"2026-12-04T18:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-019\",\"amount\":2.33,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 19\",\"occurredAt\":\"2026-12-04T23:00:00Z\",\"status\":\"POSTED\"}],\"nextCursor\":\"MjAyNi0xMi0wNFQyMzowMFp8dHhuLTAxOQ\"}",
+          "passed": true
+        },
+        {
+          "name": "03 — Некорректный month",
+          "method": "GET",
+          "url": "http://localhost:8081/v1/users/ext-user-1/transactions?month=2026-99",
+          "code": 400,
+          "statusText": "Bad Request",
+          "timeMs": 15,
+          "sizeBytes": 118,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 400",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"timestamp\":\"2026-12-09T16:14:53.709Z\",\"status\":400,\"error\":\"Bad Request\",\"path\":\"/v1/users/ext-user-1/transactions\"}",
+          "passed": true
+        },
+        {
+          "name": "04 — Без service token",
+          "method": "GET",
+          "url": "http://localhost:8081/v1/users/ext-user-1/transactions?month=2026-12",
+          "code": 401,
+          "statusText": "Unauthorized",
+          "timeMs": 6,
+          "sizeBytes": 44,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 401",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"error\":\"invalid or missing service token\"}",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 6,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    },
+    {
+      "prefix": "16",
+      "name": "16 — POST Same Bank /test/users/{externalUserId}/transactions",
+      "title": "POST Same Bank /test/users/{externalUserId}/transactions",
+      "file": "16_same_bank_upsert_transaction.postman_collection.json",
+      "exitCode": 0,
+      "timedOut": false,
+      "skipped": false,
+      "skippedByFilter": false,
+      "durationMs": 947,
+      "requests": [
+        {
+          "name": "01 — Добавить операцию",
+          "method": "POST",
+          "url": "http://localhost:8081/test/users/ext-user-1/transactions",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 48,
+          "sizeBytes": 0,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"id\": \"qa-postman-upsert-001\",\n  \"amount\": 125.5,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Shop\",\n  \"mcc\": \"5411\",\n  \"description\": \"Postman upsert test\",\n  \"occurredAt\": \"2026-12-09T16:14:54.339Z\",\n  \"status\": \"POSTED\"\n}",
+          "responseBody": "",
+          "passed": true
+        },
+        {
+          "name": "02 — Повторная отправка того же payload",
+          "method": "POST",
+          "url": "http://localhost:8081/test/users/ext-user-1/transactions",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 4,
+          "sizeBytes": 0,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"id\": \"qa-postman-upsert-001\",\n  \"amount\": 125.5,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Shop\",\n  \"mcc\": \"5411\",\n  \"description\": \"Postman upsert test\",\n  \"occurredAt\": \"2026-12-09T16:14:54.339Z\",\n  \"status\": \"POSTED\"\n}",
+          "responseBody": "",
+          "passed": true
+        },
+        {
+          "name": "03 — Upsert с тем же id и другой суммой",
+          "method": "GET",
+          "url": "http://localhost:8081/v1/users/ext-user-1/transactions?month=2026-12&limit=200",
+          "code": 200,
+          "statusText": "OK",
+          "timeMs": 5,
+          "sizeBytes": 22865,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 200",
+              "ok": true,
+              "error": null
+            },
+            {
+              "name": "Updated upsert is visible in GET result",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": null,
+          "responseBody": "{\"items\":[{\"id\":\"txn-000\",\"amount\":1.00,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 0\",\"occurredAt\":\"2026-12-01T00:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-001\",\"amount\":1.07,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 1\",\"occurredAt\":\"2026-12-01T05:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-002\",\"amount\":1.14,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 2\",\"occurredAt\":\"2026-12-01T10:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-003\",\"amount\":1.21,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 3\",\"occurredAt\":\"2026-12-01T15:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-004\",\"amount\":1.28,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 4\",\"occurredAt\":\"2026-12-01T20:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-005\",\"amount\":1.35,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 5\",\"occurredAt\":\"2026-12-02T01:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-006\",\"amount\":1.42,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 6\",\"occurredAt\":\"2026-12-02T06:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-007\",\"amount\":1.49,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 7\",\"occurredAt\":\"2026-12-02T11:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-008\",\"amount\":1.56,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 8\",\"occurredAt\":\"2026-12-02T16:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-009\",\"amount\":1.63,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 9\",\"occurredAt\":\"2026-12-02T21:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-010\",\"amount\":1.70,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 10\",\"occurredAt\":\"2026-12-03T02:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-011\",\"amount\":1.77,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 11\",\"occurredAt\":\"2026-12-03T07:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-012\",\"amount\":1.84,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 12\",\"occurredAt\":\"2026-12-03T12:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-013\",\"amount\":1.91,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 13\",\"occurredAt\":\"2026-12-03T17:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-014\",\"amount\":1.98,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 14\",\"occurredAt\":\"2026-12-03T22:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-015\",\"amount\":2.05,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 15\",\"occurredAt\":\"2026-12-04T03:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-016\",\"amount\":2.12,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 16\",\"occurredAt\":\"2026-12-04T08:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-017\",\"amount\":2.19,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 17\",\"occurredAt\":\"2026-12-04T13:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-018\",\"amount\":2.26,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 18\",\"occurredAt\":\"2026-12-04T18:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-019\",\"amount\":2.33,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 19\",\"occurredAt\":\"2026-12-04T23:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-020\",\"amount\":2.40,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 20\",\"occurredAt\":\"2026-12-05T04:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-021\",\"amount\":2.47,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 21\",\"occurredAt\":\"2026-12-05T09:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-022\",\"amount\":2.54,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 22\",\"occurredAt\":\"2026-12-05T14:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-023\",\"amount\":2.61,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 23\",\"occurredAt\":\"2026-12-05T19:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-024\",\"amount\":2.68,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 24\",\"occurredAt\":\"2026-12-06T00:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-025\",\"amount\":2.75,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 25\",\"occurredAt\":\"2026-12-06T05:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-026\",\"amount\":2.82,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 26\",\"occurredAt\":\"2026-12-06T10:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-027\",\"amount\":2.89,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 27\",\"occurredAt\":\"2026-12-06T15:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-028\",\"amount\":2.96,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 28\",\"occurredAt\":\"2026-12-06T20:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-029\",\"amount\":3.03,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 29\",\"occurredAt\":\"2026-12-07T01:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-030\",\"amount\":3.10,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 30\",\"occurredAt\":\"2026-12-07T06:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-031\",\"amount\":3.17,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 31\",\"occurredAt\":\"2026-12-07T11:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-032\",\"amount\":3.24,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 32\",\"occurredAt\":\"2026-12-07T16:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-033\",\"amount\":3.31,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 33\",\"occurredAt\":\"2026-12-07T21:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-034\",\"amount\":3.38,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 34\",\"occurredAt\":\"2026-12-08T02:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-035\",\"amount\":3.45,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 35\",\"occurredAt\":\"2026-12-08T07:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-036\",\"amount\":3.52,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 36\",\"occurredAt\":\"2026-12-08T12:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-037\",\"amount\":3.59,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 37\",\"occurredAt\":\"2026-12-08T17:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-038\",\"amount\":3.66,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 38\",\"occurredAt\":\"2026-12-08T22:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-039\",\"amount\":3.73,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 39\",\"occurredAt\":\"2026-12-09T03:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-040\",\"amount\":3.80,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 40\",\"occurredAt\":\"2026-12-09T08:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-041\",\"amount\":3.87,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 41\",\"occurredAt\":\"2026-12-09T13:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"qa-postman-upsert-001\",\"amount\":199.99,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"QA Shop\",\"mcc\":\"5411\",\"description\":\"Postman upsert updated\",\"occurredAt\":\"2026-12-09T16:14:54.339Z\",\"status\":\"POSTED\"},{\"id\":\"txn-042\",\"amount\":3.94,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 42\",\"occurredAt\":\"2026-12-09T18:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-043\",\"amount\":4.01,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 43\",\"occurredAt\":\"2026-12-09T23:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-044\",\"amount\":4.08,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 44\",\"occurredAt\":\"2026-12-10T04:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-045\",\"amount\":4.15,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 45\",\"occurredAt\":\"2026-12-10T09:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-046\",\"amount\":4.22,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 46\",\"occurredAt\":\"2026-12-10T14:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-047\",\"amount\":4.29,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 47\",\"occurredAt\":\"2026-12-10T19:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-048\",\"amount\":4.36,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 48\",\"occurredAt\":\"2026-12-11T00:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-049\",\"amount\":4.43,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 49\",\"occurredAt\":\"2026-12-11T05:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-050\",\"amount\":4.50,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 50\",\"occurredAt\":\"2026-12-11T10:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-051\",\"amount\":4.57,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 51\",\"occurredAt\":\"2026-12-11T15:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-052\",\"amount\":4.64,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 52\",\"occurredAt\":\"2026-12-11T20:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-053\",\"amount\":4.71,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 53\",\"occurredAt\":\"2026-12-12T01:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-054\",\"amount\":4.78,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 54\",\"occurredAt\":\"2026-12-12T06:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-055\",\"amount\":4.85,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 55\",\"occurredAt\":\"2026-12-12T11:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-056\",\"amount\":4.92,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 56\",\"occurredAt\":\"2026-12-12T16:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-057\",\"amount\":4.99,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 57\",\"occurredAt\":\"2026-12-12T21:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-058\",\"amount\":5.06,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 58\",\"occurredAt\":\"2026-12-13T02:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-059\",\"amount\":5.13,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 59\",\"occurredAt\":\"2026-12-13T07:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-060\",\"amount\":5.20,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 60\",\"occurredAt\":\"2026-12-13T12:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-061\",\"amount\":5.27,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 61\",\"occurredAt\":\"2026-12-13T17:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-062\",\"amount\":5.34,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 62\",\"occurredAt\":\"2026-12-13T22:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-063\",\"amount\":5.41,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 63\",\"occurredAt\":\"2026-12-14T03:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-064\",\"amount\":5.48,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 64\",\"occurredAt\":\"2026-12-14T08:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-065\",\"amount\":5.55,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 65\",\"occurredAt\":\"2026-12-14T13:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-066\",\"amount\":5.62,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 66\",\"occurredAt\":\"2026-12-14T18:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-067\",\"amount\":5.69,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 67\",\"occurredAt\":\"2026-12-14T23:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-068\",\"amount\":5.76,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 68\",\"occurredAt\":\"2026-12-15T04:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-069\",\"amount\":5.83,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 69\",\"occurredAt\":\"2026-12-15T09:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-070\",\"amount\":5.90,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 70\",\"occurredAt\":\"2026-12-15T14:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-071\",\"amount\":5.97,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 71\",\"occurredAt\":\"2026-12-15T19:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-072\",\"amount\":6.04,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 72\",\"occurredAt\":\"2026-12-16T00:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-073\",\"amount\":6.11,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 73\",\"occurredAt\":\"2026-12-16T05:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-074\",\"amount\":6.18,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 74\",\"occurredAt\":\"2026-12-16T10:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-075\",\"amount\":6.25,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 75\",\"occurredAt\":\"2026-12-16T15:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-076\",\"amount\":6.32,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 76\",\"occurredAt\":\"2026-12-16T20:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-077\",\"amount\":6.39,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 77\",\"occurredAt\":\"2026-12-17T01:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-078\",\"amount\":6.46,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 78\",\"occurredAt\":\"2026-12-17T06:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-079\",\"amount\":6.53,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 79\",\"occurredAt\":\"2026-12-17T11:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-080\",\"amount\":6.60,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 80\",\"occurredAt\":\"2026-12-17T16:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-081\",\"amount\":6.67,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 81\",\"occurredAt\":\"2026-12-17T21:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-082\",\"amount\":6.74,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 82\",\"occurredAt\":\"2026-12-18T02:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-083\",\"amount\":6.81,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 83\",\"occurredAt\":\"2026-12-18T07:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-084\",\"amount\":6.88,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 84\",\"occurredAt\":\"2026-12-18T12:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-085\",\"amount\":6.95,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 85\",\"occurredAt\":\"2026-12-18T17:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-086\",\"amount\":7.02,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 86\",\"occurredAt\":\"2026-12-18T22:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-087\",\"amount\":7.09,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 87\",\"occurredAt\":\"2026-12-19T03:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-088\",\"amount\":7.16,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 88\",\"occurredAt\":\"2026-12-19T08:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-089\",\"amount\":7.23,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 89\",\"occurredAt\":\"2026-12-19T13:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-090\",\"amount\":7.30,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 90\",\"occurredAt\":\"2026-12-19T18:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-091\",\"amount\":7.37,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 91\",\"occurredAt\":\"2026-12-19T23:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-092\",\"amount\":7.44,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 92\",\"occurredAt\":\"2026-12-20T04:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-093\",\"amount\":7.51,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 93\",\"occurredAt\":\"2026-12-20T09:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-094\",\"amount\":7.58,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 94\",\"occurredAt\":\"2026-12-20T14:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-095\",\"amount\":7.65,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 95\",\"occurredAt\":\"2026-12-20T19:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-096\",\"amount\":7.72,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 96\",\"occurredAt\":\"2026-12-21T00:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-097\",\"amount\":7.79,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 97\",\"occurredAt\":\"2026-12-21T05:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-098\",\"amount\":7.86,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 98\",\"occurredAt\":\"2026-12-21T10:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-099\",\"amount\":7.93,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 99\",\"occurredAt\":\"2026-12-21T15:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-100\",\"amount\":8.00,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 100\",\"occurredAt\":\"2026-12-21T20:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-101\",\"amount\":8.07,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 101\",\"occurredAt\":\"2026-12-22T01:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-102\",\"amount\":8.14,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 102\",\"occurredAt\":\"2026-12-22T06:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-103\",\"amount\":8.21,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 103\",\"occurredAt\":\"2026-12-22T11:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-104\",\"amount\":8.28,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 104\",\"occurredAt\":\"2026-12-22T16:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-105\",\"amount\":8.35,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 105\",\"occurredAt\":\"2026-12-22T21:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-106\",\"amount\":8.42,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 106\",\"occurredAt\":\"2026-12-23T02:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-107\",\"amount\":8.49,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 107\",\"occurredAt\":\"2026-12-23T07:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-108\",\"amount\":8.56,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 108\",\"occurredAt\":\"2026-12-23T12:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-109\",\"amount\":8.63,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 109\",\"occurredAt\":\"2026-12-23T17:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-110\",\"amount\":8.70,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 110\",\"occurredAt\":\"2026-12-23T22:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-111\",\"amount\":8.77,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 111\",\"occurredAt\":\"2026-12-24T03:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-112\",\"amount\":8.84,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 112\",\"occurredAt\":\"2026-12-24T08:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-113\",\"amount\":8.91,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 113\",\"occurredAt\":\"2026-12-24T13:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-114\",\"amount\":8.98,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 114\",\"occurredAt\":\"2026-12-24T18:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-115\",\"amount\":9.05,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 115\",\"occurredAt\":\"2026-12-24T23:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-116\",\"amount\":9.12,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Magnit\",\"mcc\":\"5411\",\"description\":\"demo payment 116\",\"occurredAt\":\"2026-12-25T04:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-117\",\"amount\":9.19,\"currency\":\"RUB\",\"type\":\"INCOME\",\"merchantName\":\"Lukoil\",\"mcc\":\"5541\",\"description\":\"demo payment 117\",\"occurredAt\":\"2026-12-25T09:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-118\",\"amount\":9.26,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Yandex Taxi\",\"mcc\":\"4121\",\"description\":\"demo payment 118\",\"occurredAt\":\"2026-12-25T14:00:00Z\",\"status\":\"POSTED\"},{\"id\":\"txn-119\",\"amount\":9.33,\"currency\":\"RUB\",\"type\":\"EXPENSE\",\"merchantName\":\"Ozon\",\"mcc\":\"5999\",\"description\":\"demo payment 119\",\"occurredAt\":\"2026-12-25T19:00:00Z\",\"status\":\"POSTED\"}],\"nextCursor\":null}",
+          "passed": true
+        },
+        {
+          "name": "04 — Без service token",
+          "method": "POST",
+          "url": "http://localhost:8081/test/users/ext-user-1/transactions",
+          "code": 401,
+          "statusText": "Unauthorized",
+          "timeMs": 4,
+          "sizeBytes": 44,
+          "errors": [],
+          "assertions": [
+            {
+              "name": "HTTP 401",
+              "ok": true,
+              "error": null
+            }
+          ],
+          "requestBody": "{\n  \"id\": \"qa-postman-upsert-001\",\n  \"amount\": 125.5,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Shop\",\n  \"mcc\": \"5411\",\n  \"description\": \"Postman upsert test\",\n  \"occurredAt\": \"2026-12-09T16:14:54.692Z\",\n  \"status\": \"POSTED\"\n}",
+          "responseBody": "{\"error\":\"invalid or missing service token\"}",
+          "passed": true
+        }
+      ],
+      "counts": {
+        "requests": 4,
+        "failedRequests": 0,
+        "assertions": 5,
+        "failedAssertions": 0,
+        "errors": 0
+      },
+      "status": "PASS"
+    }
+  ],
+  "failedCollections": []
+}

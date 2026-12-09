@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="12 — POST /v1/budgets" tests="4" time="0.052">
+  <testsuite name="01 — Создать бюджет" id="59b9043a-3851-45ea-a90c-fca07a80c222" timestamp="2026-12-09T16:51:39.305Z" tests="2" failures="0" errors="0" time="0.033">
+    <testcase name="HTTP 201" time="0.033" classname="01"/>
+    <testcase name="Budget created" time="0.033" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Идемпотентный повтор" id="e4817831-f837-44c4-92d5-330722f7ad6f" timestamp="2026-12-09T16:51:39.305Z" tests="2" failures="0" errors="0" time="0.007">
+    <testcase name="Same idempotent request replays 201" time="0.007" classname="02"/>
+    <testcase name="No duplicate budget" time="0.007" classname="02"/>
+  </testsuite>
+  <testsuite name="03 — Ключ с изменённым payload" id="12425988-0b54-49e5-adab-d69858d6697f" timestamp="2026-12-09T16:51:39.305Z" tests="1" failures="0" errors="0" time="0.007">
+    <testcase name="HTTP 409" time="0.007" classname="03Payload"/>
+  </testsuite>
+  <testsuite name="04 — Без Idempotency-Key" id="fc2fca2b-4eb3-45a8-8318-580f4a0ee058" timestamp="2026-12-09T16:51:39.305Z" tests="1" failures="0" errors="0" time="0.005">
+    <testcase name="HTTP 400" time="0.005" classname="04IdempotencyKey"/>
+  </testsuite>
+</testsuites>

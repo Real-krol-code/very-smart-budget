@@ -1,0 +1,143 @@
+{
+  "info": {
+    "_postman_id": "ffd47c7e-3a57-5d56-977e-c313e4092875",
+    "name": "03 — GET /v1/categories",
+    "description": "Проверка доступных категорий, их структуры и авторизации. Эта коллекция сохраняет firstCategoryId и secondCategoryId для бюджетов и назначения категории транзакции.\n\nВ текущей ветке нет POST /v1/categories. Для тестов бюджетов и ручной классификации подготовьте минимум две категории в БД по SQL из postman/02_TEST_DATA_SETUP.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Список категорий",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/categories"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});const d=pm.response.json();",
+              "pm.test(\"Category list contract\",function(){pm.expect(d).to.be.an(\"array\").and.not.empty;d.forEach(c=>{pm.expect(c.id).to.be.a(\"string\");pm.expect(c.name).to.be.a(\"string\").and.not.empty;});const ids=d.map(c=>c.id);pm.expect(new Set(ids).size).to.eql(ids.length);});",
+              "if(d.length>=2){pm.environment.set(\"firstCategoryId\",d[0].id);pm.environment.set(\"secondCategoryId\",d[1].id);pm.environment.set(\"categoryId\",d[0].id);}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Без токена",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/categories"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Некорректный JWT",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer invalid.invalid.invalid"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/categories"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Bearer в нижнем регистре",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/categories"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
+              "pm.test(\"Result remains JSON array\",function(){pm.expect(pm.response.json()).to.be.an(\"array\");});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sameBankBaseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}

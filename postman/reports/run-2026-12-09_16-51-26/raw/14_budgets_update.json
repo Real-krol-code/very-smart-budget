@@ -1,0 +1,2025 @@
+{
+  "collection": {
+    "_": {
+      "postman_id": "bf0849b1-f67d-5ffe-82fd-2b0d897f51d5"
+    },
+    "item": [
+      {
+        "id": "214b3c62-2efe-4c3e-aa3d-c9f945cb7ea6",
+        "name": "01 — Обновить бюджет",
+        "request": {
+          "url": {
+            "path": [
+              "v1",
+              "budgets",
+              "{{budgetId}}"
+            ],
+            "host": [
+              "{{baseUrl}}"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer {{token}}"
+            }
+          ],
+          "method": "PUT",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"version\": {{budgetVersion}},\n  \"plannedIncomeMinor\": 210000,\n  \"allocations\": [{\"categoryId\": \"{{categoryId}}\", \"shareBasisPoints\": 10000}]\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": [],
+        "event": [
+          {
+            "listen": "prerequest",
+            "script": {
+              "id": "80945561-03a0-458e-98e0-4287a67dfbfe",
+              "type": "text/javascript",
+              "exec": [
+                "const v=pm.environment.get(\"budgetVersion\");if(!v){throw new Error(\"Не задана budgetVersion. Выполните создание/получение бюджета.\");}pm.environment.set(\"budgetVersionBeforeUpdate\",v);"
+              ],
+              "_lastExecutionId": "5c3b6109-0f5b-49a7-a98d-b42b2aac1bd6"
+            }
+          },
+          {
+            "listen": "test",
+            "script": {
+              "id": "9f4d8eea-ee84-4d97-a865-63976ef456c6",
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});const d=pm.response.json();const old=Number(pm.environment.get(\"budgetVersionBeforeUpdate\"));pm.test(\"Version advanced\",function(){pm.expect(d.version).to.eql(old+1);pm.expect(d.plannedIncomeMinor).to.eql(210000);});pm.environment.set(\"budgetVersion\",String(d.version));"
+              ],
+              "_lastExecutionId": "7a134ac7-e9f2-4c5e-a857-b54b736eaee0"
+            }
+          }
+        ]
+      },
+      {
+        "id": "7cfc7946-7162-4c67-a570-7c6e7a5bc6a4",
+        "name": "02 — Конфликт версии",
+        "request": {
+          "url": {
+            "path": [
+              "v1",
+              "budgets",
+              "{{budgetId}}"
+            ],
+            "host": [
+              "{{baseUrl}}"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer {{token}}"
+            }
+          ],
+          "method": "PUT",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"version\": {{budgetVersionBeforeUpdate}},\n  \"plannedIncomeMinor\": 220000,\n  \"allocations\": [{\"categoryId\": \"{{categoryId}}\", \"shareBasisPoints\": 10000}]\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": [],
+        "event": [
+          {
+            "listen": "test",
+            "script": {
+              "id": "d65861cc-4d8a-435b-9732-075cc4c28c84",
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+              ],
+              "_lastExecutionId": "8374e370-1c2c-4a94-8cb2-282edf1d4fa4"
+            }
+          }
+        ]
+      },
+      {
+        "id": "d7fc7f28-f728-42c0-93f1-47cf836d4c0d",
+        "name": "03 — Некорректная сумма allocations",
+        "request": {
+          "url": {
+            "path": [
+              "v1",
+              "budgets",
+              "{{budgetId}}"
+            ],
+            "host": [
+              "{{baseUrl}}"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer {{token}}"
+            }
+          ],
+          "method": "PUT",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"version\": {{budgetVersion}},\n  \"plannedIncomeMinor\": 210000,\n  \"allocations\": [{\"categoryId\": \"{{categoryId}}\", \"shareBasisPoints\": 9000}]\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": [],
+        "event": [
+          {
+            "listen": "test",
+            "script": {
+              "id": "02ad7183-5cc0-445e-8abf-144aa2680e57",
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });"
+              ],
+              "_lastExecutionId": "65d8c36d-0e06-455b-80f3-133f2257947c"
+            }
+          }
+        ]
+      },
+      {
+        "id": "acd02e16-15f0-4bf4-8dc7-c5f649dc1e4b",
+        "name": "04 — Нулевая версия",
+        "request": {
+          "url": {
+            "path": [
+              "v1",
+              "budgets",
+              "{{budgetId}}"
+            ],
+            "host": [
+              "{{baseUrl}}"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer {{token}}"
+            }
+          ],
+          "method": "PUT",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"version\": 0,\n  \"plannedIncomeMinor\": 210000,\n  \"allocations\": [{\"categoryId\": \"{{categoryId}}\", \"shareBasisPoints\": 10000}]\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": [],
+        "event": [
+          {
+            "listen": "test",
+            "script": {
+              "id": "be13dcb7-5085-4e6c-9f66-7cd837728721",
+              "type": "text/javascript",
+              "exec": [
+                "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+              ],
+              "_lastExecutionId": "ec857c09-b25c-4bb8-bc1c-cddbed83ff51"
+            }
+          }
+        ]
+      }
+    ],
+    "event": [],
+    "variable": [
+      {
+        "type": "any",
+        "value": "http://localhost:8080",
+        "key": "baseUrl"
+      },
+      {
+        "type": "any",
+        "value": "http://localhost:8081",
+        "key": "sameBankBaseUrl"
+      }
+    ],
+    "info": {
+      "_postman_id": "bf0849b1-f67d-5ffe-82fd-2b0d897f51d5",
+      "name": "14 — PUT /v1/budgets/{budgetId}",
+      "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+      "description": {
+        "content": "Проверка успешного изменения бюджета, контроля версии и ошибок распределения долей.\n\nПредварительно выполнить 12 — POST /v1/budgets. PUT допускается только для бюджета текущего месяца в зоне app.time-zone (по умолчанию UTC). Запрос 02 намеренно повторяет старую версию после успешного запроса 01.",
+        "type": "text/plain"
+      }
+    }
+  },
+  "environment": {
+    "_": {
+      "postman_variable_scope": "environment",
+      "postman_exported_at": "2026-12-09T16:51:40.513Z",
+      "postman_exported_using": "Newman/6.2.3"
+    },
+    "id": "ef76e6a3-aa4c-5e14-ae00-487c0db6bdcb",
+    "name": "Finance App — local",
+    "values": [
+      {
+        "type": "any",
+        "value": "http://localhost:8080",
+        "key": "baseUrl"
+      },
+      {
+        "type": "any",
+        "value": "http://localhost:8081",
+        "key": "sameBankBaseUrl"
+      },
+      {
+        "type": "any",
+        "value": "admin@example.com",
+        "key": "login"
+      },
+      {
+        "type": "any",
+        "value": "ADMIN@EXAMPLE.COM",
+        "key": "loginUpper"
+      },
+      {
+        "type": "any",
+        "value": "AdminPassword123!",
+        "key": "password"
+      },
+      {
+        "type": "any",
+        "value": "eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6IjdhOGIyZmIyLTFkMjctNGE4Yy1iMTY1LTQ1ZTQwZTdmNGQyYSIsImlhdCI6MTc5NjgzNTA4OSwiZXhwIjoxNzk2ODM1OTg5fQ.mnd2SpXf51K0n1YYF-sEBf0RqLmqyq1iyEbcEHGXOqA",
+        "key": "token"
+      },
+      {
+        "type": "any",
+        "value": "7a8b2fb2-1d27-4a8c-b165-45e40e7f4d2a",
+        "key": "authenticatedUserId"
+      },
+      {
+        "type": "any",
+        "value": "0a2b83c7-cb2f-475d-ab9d-221fc1f81da5",
+        "key": "goalId"
+      },
+      {
+        "type": "any",
+        "value": "e41292b3-bd7d-4556-89db-afe2d2bf5bf3",
+        "key": "contributionId"
+      },
+      {
+        "type": "any",
+        "value": "2026-12",
+        "key": "month"
+      },
+      {
+        "type": "any",
+        "value": "55390b39-8b63-41ca-8d6d-f802971b458b",
+        "key": "transactionId"
+      },
+      {
+        "type": "any",
+        "value": "2",
+        "key": "transactionVersion"
+      },
+      {
+        "type": "any",
+        "value": "1",
+        "key": "transactionVersionBeforeChange"
+      },
+      {
+        "type": "any",
+        "value": "e80a7343-69fe-4df8-8de7-6fb3c75c50d8",
+        "key": "transactionCategoryId"
+      },
+      {
+        "type": "any",
+        "value": "81ad789b-c09d-45c1-a74b-a840cf7c61b1",
+        "key": "firstCategoryId"
+      },
+      {
+        "type": "any",
+        "value": "e80a7343-69fe-4df8-8de7-6fb3c75c50d8",
+        "key": "secondCategoryId"
+      },
+      {
+        "type": "any",
+        "value": "e80a7343-69fe-4df8-8de7-6fb3c75c50d8",
+        "key": "categoryId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "otherCategoryId"
+      },
+      {
+        "type": "any",
+        "value": "2026-12",
+        "key": "budgetMonth"
+      },
+      {
+        "type": "any",
+        "value": "3ff4e0c0-0293-4f89-aa5e-a128906f27f1",
+        "key": "createBudgetIdempotencyKey"
+      },
+      {
+        "type": "any",
+        "value": "cdbdc342-0a47-423d-ae28-d11abb79ea09",
+        "key": "budgetId"
+      },
+      {
+        "type": "any",
+        "value": "2",
+        "key": "budgetVersion"
+      },
+      {
+        "type": "any",
+        "value": "1",
+        "key": "budgetVersionBeforeUpdate"
+      },
+      {
+        "type": "any",
+        "value": "48e36ff8-60a4-4309-a930-bc89f7ae8176",
+        "key": "connectionId"
+      },
+      {
+        "type": "any",
+        "value": "ext-user-1",
+        "key": "externalUserId"
+      },
+      {
+        "type": "any",
+        "value": "dev-same-bank-token-123",
+        "key": "sameBankToken"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "sameBankCursor"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "sameBankFirstIds"
+      },
+      {
+        "type": "any",
+        "value": "4eecf1c3-b9e4-4cc9-b0c1-b5e036f9e7c6",
+        "key": "syncRunId"
+      },
+      {
+        "type": "any",
+        "value": "",
+        "key": "bankOperationAt"
+      }
+    ]
+  },
+  "globals": {
+    "id": "928231df-939f-4a18-9246-f0dc95db17de",
+    "values": []
+  },
+  "run": {
+    "stats": {
+      "iterations": {
+        "total": 1,
+        "pending": 0,
+        "failed": 0
+      },
+      "items": {
+        "total": 4,
+        "pending": 0,
+        "failed": 0
+      },
+      "scripts": {
+        "total": 5,
+        "pending": 0,
+        "failed": 0
+      },
+      "prerequests": {
+        "total": 4,
+        "pending": 0,
+        "failed": 0
+      },
+      "requests": {
+        "total": 4,
+        "pending": 0,
+        "failed": 0
+      },
+      "tests": {
+        "total": 4,
+        "pending": 0,
+        "failed": 0
+      },
+      "assertions": {
+        "total": 5,
+        "pending": 0,
+        "failed": 0
+      },
+      "testScripts": {
+        "total": 4,
+        "pending": 0,
+        "failed": 0
+      },
+      "prerequestScripts": {
+        "total": 1,
+        "pending": 0,
+        "failed": 0
+      }
+    },
+    "timings": {
+      "responseAverage": 11.25,
+      "responseMin": 5,
+      "responseMax": 27,
+      "responseSd": 9.12071817347735,
+      "dnsAverage": 0,
+      "dnsMin": 0,
+      "dnsMax": 0,
+      "dnsSd": 0,
+      "firstByteAverage": 0,
+      "firstByteMin": 0,
+      "firstByteMax": 0,
+      "firstByteSd": 0,
+      "started": 1796835100990,
+      "completed": 1796835101348
+    },
+    "executions": [
+      {
+        "cursor": {
+          "position": 0,
+          "iteration": 0,
+          "length": 4,
+          "cycles": 1,
+          "empty": false,
+          "eof": false,
+          "bof": true,
+          "cr": false,
+          "ref": "510b3fc8-51a5-4608-8c46-ac57f5e177b8",
+          "httpRequestId": "bd8bf7fb-d130-4e1d-b14a-f281c3533701"
+        },
+        "item": {
+          "id": "214b3c62-2efe-4c3e-aa3d-c9f945cb7ea6",
+          "name": "01 — Обновить бюджет",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "budgets",
+                "{{budgetId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{budgetVersion}},\n  \"plannedIncomeMinor\": 210000,\n  \"allocations\": [{\"categoryId\": \"{{categoryId}}\", \"shareBasisPoints\": 10000}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "id": "80945561-03a0-458e-98e0-4287a67dfbfe",
+                "type": "text/javascript",
+                "exec": [
+                  "const v=pm.environment.get(\"budgetVersion\");if(!v){throw new Error(\"Не задана budgetVersion. Выполните создание/получение бюджета.\");}pm.environment.set(\"budgetVersionBeforeUpdate\",v);"
+                ],
+                "_lastExecutionId": "5c3b6109-0f5b-49a7-a98d-b42b2aac1bd6"
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "id": "9f4d8eea-ee84-4d97-a865-63976ef456c6",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});const d=pm.response.json();const old=Number(pm.environment.get(\"budgetVersionBeforeUpdate\"));pm.test(\"Version advanced\",function(){pm.expect(d.version).to.eql(old+1);pm.expect(d.plannedIncomeMinor).to.eql(210000);});pm.environment.set(\"budgetVersion\",String(d.version));"
+                ],
+                "_lastExecutionId": "7a134ac7-e9f2-4c5e-a857-b54b736eaee0"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "8080",
+            "path": [
+              "v1",
+              "budgets",
+              "cdbdc342-0a47-423d-ae28-d11abb79ea09"
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6IjdhOGIyZmIyLTFkMjctNGE4Yy1iMTY1LTQ1ZTQwZTdmNGQyYSIsImlhdCI6MTc5NjgzNTA4OSwiZXhwIjoxNzk2ODM1OTg5fQ.mnd2SpXf51K0n1YYF-sEBf0RqLmqyq1iyEbcEHGXOqA"
+            },
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "6ccb5e53-592d-4a52-a113-5591c5b0bacd",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:8080",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            },
+            {
+              "key": "Content-Length",
+              "value": "152",
+              "system": true
+            }
+          ],
+          "method": "PUT",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"version\": 1,\n  \"plannedIncomeMinor\": 210000,\n  \"allocations\": [{\"categoryId\": \"e80a7343-69fe-4df8-8de7-6fb3c75c50d8\", \"shareBasisPoints\": 10000}]\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": {
+          "id": "91e253bb-6be8-4f8d-8eb4-0fdbd13ef0fb",
+          "status": "OK",
+          "code": 200,
+          "header": [
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-XSS-Protection",
+              "value": "0"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, max-age=0, must-revalidate"
+            },
+            {
+              "key": "Pragma",
+              "value": "no-cache"
+            },
+            {
+              "key": "Expires",
+              "value": "0"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Length",
+              "value": "235"
+            },
+            {
+              "key": "Date",
+              "value": "Wed, 09 Dec 2026 16:51:41 GMT"
+            },
+            {
+              "key": "Keep-Alive",
+              "value": "timeout=60"
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              105,
+              100,
+              34,
+              58,
+              34,
+              99,
+              100,
+              98,
+              100,
+              99,
+              51,
+              52,
+              50,
+              45,
+              48,
+              97,
+              52,
+              55,
+              45,
+              52,
+              50,
+              51,
+              100,
+              45,
+              97,
+              101,
+              50,
+              56,
+              45,
+              100,
+              49,
+              49,
+              97,
+              98,
+              98,
+              55,
+              57,
+              101,
+              97,
+              48,
+              57,
+              34,
+              44,
+              34,
+              109,
+              111,
+              110,
+              116,
+              104,
+              34,
+              58,
+              34,
+              50,
+              48,
+              50,
+              54,
+              45,
+              49,
+              50,
+              34,
+              44,
+              34,
+              118,
+              101,
+              114,
+              115,
+              105,
+              111,
+              110,
+              34,
+              58,
+              50,
+              44,
+              34,
+              99,
+              117,
+              114,
+              114,
+              101,
+              110,
+              99,
+              121,
+              34,
+              58,
+              34,
+              82,
+              85,
+              66,
+              34,
+              44,
+              34,
+              112,
+              108,
+              97,
+              110,
+              110,
+              101,
+              100,
+              73,
+              110,
+              99,
+              111,
+              109,
+              101,
+              77,
+              105,
+              110,
+              111,
+              114,
+              34,
+              58,
+              50,
+              49,
+              48,
+              48,
+              48,
+              48,
+              44,
+              34,
+              97,
+              108,
+              108,
+              111,
+              99,
+              97,
+              116,
+              105,
+              111,
+              110,
+              115,
+              34,
+              58,
+              91,
+              123,
+              34,
+              99,
+              97,
+              116,
+              101,
+              103,
+              111,
+              114,
+              121,
+              73,
+              100,
+              34,
+              58,
+              34,
+              101,
+              56,
+              48,
+              97,
+              55,
+              51,
+              52,
+              51,
+              45,
+              54,
+              57,
+              102,
+              101,
+              45,
+              52,
+              100,
+              102,
+              56,
+              45,
+              56,
+              100,
+              101,
+              55,
+              45,
+              54,
+              102,
+              98,
+              51,
+              99,
+              55,
+              53,
+              99,
+              53,
+              48,
+              100,
+              56,
+              34,
+              44,
+              34,
+              115,
+              104,
+              97,
+              114,
+              101,
+              66,
+              97,
+              115,
+              105,
+              115,
+              80,
+              111,
+              105,
+              110,
+              116,
+              115,
+              34,
+              58,
+              49,
+              48,
+              48,
+              48,
+              48,
+              44,
+              34,
+              108,
+              105,
+              109,
+              105,
+              116,
+              77,
+              105,
+              110,
+              111,
+              114,
+              34,
+              58,
+              50,
+              49,
+              48,
+              48,
+              48,
+              48,
+              125,
+              93,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 27,
+          "responseSize": 235
+        },
+        "id": "214b3c62-2efe-4c3e-aa3d-c9f945cb7ea6",
+        "assertions": [
+          {
+            "assertion": "HTTP 200",
+            "skipped": false
+          },
+          {
+            "assertion": "Version advanced",
+            "skipped": false
+          }
+        ]
+      },
+      {
+        "cursor": {
+          "ref": "cbfbde7f-d61c-4ec4-9fc7-135ac5109086",
+          "length": 4,
+          "cycles": 1,
+          "position": 1,
+          "iteration": 0,
+          "httpRequestId": "f2130e68-b354-45b5-8f02-0b37c2b25a3c"
+        },
+        "item": {
+          "id": "7cfc7946-7162-4c67-a570-7c6e7a5bc6a4",
+          "name": "02 — Конфликт версии",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "budgets",
+                "{{budgetId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{budgetVersionBeforeUpdate}},\n  \"plannedIncomeMinor\": 220000,\n  \"allocations\": [{\"categoryId\": \"{{categoryId}}\", \"shareBasisPoints\": 10000}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "d65861cc-4d8a-435b-9732-075cc4c28c84",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+                ],
+                "_lastExecutionId": "8374e370-1c2c-4a94-8cb2-282edf1d4fa4"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "8080",
+            "path": [
+              "v1",
+              "budgets",
+              "cdbdc342-0a47-423d-ae28-d11abb79ea09"
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6IjdhOGIyZmIyLTFkMjctNGE4Yy1iMTY1LTQ1ZTQwZTdmNGQyYSIsImlhdCI6MTc5NjgzNTA4OSwiZXhwIjoxNzk2ODM1OTg5fQ.mnd2SpXf51K0n1YYF-sEBf0RqLmqyq1iyEbcEHGXOqA"
+            },
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "266f184f-8438-4196-9cb4-b967ad16a495",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:8080",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            },
+            {
+              "key": "Content-Length",
+              "value": "152",
+              "system": true
+            }
+          ],
+          "method": "PUT",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"version\": 1,\n  \"plannedIncomeMinor\": 220000,\n  \"allocations\": [{\"categoryId\": \"e80a7343-69fe-4df8-8de7-6fb3c75c50d8\", \"shareBasisPoints\": 10000}]\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": {
+          "id": "d678706d-5bd5-415e-acc5-d30c12647be1",
+          "status": "Conflict",
+          "code": 409,
+          "header": [
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-XSS-Protection",
+              "value": "0"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, max-age=0, must-revalidate"
+            },
+            {
+              "key": "Pragma",
+              "value": "no-cache"
+            },
+            {
+              "key": "Expires",
+              "value": "0"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Transfer-Encoding",
+              "value": "chunked"
+            },
+            {
+              "key": "Date",
+              "value": "Wed, 09 Dec 2026 16:51:41 GMT"
+            },
+            {
+              "key": "Keep-Alive",
+              "value": "timeout=60"
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              99,
+              111,
+              100,
+              101,
+              34,
+              58,
+              34,
+              86,
+              69,
+              82,
+              83,
+              73,
+              79,
+              78,
+              95,
+              67,
+              79,
+              78,
+              70,
+              76,
+              73,
+              67,
+              84,
+              34,
+              44,
+              34,
+              109,
+              101,
+              115,
+              115,
+              97,
+              103,
+              101,
+              34,
+              58,
+              34,
+              208,
+              145,
+              209,
+              142,
+              208,
+              180,
+              208,
+              182,
+              208,
+              181,
+              209,
+              130,
+              32,
+              209,
+              131,
+              208,
+              182,
+              208,
+              181,
+              32,
+              208,
+              184,
+              208,
+              183,
+              208,
+              188,
+              208,
+              181,
+              208,
+              189,
+              209,
+              145,
+              208,
+              189,
+              46,
+              32,
+              208,
+              158,
+              208,
+              177,
+              208,
+              189,
+              208,
+              190,
+              208,
+              178,
+              208,
+              184,
+              209,
+              130,
+              208,
+              181,
+              32,
+              208,
+              180,
+              208,
+              176,
+              208,
+              189,
+              208,
+              189,
+              209,
+              139,
+              208,
+              181,
+              34,
+              44,
+              34,
+              100,
+              101,
+              116,
+              97,
+              105,
+              108,
+              115,
+              34,
+              58,
+              91,
+              93,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 7,
+          "responseSize": 118
+        },
+        "id": "7cfc7946-7162-4c67-a570-7c6e7a5bc6a4",
+        "assertions": [
+          {
+            "assertion": "HTTP 409",
+            "skipped": false
+          }
+        ]
+      },
+      {
+        "cursor": {
+          "ref": "d58ca59d-1a4a-473d-ad8b-4aea7c10d2b3",
+          "length": 4,
+          "cycles": 1,
+          "position": 2,
+          "iteration": 0,
+          "httpRequestId": "2a031abd-8ce6-46b5-a454-0ce5f2db224f"
+        },
+        "item": {
+          "id": "d7fc7f28-f728-42c0-93f1-47cf836d4c0d",
+          "name": "03 — Некорректная сумма allocations",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "budgets",
+                "{{budgetId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": {{budgetVersion}},\n  \"plannedIncomeMinor\": 210000,\n  \"allocations\": [{\"categoryId\": \"{{categoryId}}\", \"shareBasisPoints\": 9000}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "02ad7183-5cc0-445e-8abf-144aa2680e57",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });"
+                ],
+                "_lastExecutionId": "65d8c36d-0e06-455b-80f3-133f2257947c"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "8080",
+            "path": [
+              "v1",
+              "budgets",
+              "cdbdc342-0a47-423d-ae28-d11abb79ea09"
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6IjdhOGIyZmIyLTFkMjctNGE4Yy1iMTY1LTQ1ZTQwZTdmNGQyYSIsImlhdCI6MTc5NjgzNTA4OSwiZXhwIjoxNzk2ODM1OTg5fQ.mnd2SpXf51K0n1YYF-sEBf0RqLmqyq1iyEbcEHGXOqA"
+            },
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "d8d640c6-4175-469f-8e35-4773bef35146",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:8080",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            },
+            {
+              "key": "Content-Length",
+              "value": "151",
+              "system": true
+            }
+          ],
+          "method": "PUT",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"version\": 2,\n  \"plannedIncomeMinor\": 210000,\n  \"allocations\": [{\"categoryId\": \"e80a7343-69fe-4df8-8de7-6fb3c75c50d8\", \"shareBasisPoints\": 9000}]\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": {
+          "id": "1fc873e9-b49b-472c-b9df-66edf5cadf60",
+          "status": "Unprocessable Entity (WebDAV) (RFC 4918)",
+          "code": 422,
+          "header": [
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-XSS-Protection",
+              "value": "0"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, max-age=0, must-revalidate"
+            },
+            {
+              "key": "Pragma",
+              "value": "no-cache"
+            },
+            {
+              "key": "Expires",
+              "value": "0"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Transfer-Encoding",
+              "value": "chunked"
+            },
+            {
+              "key": "Date",
+              "value": "Wed, 09 Dec 2026 16:51:41 GMT"
+            },
+            {
+              "key": "Keep-Alive",
+              "value": "timeout=60"
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              99,
+              111,
+              100,
+              101,
+              34,
+              58,
+              34,
+              86,
+              65,
+              76,
+              73,
+              68,
+              65,
+              84,
+              73,
+              79,
+              78,
+              95,
+              70,
+              65,
+              73,
+              76,
+              69,
+              68,
+              34,
+              44,
+              34,
+              109,
+              101,
+              115,
+              115,
+              97,
+              103,
+              101,
+              34,
+              58,
+              34,
+              208,
+              161,
+              209,
+              131,
+              208,
+              188,
+              208,
+              188,
+              208,
+              176,
+              32,
+              208,
+              180,
+              208,
+              190,
+              208,
+              187,
+              208,
+              181,
+              208,
+              185,
+              32,
+              208,
+              180,
+              208,
+              190,
+              208,
+              187,
+              208,
+              182,
+              208,
+              189,
+              208,
+              176,
+              32,
+              208,
+              177,
+              209,
+              139,
+              209,
+              130,
+              209,
+              140,
+              32,
+              209,
+              128,
+              208,
+              176,
+              208,
+              178,
+              208,
+              189,
+              208,
+              176,
+              32,
+              49,
+              48,
+              48,
+              48,
+              48,
+              34,
+              44,
+              34,
+              100,
+              101,
+              116,
+              97,
+              105,
+              108,
+              115,
+              34,
+              58,
+              91,
+              123,
+              34,
+              102,
+              105,
+              101,
+              108,
+              100,
+              34,
+              58,
+              34,
+              97,
+              108,
+              108,
+              111,
+              99,
+              97,
+              116,
+              105,
+              111,
+              110,
+              115,
+              34,
+              44,
+              34,
+              114,
+              101,
+              97,
+              115,
+              111,
+              110,
+              34,
+              58,
+              34,
+              83,
+              72,
+              65,
+              82,
+              69,
+              83,
+              95,
+              84,
+              79,
+              84,
+              65,
+              76,
+              95,
+              78,
+              79,
+              84,
+              95,
+              49,
+              48,
+              48,
+              95,
+              80,
+              69,
+              82,
+              67,
+              69,
+              78,
+              84,
+              34,
+              125,
+              93,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 6,
+          "responseSize": 177
+        },
+        "id": "d7fc7f28-f728-42c0-93f1-47cf836d4c0d",
+        "assertions": [
+          {
+            "assertion": "HTTP 422",
+            "skipped": false
+          }
+        ]
+      },
+      {
+        "cursor": {
+          "ref": "6d9957b5-36c9-497d-a582-d37b4f3d5a7d",
+          "length": 4,
+          "cycles": 1,
+          "position": 3,
+          "iteration": 0,
+          "httpRequestId": "c86665ad-359e-4956-bf95-af785b0fa122"
+        },
+        "item": {
+          "id": "acd02e16-15f0-4bf4-8dc7-c5f649dc1e4b",
+          "name": "04 — Нулевая версия",
+          "request": {
+            "url": {
+              "path": [
+                "v1",
+                "budgets",
+                "{{budgetId}}"
+              ],
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "query": [],
+              "variable": []
+            },
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "method": "PUT",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"version\": 0,\n  \"plannedIncomeMinor\": 210000,\n  \"allocations\": [{\"categoryId\": \"{{categoryId}}\", \"shareBasisPoints\": 10000}]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "response": [],
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "id": "be13dcb7-5085-4e6c-9f66-7cd837728721",
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+                ],
+                "_lastExecutionId": "ec857c09-b25c-4bb8-bc1c-cddbed83ff51"
+              }
+            }
+          ]
+        },
+        "request": {
+          "url": {
+            "protocol": "http",
+            "port": "8080",
+            "path": [
+              "v1",
+              "budgets",
+              "cdbdc342-0a47-423d-ae28-d11abb79ea09"
+            ],
+            "host": [
+              "localhost"
+            ],
+            "query": [],
+            "variable": []
+          },
+          "header": [
+            {
+              "key": "Accept",
+              "value": "application/json"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJ2ZXJ5LXNtYXJ0LWJ1ZGdldCIsInN1YiI6IjdhOGIyZmIyLTFkMjctNGE4Yy1iMTY1LTQ1ZTQwZTdmNGQyYSIsImlhdCI6MTc5NjgzNTA4OSwiZXhwIjoxNzk2ODM1OTg5fQ.mnd2SpXf51K0n1YYF-sEBf0RqLmqyq1iyEbcEHGXOqA"
+            },
+            {
+              "key": "User-Agent",
+              "value": "PostmanRuntime/7.39.1",
+              "system": true
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache",
+              "system": true
+            },
+            {
+              "key": "Postman-Token",
+              "value": "f2bab47b-47e4-4ec4-b1b2-73740214b02d",
+              "system": true
+            },
+            {
+              "key": "Host",
+              "value": "localhost:8080",
+              "system": true
+            },
+            {
+              "key": "Accept-Encoding",
+              "value": "gzip, deflate, br",
+              "system": true
+            },
+            {
+              "key": "Connection",
+              "value": "keep-alive",
+              "system": true
+            },
+            {
+              "key": "Content-Length",
+              "value": "152",
+              "system": true
+            }
+          ],
+          "method": "PUT",
+          "body": {
+            "mode": "raw",
+            "raw": "{\n  \"version\": 0,\n  \"plannedIncomeMinor\": 210000,\n  \"allocations\": [{\"categoryId\": \"e80a7343-69fe-4df8-8de7-6fb3c75c50d8\", \"shareBasisPoints\": 10000}]\n}",
+            "options": {
+              "raw": {
+                "language": "json"
+              }
+            }
+          }
+        },
+        "response": {
+          "id": "f9d4667b-f3ec-403d-b4fb-27ac541d3ad8",
+          "status": "Bad Request",
+          "code": 400,
+          "header": [
+            {
+              "key": "X-Content-Type-Options",
+              "value": "nosniff"
+            },
+            {
+              "key": "X-XSS-Protection",
+              "value": "0"
+            },
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, max-age=0, must-revalidate"
+            },
+            {
+              "key": "Pragma",
+              "value": "no-cache"
+            },
+            {
+              "key": "Expires",
+              "value": "0"
+            },
+            {
+              "key": "X-Frame-Options",
+              "value": "DENY"
+            },
+            {
+              "key": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "key": "Transfer-Encoding",
+              "value": "chunked"
+            },
+            {
+              "key": "Date",
+              "value": "Wed, 09 Dec 2026 16:51:41 GMT"
+            },
+            {
+              "key": "Connection",
+              "value": "close"
+            }
+          ],
+          "stream": {
+            "type": "Buffer",
+            "data": [
+              123,
+              34,
+              99,
+              111,
+              100,
+              101,
+              34,
+              58,
+              34,
+              73,
+              78,
+              86,
+              65,
+              76,
+              73,
+              68,
+              95,
+              82,
+              69,
+              81,
+              85,
+              69,
+              83,
+              84,
+              34,
+              44,
+              34,
+              109,
+              101,
+              115,
+              115,
+              97,
+              103,
+              101,
+              34,
+              58,
+              34,
+              208,
+              157,
+              208,
+              181,
+              208,
+              186,
+              208,
+              190,
+              209,
+              128,
+              209,
+              128,
+              208,
+              181,
+              208,
+              186,
+              209,
+              130,
+              208,
+              189,
+              209,
+              139,
+              208,
+              185,
+              32,
+              209,
+              132,
+              208,
+              190,
+              209,
+              128,
+              208,
+              188,
+              208,
+              176,
+              209,
+              130,
+              32,
+              208,
+              183,
+              208,
+              176,
+              208,
+              191,
+              209,
+              128,
+              208,
+              190,
+              209,
+              129,
+              208,
+              176,
+              34,
+              44,
+              34,
+              100,
+              101,
+              116,
+              97,
+              105,
+              108,
+              115,
+              34,
+              58,
+              91,
+              123,
+              34,
+              102,
+              105,
+              101,
+              108,
+              100,
+              34,
+              58,
+              34,
+              118,
+              101,
+              114,
+              115,
+              105,
+              111,
+              110,
+              34,
+              44,
+              34,
+              114,
+              101,
+              97,
+              115,
+              111,
+              110,
+              34,
+              58,
+              34,
+              73,
+              78,
+              86,
+              65,
+              76,
+              73,
+              68,
+              95,
+              70,
+              79,
+              82,
+              77,
+              65,
+              84,
+              34,
+              125,
+              93,
+              125
+            ]
+          },
+          "cookie": [],
+          "responseTime": 5,
+          "responseSize": 149
+        },
+        "id": "acd02e16-15f0-4bf4-8dc7-c5f649dc1e4b",
+        "assertions": [
+          {
+            "assertion": "HTTP 400",
+            "skipped": false
+          }
+        ]
+      }
+    ],
+    "transfers": {
+      "responseTotal": 679
+    },
+    "failures": [],
+    "error": null
+  }
+}

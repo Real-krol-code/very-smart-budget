@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="04 — POST /v1/goals" tests="4" time="0.067">
+  <testsuite name="01 — Создать цель" id="57a65524-2b49-4f85-a7c1-4c8a24eea860" timestamp="2026-12-09T15:40:32.456Z" tests="0" failures="0" errors="1" time="0.041">
+    <system-err><![CDATA[Iteration: 0
+
+---
+testScriptError: Identifier 'data' has already been declared
+---
+]]></system-err>
+  </testsuite>
+  <testsuite name="02 — Нулевая сумма" id="e6201473-9e6f-476e-9a7d-6b686b37183d" timestamp="2026-12-09T15:40:32.456Z" tests="1" failures="0" errors="0" time="0.010">
+    <testcase name="HTTP 400" time="0.010" classname="02"/>
+  </testsuite>
+  <testsuite name="03 — Некорректная валюта" id="bde8c8ee-7555-4d9f-965c-08937448b583" timestamp="2026-12-09T15:40:32.456Z" tests="1" failures="0" errors="0" time="0.009">
+    <testcase name="HTTP 400" time="0.009" classname="03"/>
+  </testsuite>
+  <testsuite name="04 — Прошедшая targetDate" id="1ff0221a-ccb4-4500-b2c5-0dc8e73593f0" timestamp="2026-12-09T15:40:32.456Z" tests="1" failures="0" errors="0" time="0.007">
+    <testcase name="HTTP 400" time="0.007" classname="04TargetDate"/>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="13 — GET /v1/budgets/{budgetId}" tests="4" time="0.047">
+  <testsuite name="01 — Получить бюджет" id="18e2ba99-8c32-4042-af2f-e456058006db" timestamp="2026-12-09T16:14:51.758Z" tests="2" failures="0" errors="0" time="0.029">
+    <testcase name="HTTP 200" time="0.029" classname="01"/>
+    <testcase name="Budget details" time="0.029" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Бюджет не найден" id="5809ac55-c87c-45f0-942f-123e9877571d" timestamp="2026-12-09T16:14:51.758Z" tests="1" failures="0" errors="0" time="0.006">
+    <testcase name="HTTP 404" time="0.006" classname="02"/>
+  </testsuite>
+  <testsuite name="03 — Некорректный UUID" id="5494985a-4ef3-41ab-93c2-933329360d1b" timestamp="2026-12-09T16:14:51.758Z" tests="1" failures="0" errors="0" time="0.007">
+    <testcase name="HTTP 400" time="0.007" classname="03Uuid"/>
+  </testsuite>
+  <testsuite name="04 — Без токена" id="56540356-ac49-47da-b8a0-4994dd3851d6" timestamp="2026-12-09T16:14:51.758Z" tests="1" failures="0" errors="0" time="0.005">
+    <testcase name="HTTP 401" time="0.005" classname="04"/>
+  </testsuite>
+</testsuites>

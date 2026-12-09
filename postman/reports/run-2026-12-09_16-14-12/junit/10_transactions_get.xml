@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="10 — GET /v1/transactions/{transactionId}" tests="4" time="0.058">
+  <testsuite name="01 — Получить транзакцию" id="eb73fa88-472b-4ee2-8d6e-e315b4d0952e" timestamp="2026-12-09T16:14:49.170Z" tests="2" failures="0" errors="0" time="0.037">
+    <testcase name="HTTP 200" time="0.037" classname="01"/>
+    <testcase name="Transaction shape" time="0.037" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Несуществующий UUID" id="cd206916-0d3c-4d40-80e9-ad49cf1aac29" timestamp="2026-12-09T16:14:49.170Z" tests="1" failures="0" errors="0" time="0.008">
+    <testcase name="HTTP 404" time="0.008" classname="02Uuid"/>
+  </testsuite>
+  <testsuite name="03 — Некорректный UUID" id="90a45b03-7ce5-4e31-ab49-2a6202f73f38" timestamp="2026-12-09T16:14:49.170Z" tests="1" failures="0" errors="0" time="0.007">
+    <testcase name="HTTP 400" time="0.007" classname="03Uuid"/>
+  </testsuite>
+  <testsuite name="04 — Без токена" id="4f1de540-b0a9-4cd2-874d-f363ac6c4db5" timestamp="2026-12-09T16:14:49.170Z" tests="1" failures="0" errors="0" time="0.006">
+    <testcase name="HTTP 401" time="0.006" classname="04"/>
+  </testsuite>
+</testsuites>

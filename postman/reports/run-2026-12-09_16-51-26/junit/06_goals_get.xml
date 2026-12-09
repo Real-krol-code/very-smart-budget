@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="06 — GET /v1/goals/{goalId}" tests="4" time="0.049">
+  <testsuite name="01 — Получить созданную цель" id="84a0f0bc-97c4-48e2-9c30-4d786112a493" timestamp="2026-12-09T16:51:33.792Z" tests="2" failures="0" errors="0" time="0.025">
+    <testcase name="HTTP 200" time="0.025" classname="01"/>
+    <testcase name="Requested goal returned" time="0.025" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Несуществующая цель" id="755d70f9-9543-4430-9dd8-cd0cc0253dbf" timestamp="2026-12-09T16:51:33.792Z" tests="1" failures="0" errors="0" time="0.006">
+    <testcase name="HTTP 404" time="0.006" classname="02"/>
+  </testsuite>
+  <testsuite name="03 — Некорректный UUID" id="9938421b-3ae2-43df-865f-2c74fce388c5" timestamp="2026-12-09T16:51:33.792Z" tests="1" failures="0" errors="0" time="0.013">
+    <testcase name="HTTP 400" time="0.013" classname="03Uuid"/>
+  </testsuite>
+  <testsuite name="04 — Без токена" id="d8d5e065-783b-4613-9d0c-425e9aab2ee2" timestamp="2026-12-09T16:51:33.792Z" tests="1" failures="0" errors="0" time="0.005">
+    <testcase name="HTTP 401" time="0.005" classname="04"/>
+  </testsuite>
+</testsuites>

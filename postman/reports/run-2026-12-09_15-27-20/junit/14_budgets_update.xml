@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="14 — PUT /v1/budgets/{budgetId}" tests="4" time="0.043">
+  <testsuite name="01 — Обновить бюджет" id="8e95cc2a-b389-4f0b-8370-506dc6681281" timestamp="2026-12-09T15:27:34.003Z" tests="2" failures="0" errors="0" time="0.027">
+    <testcase name="HTTP 200" time="0.027" classname="01"/>
+    <testcase name="Version advanced" time="0.027" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Конфликт версии" id="32036d3c-856c-4a8e-9757-fa47a782e146" timestamp="2026-12-09T15:27:34.003Z" tests="1" failures="0" errors="0" time="0.006">
+    <testcase name="HTTP 409" time="0.006" classname="02"/>
+  </testsuite>
+  <testsuite name="03 — Некорректная сумма allocations" id="84414b99-7189-40db-b739-d51c9aa42a38" timestamp="2026-12-09T15:27:34.003Z" tests="1" failures="0" errors="0" time="0.005">
+    <testcase name="HTTP 422" time="0.005" classname="03Allocations"/>
+  </testsuite>
+  <testsuite name="04 — Нулевая версия" id="57340d21-25ef-42e4-a418-571c7b44a0c0" timestamp="2026-12-09T15:27:34.003Z" tests="1" failures="0" errors="0" time="0.005">
+    <testcase name="HTTP 400" time="0.005" classname="04"/>
+  </testsuite>
+</testsuites>

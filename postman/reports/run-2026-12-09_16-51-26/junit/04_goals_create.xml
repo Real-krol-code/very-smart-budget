@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="04 — POST /v1/goals" tests="4" time="0.063">
+  <testsuite name="01 — Создать цель" id="7a4045a1-4bff-4f98-9483-48ad543ad935" timestamp="2026-12-09T16:51:32.098Z" tests="2" failures="0" errors="0" time="0.039">
+    <testcase name="HTTP 201 Created" time="0.039" classname="01"/>
+    <testcase name="Goal response has required fields" time="0.039" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Нулевая сумма" id="ae0dcce1-d41c-4f2d-aa8c-0e1b3c1a6fdd" timestamp="2026-12-09T16:51:32.098Z" tests="1" failures="0" errors="0" time="0.009">
+    <testcase name="HTTP 400" time="0.009" classname="02"/>
+  </testsuite>
+  <testsuite name="03 — Некорректная валюта" id="8a242e36-3049-499c-b09d-c8601b6f54b4" timestamp="2026-12-09T16:51:32.098Z" tests="1" failures="0" errors="0" time="0.008">
+    <testcase name="HTTP 400" time="0.008" classname="03"/>
+  </testsuite>
+  <testsuite name="04 — Прошедшая targetDate" id="b3d8395d-11e1-40d9-b289-8a9e77b6cd2e" timestamp="2026-12-09T16:51:32.098Z" tests="1" failures="0" errors="0" time="0.007">
+    <testcase name="HTTP 400" time="0.007" classname="04TargetDate"/>
+  </testsuite>
+</testsuites>

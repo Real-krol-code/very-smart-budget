@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="11 — PUT /v1/transactions/{transactionId}/category" tests="4" time="0.050">
+  <testsuite name="01 — Изменить категорию" id="1abca273-f163-4875-823d-ddeed37daa31" timestamp="2026-12-09T15:27:31.430Z" tests="2" failures="0" errors="0" time="0.026">
+    <testcase name="HTTP 200" time="0.026" classname="01"/>
+    <testcase name="Category assigned and version advanced" time="0.026" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Старая версия" id="562803f9-7498-454f-975d-af342684ccb5" timestamp="2026-12-09T15:27:31.430Z" tests="1" failures="0" errors="0" time="0.008">
+    <testcase name="HTTP 409" time="0.008" classname="02"/>
+  </testsuite>
+  <testsuite name="03 — Отрицательная версия" id="eb8f488d-4758-41f4-bcc9-3aaaac925f69" timestamp="2026-12-09T15:27:31.430Z" tests="1" failures="0" errors="0" time="0.007">
+    <testcase name="HTTP 400" time="0.007" classname="03"/>
+  </testsuite>
+  <testsuite name="04 — Транзакция не найдена" id="f62d22ff-257f-45bd-86ee-696458aaadcf" timestamp="2026-12-09T15:27:31.430Z" tests="1" failures="0" errors="0" time="0.009">
+    <testcase name="HTTP 404" time="0.009" classname="04"/>
+  </testsuite>
+</testsuites>

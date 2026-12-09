@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="02 — GET /v1/auth/me" tests="4" time="0.029">
+  <testsuite name="01 — Текущий пользователь" id="8799c9b3-d65a-4316-857f-dc413b23e34f" timestamp="2026-12-09T15:27:23.453Z" tests="2" failures="0" errors="0" time="0.019">
+    <testcase name="HTTP 200" time="0.019" classname="01"/>
+    <testcase name="User identity present" time="0.019" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Без токена" id="c1678123-7886-4409-a28c-441892f5a632" timestamp="2026-12-09T15:27:23.453Z" tests="1" failures="0" errors="0" time="0.003">
+    <testcase name="HTTP 401" time="0.003" classname="02"/>
+  </testsuite>
+  <testsuite name="03 — Поддельный JWT" id="a9a4f454-1cbf-4b43-a83e-32791f0e3018" timestamp="2026-12-09T15:27:23.453Z" tests="1" failures="0" errors="0" time="0.004">
+    <testcase name="HTTP 401" time="0.004" classname="03Jwt"/>
+  </testsuite>
+  <testsuite name="04 — Basic вместо Bearer" id="aaaf4ca5-523e-426d-85ee-c8a0f4cb53eb" timestamp="2026-12-09T15:27:23.453Z" tests="1" failures="0" errors="0" time="0.003">
+    <testcase name="HTTP 401" time="0.003" classname="04BasicBearer"/>
+  </testsuite>
+</testsuites>

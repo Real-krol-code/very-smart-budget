@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="01 — POST /v1/auth/login" tests="4" time="0.662">
+  <testsuite name="01 — Успешный вход" id="79b297c1-227c-43b2-8c68-408aa5b69251" timestamp="2026-12-09T16:03:10.477Z" tests="3" failures="0" errors="0" time="0.235">
+    <testcase name="HTTP 200" time="0.235" classname="01"/>
+    <testcase name="JWT response" time="0.235" classname="01"/>
+    <testcase name="No-store cache policy" time="0.235" classname="01"/>
+  </testsuite>
+  <testsuite name="02 — Неверный пароль" id="d3f0c8e2-266e-4488-9e5a-d7fb11fecce5" timestamp="2026-12-09T16:03:10.477Z" tests="1" failures="0" errors="0" time="0.211">
+    <testcase name="HTTP 401" time="0.211" classname="02"/>
+  </testsuite>
+  <testsuite name="03 — Пустой login" id="abd5189e-ec75-4f49-8674-c838f9d1b6fc" timestamp="2026-12-09T16:03:10.477Z" tests="1" failures="0" errors="0" time="0.005">
+    <testcase name="HTTP 400" time="0.005" classname="03Login"/>
+  </testsuite>
+  <testsuite name="04 — Login в верхнем регистре" id="b74d4bb5-ff4f-4331-8b76-b59b1d1b0736" timestamp="2026-12-09T16:03:10.477Z" tests="2" failures="0" errors="0" time="0.211">
+    <testcase name="HTTP 200" time="0.211" classname="04Login"/>
+    <testcase name="Case-insensitive login returns JWT" time="0.211" classname="04Login"/>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,175 @@
+{
+  "info": {
+    "_postman_id": "1b87221b-403a-524a-83cf-1c9a09b9eaad",
+    "name": "08 — POST /v1/sync/bank-connections/{connectionId}",
+    "description": "Интеграционный сценарий backend ↔ Same Bank: успешный импорт, формат месяца, несуществующее подключение и повторный импорт. Сценарий 409 при параллельном запуске не включён в последовательный набор, так как требует одновременных запросов.\n\nТребуется активная строка bank_connections с external_account_id=ext-user-1 и external_user_id=ext-user-1. Same Bank должен быть доступен и использовать тот же SAME_BANK_SERVICE_TOKEN, что и backend.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Запустить синхронизацию",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/sync/bank-connections/{{connectionId}}?month={{month}}"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now=new Date();pm.environment.set(\"month\",now.toISOString().slice(0,7));if(!pm.environment.get(\"connectionId\")){throw new Error(\"Сначала выполните SQL-подготовку bank_connections из postman/02_TEST_DATA_SETUP.md и задайте connectionId.\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});const d=pm.response.json();pm.test(\"Sync successful\",function(){pm.expect(d.runId).to.be.a(\"string\");pm.expect(d.status).to.eql(\"SUCCESS\");[\"fetched\",\"inserted\",\"updated\",\"unchanged\",\"changedDuplicates\",\"invalid\",\"failed\"].forEach(k=>pm.expect(d[k]).to.be.a(\"number\").and.at.least(0));});pm.environment.set(\"syncRunId\",d.runId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Неверный формат месяца",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/sync/bank-connections/{{connectionId}}?month=2026-99"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Подключение не найдено",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/sync/bank-connections/00000000-0000-4000-8000-000000000005?month={{month}}"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now=new Date();pm.environment.set(\"month\",now.toISOString().slice(0,7));if(!pm.environment.get(\"connectionId\")){throw new Error(\"Сначала выполните SQL-подготовку bank_connections из postman/02_TEST_DATA_SETUP.md и задайте connectionId.\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Повторная синхронизация",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/sync/bank-connections/{{connectionId}}?month={{month}}"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now=new Date();pm.environment.set(\"month\",now.toISOString().slice(0,7));if(!pm.environment.get(\"connectionId\")){throw new Error(\"Сначала выполните SQL-подготовку bank_connections из postman/02_TEST_DATA_SETUP.md и задайте connectionId.\");}"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200 after completed run\",function(){pm.response.to.have.status(200);});const d=pm.response.json();pm.test(\"A new completed run is returned\",function(){pm.expect(d.runId).to.be.a(\"string\");pm.expect(d.status).to.eql(\"SUCCESS\");pm.expect(d.runId).not.to.eql(pm.environment.get(\"syncRunId\"));});pm.test(\"Seed records are deduplicated\",function(){pm.expect(d.unchanged).to.be.at.least(120);});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sameBankBaseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}
