@@ -1,4 +1,3 @@
-
 name: CI
 
 on:
@@ -20,9 +19,9 @@ concurrency:
 
 jobs:
   build:
-    name: Build and test
+    name: Build, Java tests, coverage and Allure
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository
@@ -43,5 +42,58 @@ jobs:
       - name: Grant execute permission
         run: chmod +x gradlew
 
-      - name: Build and run tests
-        run: ./gradlew clean build
+      # unit-тесты обоих модулей + JaCoCo HTML/XML (check зависит от jacocoTestReport)
+      - name: Build and run unit tests
+        run: ./gradlew clean build --console=plain
+
+      # интеграционные тесты backend против временного PostgreSQL в Docker
+      - name: Run integration tests (Testcontainers)
+        run: ./gradlew integrationTest --console=plain
+
+      # отчёт объединяет данные test.exec и integrationTest.exec, затем проверяются пороги
+      - name: Verify JaCoCo coverage
+        if: always()
+        run: ./gradlew jacocoTestReport jacocoTestCoverageVerification --console=plain
+
+      - name: Generate Allure reports
+        if: always()
+        run: ./gradlew allureReport --console=plain
+
+      - name: Upload JaCoCo reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-reports
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            backend/build/reports/jacoco/test/html/
+            backend/build/reports/jacoco/test/jacocoTestReport.xml
+            same-bank/build/reports/jacoco/test/html/
+            same-bank/build/reports/jacoco/test/jacocoTestReport.xml
+
+      - name: Upload Allure reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-reports
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            backend/build/reports/allure-report/allureReport/
+            same-bank/build/reports/allure-report/allureReport/
+            backend/build/allure-results/
+            same-bank/build/allure-results/
+
+      - name: Upload Java test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-test-results
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            backend/build/reports/tests/
+            backend/build/test-results/
+            same-bank/build/reports/tests/
+            same-bank/build/test-results/
