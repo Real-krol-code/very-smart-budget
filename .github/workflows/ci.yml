@@ -55,9 +55,24 @@ jobs:
         if: always()
         run: ./gradlew jacocoTestReport jacocoTestCoverageVerification --console=plain
 
-      - name: Generate Allure reports
+      - name: Generate single-file Allure reports
         if: always()
         run: ./gradlew allureReport --console=plain
+
+      - name: Prepare Allure reports for download
+        if: always()
+        run: |
+          mkdir -p build/allure-artifacts
+          if [ -f backend/build/reports/allure-report/allureReport/index.html ]; then
+            cp backend/build/reports/allure-report/allureReport/index.html build/allure-artifacts/backend-allure.html
+          fi
+          if [ -f same-bank/build/reports/allure-report/allureReport/index.html ]; then
+            cp same-bank/build/reports/allure-report/allureReport/index.html build/allure-artifacts/same-bank-allure.html
+          fi
+          cat > build/allure-artifacts/README.txt <<'EOF'
+          Allure reports (single-file HTML).
+          Open backend-allure.html or same-bank-allure.html in any browser — no server required.
+          EOF
 
       - name: Upload JaCoCo reports
         if: always()
@@ -79,11 +94,7 @@ jobs:
           name: allure-reports
           if-no-files-found: warn
           retention-days: 14
-          path: |
-            backend/build/reports/allure-report/allureReport/
-            same-bank/build/reports/allure-report/allureReport/
-            backend/build/allure-results/
-            same-bank/build/allure-results/
+          path: build/allure-artifacts/
 
       - name: Upload Java test results
         if: always()

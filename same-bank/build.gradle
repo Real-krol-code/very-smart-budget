@@ -30,6 +30,13 @@ allure {
     }
 }
 
+// Артефакт CI должен открываться как один HTML-файл: многофайловый отчёт
+// не работает из file:// из-за загрузки data/*.json и assets/*.
+tasks.named('allureReport') {
+    singleFile.set(true)
+    clean.set(true)
+}
+
 jacoco {
     toolVersion = '0.8.14'
 }
