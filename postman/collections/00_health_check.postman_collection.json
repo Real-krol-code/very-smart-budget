@@ -1,0 +1,58 @@
+{
+  "info": {
+    "_postman_id": "e2c49246-a65b-53a7-a41e-194a65b7a97d",
+    "name": "00 — Health check (Backend + Same Bank)",
+    "description": "Технический smoke-check доступности сервисов. Не входит в 16 прикладных API-маршрутов.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Backend health",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/actuator/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Backend is healthy\",function(){pm.response.to.have.status(200);pm.expect(pm.response.json().status).to.eql(\"UP\");});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Same Bank health",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/actuator/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Same Bank is healthy\",function(){pm.response.to.have.status(200);pm.expect(pm.response.json().status).to.eql(\"UP\");});"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

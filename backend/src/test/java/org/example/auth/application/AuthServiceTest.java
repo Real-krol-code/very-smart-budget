@@ -1,12 +1,18 @@
 package org.example.auth.application;
 
 import io.jsonwebtoken.JwtException;
+import io.qameta.allure.Epic;
+import io.qameta.allure.Feature;
+import io.qameta.allure.Severity;
+import io.qameta.allure.SeverityLevel;
+import io.qameta.allure.Story;
 import org.example.auth.api.LoginRequest;
 import org.example.auth.domain.Actor;
 import org.example.auth.domain.UserAccount;
 import org.example.auth.persistence.UserRepository;
 import org.example.auth.security.JwtService;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -24,6 +30,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
+@Epic("Аутентификация")
+@Feature("Вход в систему")
 class AuthServiceTest {
 
     @Mock
@@ -48,6 +56,9 @@ class AuthServiceTest {
     }
 
     @Test
+    @Story("Успешный вход")
+    @DisplayName("Активный пользователь получает JWT при верном пароле")
+    @Severity(SeverityLevel.BLOCKER)
     void returnsAccessTokenForActiveUserWithCorrectPassword() {
         UserAccount account = account(
                 "user@example.com",
@@ -78,6 +89,9 @@ class AuthServiceTest {
     }
 
     @Test
+    @Story("Отказ во входе")
+    @DisplayName("Неверный пароль отклоняется без выдачи токена")
+    @Severity(SeverityLevel.CRITICAL)
     void rejectsWrongPassword() {
         UserAccount account = account(
                 "user@example.com",
@@ -101,6 +115,9 @@ class AuthServiceTest {
     }
 
     @Test
+    @Story("Отказ во входе")
+    @DisplayName("Заблокированная учётная запись не может войти даже с верным паролем")
+    @Severity(SeverityLevel.CRITICAL)
     void rejectsBlockedAccountEvenWithCorrectPassword() {
         UserAccount account = account(
                 "blocked@example.com",
@@ -124,6 +141,8 @@ class AuthServiceTest {
     }
 
     @Test
+    @Story("Отказ во входе")
+    @DisplayName("Удалённая учётная запись не может войти")
     void rejectsDeletedAccount() {
         UserAccount account = account(
                 "deleted@example.com",
@@ -146,6 +165,8 @@ class AuthServiceTest {
     }
 
     @Test
+    @Story("Отказ во входе")
+    @DisplayName("Неизвестный логин возвращает ошибку учётных данных")
     void rejectsUnknownLogin() {
         when(userRepository.findByLogin("unknown@example.com"))
                 .thenReturn(Optional.empty());
@@ -162,6 +183,9 @@ class AuthServiceTest {
     }
 
     @Test
+    @Story("Ограничения bcrypt")
+    @DisplayName("Пароль длиннее лимита bcrypt в байтах отклоняется")
+    @Severity(SeverityLevel.NORMAL)
     void rejectsPasswordLongerThanBcryptLimitInBytes() {
         String password = "я".repeat(37);
 
@@ -177,6 +201,9 @@ class AuthServiceTest {
     }
 
     @Test
+    @Story("Проверка токена доступа")
+    @DisplayName("Действующий пользователь успешно аутентифицируется по токену")
+    @Severity(SeverityLevel.CRITICAL)
     void authenticatesActiveAccount() {
         Actor actor = new Actor(userId.toString());
 
@@ -190,6 +217,8 @@ class AuthServiceTest {
     }
 
     @Test
+    @Story("Проверка токена доступа")
+    @DisplayName("Токен перестаёт действовать после блокировки учётной записи")
     void rejectsTokenWhenAccountIsNoLongerActive() {
         when(jwtService.parseAccessToken("valid-token"))
                 .thenReturn(new Actor(userId.toString()));
@@ -204,6 +233,9 @@ class AuthServiceTest {
     }
 
     @Test
+    @Story("Проверка токена доступа")
+    @DisplayName("Некорректная подпись токена отклоняется")
+    @Severity(SeverityLevel.CRITICAL)
     void rejectsInvalidToken() {
         when(jwtService.parseAccessToken("invalid-token"))
                 .thenThrow(new JwtException("Invalid token"));

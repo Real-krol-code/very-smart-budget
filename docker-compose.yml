@@ -19,7 +19,8 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
-    networks: [finance-net]
+    networks:
+      - finance-net
 
   partition-maintainer:
     image: postgres:16-alpine
@@ -39,16 +40,14 @@ services:
       - "-c"
       - |
         while true; do
-          echo "Запуск обслуживания партиций"
           if psql -v ON_ERROR_STOP=1 -c "SELECT public.maintain_transaction_partitions();"; then
-            echo "Обслуживание партиций завершено"
             sleep 86400
           else
-            echo "Ошибка обслуживания партиций. Повторная попытка через 60 секунд"
             sleep 60
           fi
         done
-    networks: [finance-net]
+    networks:
+      - finance-net
 
   same-bank:
     build:
@@ -62,12 +61,13 @@ services:
     ports:
       - "127.0.0.1:${SAME_BANK_PORT:-8081}:8081"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8081/actuator/health >/dev/null || exit 1"]
       interval: 15s
       timeout: 3s
       retries: 5
       start_period: 30s
-    networks: [finance-net]
+    networks:
+      - finance-net
 
   backend:
     build:
@@ -88,6 +88,7 @@ services:
       APP_BOOTSTRAP_ENABLED: ${APP_BOOTSTRAP_ENABLED:-false}
       APP_BOOTSTRAP_USER_EMAIL: ${APP_BOOTSTRAP_USER_EMAIL:-}
       APP_BOOTSTRAP_USER_PASSWORD: ${APP_BOOTSTRAP_USER_PASSWORD:-}
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:-default}
       TZ: ${TZ:-Europe/Moscow}
     ports:
       - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
@@ -97,12 +98,13 @@ services:
       same-bank:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health >/dev/null || exit 1"]
       interval: 15s
       timeout: 3s
       retries: 5
       start_period: 40s
-    networks: [finance-net]
+    networks:
+      - finance-net
 
   swagger:
     build: ./api-contract
@@ -110,13 +112,15 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${SWAGGER_PORT:-8090}:80"
-    networks: [finance-net]
+    networks:
+      - finance-net
 
   pgadmin:
     image: dpage/pgadmin4:8
     container_name: finance-app-pgadmin
     restart: unless-stopped
-    profiles: ["tools"]
+    profiles:
+      - tools
     environment:
       PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:?set PGADMIN_EMAIL in .env}
       PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:?set PGADMIN_PASSWORD in .env}
@@ -129,7 +133,8 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    networks: [finance-net]
+    networks:
+      - finance-net
 
 volumes:
   postgres_data:

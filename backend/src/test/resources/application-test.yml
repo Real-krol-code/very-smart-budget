@@ -1,0 +1,23 @@
+# Конфигурация, используемая только тестами (не попадает в production-артефакт).
+# Параметры подключения к PostgreSQL подставляет Testcontainers через @DynamicPropertySource.
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 4
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+app:
+  jwt:
+    # Тестовый ключ длиной 32 байта в Base64; production-значение задаётся через JWT_SECRET_BASE64.
+    secret-base64: "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE="
+    issuer: very-smart-budget-test
+    expiration-seconds: 900
+  time-zone: UTC
+  bootstrap:
+    enabled: false
+
+sync:
+  # Интеграционные тесты не должны зависеть от расписания: cron срабатывает раз в год.
+  cron: "0 0 0 1 1 *"
