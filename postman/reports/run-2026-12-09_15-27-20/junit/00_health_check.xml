@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="00 — Health check (Backend + Same Bank)" tests="2" time="0.028">
-  <testsuite name="01 — Backend health" id="46cc58b5-8655-442c-a7ee-9ac24b7a9d43" timestamp="2026-12-09T15:27:21.374Z" tests="1" failures="0" errors="0" time="0.022">
-    <testcase name="Backend is healthy" time="0.022" classname="01BackendHealth"/>
-  </testsuite>
-  <testsuite name="02 — Same Bank health" id="0528befb-7cfc-4c1f-8b40-d160cb59648b" timestamp="2026-12-09T15:27:21.374Z" tests="1" failures="0" errors="0" time="0.006">
-    <testcase name="Same Bank is healthy" time="0.006" classname="02SameBankHealth"/>
-  </testsuite>
-</testsuites>
