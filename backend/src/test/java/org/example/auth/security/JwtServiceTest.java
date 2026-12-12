@@ -46,7 +46,7 @@ class JwtServiceTest {
                 .parseSignedClaims(token)
                 .getPayload();
 
-        assertEquals(userId.toString(), actor.userId());
+        assertEquals(userId, actor.userId());
         assertEquals(userId.toString(), claims.getSubject());
         assertFalse(claims.containsKey("role"));
         assertEquals(900L, jwtService.getExpirationSeconds());

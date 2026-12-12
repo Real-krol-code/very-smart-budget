@@ -178,7 +178,7 @@ class AuthServiceTest {
 
     @Test
     void authenticatesActiveAccount() {
-        Actor actor = new Actor(userId.toString());
+        Actor actor = new Actor(userId);
 
         when(jwtService.parseAccessToken("valid-token"))
                 .thenReturn(actor);
@@ -192,7 +192,7 @@ class AuthServiceTest {
     @Test
     void rejectsTokenWhenAccountIsNoLongerActive() {
         when(jwtService.parseAccessToken("valid-token"))
-                .thenReturn(new Actor(userId.toString()));
+                .thenReturn(new Actor(userId));
 
         when(userRepository.isActive(userId))
                 .thenReturn(false);

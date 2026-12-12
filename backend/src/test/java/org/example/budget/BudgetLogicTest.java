@@ -1,7 +1,6 @@
 package org.example.budget;
 
-import org.example.budget.BudgetDtos.Problem;
-import org.example.budget.BudgetDtos.Share;
+import org.example.common.api.ApiException;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -36,7 +35,7 @@ class BudgetLogicTest {
         assertEquals(
                 List.of(34L, 33L, 34L),
                 result.stream()
-                        .map(BudgetDtos.Allocation::limitMinor)
+                        .map(Allocation::limitMinor)
                         .toList()
         );
     }
@@ -92,8 +91,8 @@ class BudgetLogicTest {
 
     @Test
     void rejectsWrongTotalAndRepeatedCategories() {
-        Problem total = assertThrows(
-                Problem.class,
+        ApiException total = assertThrows(
+                ApiException.class,
                 () -> BudgetCalculator.calculate(
                         100,
                         List.of(new Share(A, 9000))
@@ -102,11 +101,11 @@ class BudgetLogicTest {
 
         assertEquals(
                 "SHARES_TOTAL_NOT_100_PERCENT",
-                total.reason
+                total.details().getFirst().reason()
         );
 
-        Problem duplicate = assertThrows(
-                Problem.class,
+        ApiException duplicate = assertThrows(
+                ApiException.class,
                 () -> BudgetCalculator.calculate(
                         100,
                         List.of(
@@ -118,20 +117,20 @@ class BudgetLogicTest {
 
         assertEquals(
                 "DUPLICATE_CATEGORY",
-                duplicate.reason
+                duplicate.details().getFirst().reason()
         );
     }
 
     @Test
     void detectsThresholdWithoutRounding() {
-        assertNull(BudgetLimits.crossed(
+        assertNull(BudgetLimitService.crossed(
                 usage("79.99", "100"),
                 usage("79.9999", "100")
         ));
 
         assertEquals(
                 Integer.valueOf(80),
-                BudgetLimits.crossed(
+                BudgetLimitService.crossed(
                         usage("79.99", "100"),
                         usage("80", "100")
                 )
@@ -142,7 +141,7 @@ class BudgetLogicTest {
     void prefersOneHundredWhenBothThresholdsAreCrossed() {
         assertEquals(
                 Integer.valueOf(100),
-                BudgetLimits.crossed(
+                BudgetLimitService.crossed(
                         usage("20", "100"),
                         usage("120", "100")
                 )
@@ -150,7 +149,7 @@ class BudgetLogicTest {
 
         assertEquals(
                 Integer.valueOf(100),
-                BudgetLimits.crossed(
+                BudgetLimitService.crossed(
                         usage("120", null),
                         usage("120", "100")
                 )
@@ -161,33 +160,33 @@ class BudgetLogicTest {
     void handlesChangedAndRemovedLimits() {
         assertEquals(
                 Integer.valueOf(80),
-                BudgetLimits.crossed(
+                BudgetLimitService.crossed(
                         usage("90", "200"),
                         usage("90", "100")
                 )
         );
 
-        assertNull(BudgetLimits.crossed(
+        assertNull(BudgetLimitService.crossed(
                 usage("90", "100"),
                 usage("90", "200")
         ));
 
-        assertNull(BudgetLimits.crossed(
+        assertNull(BudgetLimitService.crossed(
                 usage("90", "100"),
                 usage("90", "0")
         ));
 
-        assertNull(BudgetLimits.crossed(
+        assertNull(BudgetLimitService.crossed(
                 usage("90", "100"),
                 usage("90", null)
         ));
     }
 
-    private static BudgetLimits.Usage usage(
+    private static BudgetLimitService.Usage usage(
             String spent,
             String limit
     ) {
-        return new BudgetLimits.Usage(
+        return new BudgetLimitService.Usage(
                 new BigDecimal(spent),
                 limit == null ? null : new BigDecimal(limit)
         );

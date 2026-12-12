@@ -1,0 +1,6 @@
+services:
+  backend:
+    environment:
+      APP_PUSH_ENABLED: "true"
+      APP_PUSH_BASE_URL: ${APP_PUSH_BASE_URL:?set APP_PUSH_BASE_URL in .env}
+      APP_PUSH_TOKEN: ${APP_PUSH_TOKEN:?set APP_PUSH_TOKEN in .env}
