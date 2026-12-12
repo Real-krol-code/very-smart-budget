@@ -1,0 +1,200 @@
+{
+  "info": {
+    "_postman_id": "f47e9271-d1e6-538a-9c03-66885ac3730f",
+    "name": "16 — POST Same Bank /test/users/{externalUserId}/transactions",
+    "description": "Проверка тестового upsert-эндпоинта Same Bank: создание, повторная отправка, обновление по тому же id и обязательность service token.\n\nКонтроллер не содержит прикладной валидации BankTransaction; HTTP 200 не доказывает сохранение всех полей. Проверяйте фактическое состояние через коллекцию 15 — GET Same Bank transactions. POST возвращает void без представления созданного объекта.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Добавить операцию",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-postman-upsert-001\",\n  \"amount\": 125.5,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Shop\",\n  \"mcc\": \"5411\",\n  \"description\": \"Postman upsert test\",\n  \"occurredAt\": \"{{bankOperationAt}}\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now=new Date();pm.environment.set(\"month\",now.toISOString().slice(0,7));pm.environment.set(\"bankOperationAt\",now.toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Повторная отправка того же payload",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-postman-upsert-001\",\n  \"amount\": 125.5,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Shop\",\n  \"mcc\": \"5411\",\n  \"description\": \"Postman upsert test\",\n  \"occurredAt\": \"{{bankOperationAt}}\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Upsert с тем же id и другой суммой",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-postman-upsert-001\",\n  \"amount\": 199.99,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Shop\",\n  \"mcc\": \"5411\",\n  \"description\": \"Postman upsert updated\",\n  \"occurredAt\": \"{{bankOperationAt}}\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
+              "const base=pm.environment.get(\"sameBankBaseUrl\");const user=pm.environment.get(\"externalUserId\");const month=pm.environment.get(\"month\") || new Date().toISOString().slice(0,7);const token=pm.environment.get(\"sameBankToken\");",
+              "pm.sendRequest({url:base+\"/v1/users/\"+user+\"/transactions?month=\"+month+\"&limit=200\",method:\"GET\",header:{\"X-Service-Token\":token}},function(err,res){pm.test(\"Updated upsert is visible in GET result\",function(){pm.expect(err).to.eql(null);pm.expect(res.code).to.eql(200);const rows=res.json().items;const found=rows.find(x=>x.id===\"qa-postman-upsert-001\");pm.expect(found).to.exist;pm.expect(Number(found.amount)).to.eql(199.99);pm.expect(found.description).to.eql(\"Postman upsert updated\");});});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Без service token",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-postman-upsert-001\",\n  \"amount\": 125.5,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Shop\",\n  \"mcc\": \"5411\",\n  \"description\": \"Postman upsert test\",\n  \"occurredAt\": \"{{bankOperationAt}}\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now=new Date();pm.environment.set(\"month\",now.toISOString().slice(0,7));pm.environment.set(\"bankOperationAt\",now.toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 401\", function () { pm.response.to.have.status(401); });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sameBankBaseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}

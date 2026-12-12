@@ -1,0 +1,110 @@
+name: CI
+
+on:
+  push:
+
+  pull_request:
+    branches:
+      - main
+      - develop
+
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build, Java tests, coverage and Allure
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Grant execute permission
+        run: chmod +x gradlew
+
+      # unit-тесты обоих модулей + JaCoCo HTML/XML (check зависит от jacocoTestReport)
+      - name: Build and run unit tests
+        run: ./gradlew clean build --console=plain
+
+      # интеграционные тесты backend против временного PostgreSQL в Docker
+      - name: Run integration tests (Testcontainers)
+        run: ./gradlew integrationTest --console=plain
+
+      # отчёт объединяет данные test.exec и integrationTest.exec, затем проверяются пороги
+      - name: Verify JaCoCo coverage
+        if: always()
+        run: ./gradlew jacocoTestReport jacocoTestCoverageVerification --console=plain
+
+      - name: Generate single-file Allure reports
+        if: always()
+        run: ./gradlew allureReport --console=plain
+
+      - name: Prepare Allure reports for download
+        if: always()
+        run: |
+          mkdir -p build/allure-artifacts
+          if [ -f backend/build/reports/allure-report/allureReport/index.html ]; then
+            cp backend/build/reports/allure-report/allureReport/index.html build/allure-artifacts/backend-allure.html
+          fi
+          if [ -f same-bank/build/reports/allure-report/allureReport/index.html ]; then
+            cp same-bank/build/reports/allure-report/allureReport/index.html build/allure-artifacts/same-bank-allure.html
+          fi
+          cat > build/allure-artifacts/README.txt <<'EOF'
+          Allure reports (single-file HTML).
+          Open backend-allure.html or same-bank-allure.html in any browser — no server required.
+          EOF
+
+      - name: Upload JaCoCo reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jacoco-reports
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            backend/build/reports/jacoco/test/html/
+            backend/build/reports/jacoco/test/jacocoTestReport.xml
+            same-bank/build/reports/jacoco/test/html/
+            same-bank/build/reports/jacoco/test/jacocoTestReport.xml
+
+      - name: Upload Allure reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: allure-reports
+          if-no-files-found: warn
+          retention-days: 14
+          path: build/allure-artifacts/
+
+      - name: Upload Java test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: java-test-results
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            backend/build/reports/tests/
+            backend/build/test-results/
+            same-bank/build/reports/tests/
+            same-bank/build/test-results/
