@@ -1,0 +1,633 @@
+{
+  "info": {
+    "_postman_id": "9a1d0e77-6a4b-5d0c-9e17-2f4a6b8c0d17",
+    "name": "17 — GET /v1/dashboard",
+    "description": "Системная проверка дашборда: структура ответа, месяц/валюта, числовая сходимость totalSpentMinor = сумма категорий + uncategorized, топ крупных расходов, месяц без операций и пересчёт показателей после ручной смены категории.\n\nЧисловые ожидания считаются как дельта к состоянию до запросов, поэтому коллекция не зависит от накопленных данных. За прогон создаются пять операций с фиксированными external id qa-dash-*; дельта расходов ровно 158506 minor (10000 + 25050 + 123456).\n\nВыделенный месяц {{qaMonth}} (2030-01) намеренно не имеет бюджета: проверяется budget=null и статистика категорий с limitMinor=0. Перед прогоном выполните postman/sql/03_prepare_scenarios.sql — она очищает операции qa-* и бюджеты 2030-01.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Дашборд выделенного месяца (базовая структура)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/dashboard?month={{qaMonth}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Dashboard has required top-level fields', function () {",
+              "  ['month','currency','budget','totalSpentMinor','uncategorizedSpentMinor','categories','topExpenses'].forEach(k => pm.expect(d, k).to.have.property(k));",
+              "  pm.expect(d.month).to.eql(pm.environment.get('qaMonth'));",
+              "  pm.expect(d.currency).to.eql('RUB');",
+              "});",
+              "pm.test('Numeric totals are integers and non-negative', function () {",
+              "  pm.expect(d.totalSpentMinor).to.be.a('number').and.at.least(0);",
+              "  pm.expect(d.uncategorizedSpentMinor).to.be.a('number').and.at.least(0);",
+              "  pm.expect(d.categories).to.be.an('array');",
+              "  pm.expect(d.topExpenses).to.be.an('array');",
+              "});",
+              "pm.test('Dedicated month has no budget', function () { pm.expect(d.budget).to.eql(null); });",
+              "pm.test('totalSpent = categorized + uncategorized', function () {",
+              "  const categorized = d.categories.reduce((sum, c) => sum + Number(c.spentMinor), 0);",
+              "  pm.expect(Number(d.totalSpentMinor)).to.eql(categorized + Number(d.uncategorizedSpentMinor));",
+              "});",
+              "pm.test('Category usage shape and arithmetic', function () {",
+              "  d.categories.forEach(c => {",
+              "    ['categoryId','spentMinor','limitMinor','remainingMinor','usedBasisPoints'].forEach(k => pm.expect(c, k).to.have.property(k));",
+              "    pm.expect(Number(c.remainingMinor)).to.eql(Number(c.limitMinor) - Number(c.spentMinor));",
+              "  });",
+              "});",
+              "pm.test('topExpenses sorted by amount desc', function () {",
+              "  const amounts = d.topExpenses.map(t => Number(t.amountMinor));",
+              "  for (let i = 1; i < amounts.length; i++) pm.expect(amounts[i - 1]).to.be.at.least(amounts[i]);",
+              "});",
+              "pm.environment.set('dashboardBaselineTotal', String(d.totalSpentMinor));",
+              "pm.environment.set('dashboardBaselineUncategorized', String(d.uncategorizedSpentMinor));",
+              "const map = {}; d.categories.forEach(c => map[c.categoryId] = Number(c.spentMinor));",
+              "pm.environment.set('dashboardBaselineCategories', JSON.stringify(map));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Некорректный месяц",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/dashboard?month=2030-13"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+              "const d = pm.response.json();",
+              "pm.test('Error contract', function () { pm.expect(d.code).to.eql('INVALID_REQUEST'); pm.expect(d).to.have.property('details'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Same Bank: расход A (100.00)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-dash-a\",\n  \"amount\": 100.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"Dash Market A\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-dash-a\",\n  \"occurredAt\": \"2030-01-05T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Same Bank: расход B (250.50)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-dash-b\",\n  \"amount\": 250.50,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"Dash Market B\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-dash-b\",\n  \"occurredAt\": \"2030-01-06T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Same Bank: крупный расход C (1234.56)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-dash-c\",\n  \"amount\": 1234.56,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"Dash Fuel C\",\n  \"mcc\": \"5541\",\n  \"description\": \"qa-dash-c\",\n  \"occurredAt\": \"2030-01-07T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Same Bank: доход (не входит в расходы)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-dash-d\",\n  \"amount\": 999.99,\n  \"currency\": \"RUB\",\n  \"type\": \"INCOME\",\n  \"merchantName\": \"Dash Employer\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-dash-d\",\n  \"occurredAt\": \"2030-01-08T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 — Same Bank: PENDING-расход (не входит в расходы)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-dash-e\",\n  \"amount\": 75.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"Dash Pending\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-dash-e\",\n  \"occurredAt\": \"2030-01-09T10:00:00Z\",\n  \"status\": \"PENDING\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 — Синхронизировать выделенный месяц",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/sync/bank-connections/{{connectionId}}?month={{qaMonth}}"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.environment.get('connectionId') || pm.environment.get('connectionId') === 'PASTE_UUID_FROM_SQL') { throw new Error('Задайте connectionId (dataset qa-run или вручную).'); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Sync completed successfully', function () {",
+              "  pm.expect(d.runId).to.be.a('string');",
+              "  pm.expect(d.status).to.eql('SUCCESS');",
+              "  pm.expect(d.fetched).to.be.at.least(5);",
+              "  pm.expect(d.inserted).to.be.at.least(5);",
+              "  pm.expect(d.invalid).to.eql(0);",
+              "  pm.expect(d.failed).to.eql(0);",
+              "  pm.expect(d.classificationFailed).to.eql(0);",
+              "});",
+              "pm.environment.set('dashboardSyncRunId', d.runId);",
+              "pm.environment.set('dashboardSyncInserted', String(d.inserted));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 — Найти созданные операции",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{qaMonth}}&limit=200"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const mine = d.items.filter(t => (t.description || '').indexOf('qa-dash-') === 0);",
+              "pm.test('All five seeded operations are present', function () { pm.expect(mine.length).to.eql(5); });",
+              "const a = mine.find(t => (t.description || '') === 'qa-dash-a');",
+              "const b = mine.find(t => (t.description || '') === 'qa-dash-b');",
+              "const c = mine.find(t => (t.description || '') === 'qa-dash-c');",
+              "const inc = mine.find(t => (t.description || '') === 'qa-dash-d');",
+              "const pend = mine.find(t => (t.description || '') === 'qa-dash-e');",
+              "pm.test('Seeded operations have expected DTO values', function () {",
+              "  pm.expect(Number(a.amount)).to.eql(100);",
+              "  pm.expect(Number(b.amount)).to.eql(250.5);",
+              "  pm.expect(Number(c.amount)).to.eql(1234.56);",
+              "  pm.expect(inc.type).to.eql('INCOME');",
+              "  pm.expect(pend.status).to.eql('PENDING');",
+              "  [a, b, c].forEach(t => { pm.expect(t.type).to.eql('EXPENSE'); pm.expect(t.status).to.eql('POSTED'); pm.expect(t.currency).to.eql('RUB'); });",
+              "});",
+              "pm.environment.set('dashboardExpenseAId', a.id);",
+              "pm.environment.set('dashboardExpenseAVersion', String(a.version));",
+              "pm.environment.set('dashboardExpenseCId', c.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 — Дашборд после импорта: числовые значения",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/dashboard?month={{qaMonth}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const baseTotal = Number(pm.environment.get('dashboardBaselineTotal'));",
+              "const baseUncat = Number(pm.environment.get('dashboardBaselineUncategorized'));",
+              "pm.test('totalSpentMinor increased by exactly 158506', function () { pm.expect(Number(d.totalSpentMinor)).to.eql(baseTotal + 158506); });",
+              "pm.test('uncategorizedSpentMinor increased by exactly 158506', function () { pm.expect(Number(d.uncategorizedSpentMinor)).to.eql(baseUncat + 158506); });",
+              "pm.test('Income and PENDING expense are excluded', function () {",
+              "  pm.expect(Number(d.totalSpentMinor)).not.to.eql(baseTotal + 158506 + 99999 + 7500);",
+              "});",
+              "pm.test('Top expense is the seeded 1234.56 expense', function () {",
+              "  pm.expect(d.topExpenses.length).to.be.at.least(1);",
+              "  pm.expect(Number(d.topExpenses[0].amountMinor)).to.eql(123456);",
+              "  pm.expect(d.topExpenses[0].id).to.eql(pm.environment.get('dashboardExpenseCId'));",
+              "  pm.expect(d.topExpenses[0].direction).to.eql('DEBIT');",
+              "});",
+              "pm.test('Categories unchanged before manual assignment', function () {",
+              "  const baseMap = JSON.parse(pm.environment.get('dashboardBaselineCategories') || '{}');",
+              "  d.categories.forEach(c => pm.expect(Number(c.spentMinor)).to.eql(Number(baseMap[c.categoryId] || 0)));",
+              "});",
+              "pm.environment.set('dashboardAfterImportTotal', String(d.totalSpentMinor));",
+              "pm.environment.set('dashboardAfterImportUncategorized', String(d.uncategorizedSpentMinor));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 — Ручная смена категории операции A",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{dashboardExpenseAId}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{firstCategoryId}}\",\n  \"version\": {{dashboardExpenseAVersion}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.environment.get('firstCategoryId')) { throw new Error('Выполните коллекцию 03 (GET /v1/categories) перед 17.'); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Category assigned and version incremented', function () {",
+              "  pm.expect(d.transaction.category.id).to.eql(pm.environment.get('firstCategoryId'));",
+              "  pm.expect(d.transaction.version).to.eql(Number(pm.environment.get('dashboardExpenseAVersion')) + 1);",
+              "});",
+              "pm.test('Affected category is returned with recalculated spend', function () {",
+              "  const item = d.affectedCategories.find(c => c.categoryId === pm.environment.get('firstCategoryId'));",
+              "  pm.expect(item).to.exist;",
+              "  pm.expect(Number(item.spentMinor)).to.be.at.least(10000);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 — Дашборд после смены категории",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/dashboard?month={{qaMonth}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const afterImportTotal = Number(pm.environment.get('dashboardAfterImportTotal'));",
+              "const afterImportUncat = Number(pm.environment.get('dashboardAfterImportUncategorized'));",
+              "pm.test('Total spend does not change when only category changes', function () { pm.expect(Number(d.totalSpentMinor)).to.eql(afterImportTotal); });",
+              "pm.test('Uncategorized spend drops by exactly 10000', function () { pm.expect(Number(d.uncategorizedSpentMinor)).to.eql(afterImportUncat - 10000); });",
+              "pm.test('Category spend grows by exactly 10000', function () {",
+              "  const baseMap = JSON.parse(pm.environment.get('dashboardBaselineCategories') || '{}');",
+              "  const catId = pm.environment.get('firstCategoryId');",
+              "  const item = d.categories.find(c => c.categoryId === catId);",
+              "  pm.expect(item).to.exist;",
+              "  pm.expect(Number(item.spentMinor)).to.eql(Number(baseMap[catId] || 0) + 10000);",
+              "});",
+              "pm.test('Zero limit produces null usedBasisPoints and negative remaining', function () {",
+              "  const catId = pm.environment.get('firstCategoryId');",
+              "  const item = d.categories.find(c => c.categoryId === catId);",
+              "  pm.expect(Number(item.limitMinor)).to.eql(0);",
+              "  pm.expect(Number(item.remainingMinor)).to.eql(-Number(item.spentMinor));",
+              "  pm.expect(item.usedBasisPoints).to.eql(null);",
+              "});",
+              "pm.test('Total invariant still holds', function () {",
+              "  const categorized = d.categories.reduce((sum, c) => sum + Number(c.spentMinor), 0);",
+              "  pm.expect(Number(d.totalSpentMinor)).to.eql(categorized + Number(d.uncategorizedSpentMinor));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 — Дашборд за месяц без операций",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/dashboard?month={{emptyMonth}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Empty month has zero totals and empty arrays', function () {",
+              "  pm.expect(d.month).to.eql(pm.environment.get('emptyMonth'));",
+              "  pm.expect(d.currency).to.eql('RUB');",
+              "  pm.expect(Number(d.totalSpentMinor)).to.eql(0);",
+              "  pm.expect(Number(d.uncategorizedSpentMinor)).to.eql(0);",
+              "  pm.expect(d.categories).to.eql([]);",
+              "  pm.expect(d.topExpenses).to.eql([]);",
+              "  pm.expect(d.budget).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 — Дашборд без JWT",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/dashboard?month={{qaMonth}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', function () { pm.response.to.have.status(401); });",
+              "const d = pm.response.json();",
+              "pm.test('Unauthorized error contract', function () { pm.expect(d.code).to.eql('UNAUTHORIZED'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sameBankBaseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}

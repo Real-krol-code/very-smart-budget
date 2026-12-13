@@ -116,6 +116,7 @@ class JwtServiceTest {
     @Test
     @Story("Валидация токена")
     @DisplayName("Токен, выпущенный другим издателем, отклоняется")
+    @Severity(SeverityLevel.CRITICAL)
     void rejectsTokenWithDifferentIssuer() {
         JwtService jwtService = new JwtService(SECRET, ISSUER, 900);
 
@@ -135,6 +136,7 @@ class JwtServiceTest {
     @Test
     @Story("Валидация токена")
     @DisplayName("Токен без срока действия отклоняется")
+    @Severity(SeverityLevel.CRITICAL)
     void rejectsTokenWithoutExpiration() {
         JwtService jwtService = new JwtService(SECRET, ISSUER, 900);
 
@@ -153,6 +155,7 @@ class JwtServiceTest {
     @Test
     @Story("Валидация токена")
     @DisplayName("Токен без субъекта отклоняется")
+    @Severity(SeverityLevel.CRITICAL)
     void rejectsTokenWithoutSubject() {
         JwtService jwtService = new JwtService(SECRET, ISSUER, 900);
 

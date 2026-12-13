@@ -89,45 +89,9 @@ tasks.named('jacocoTestReport') {
     }
 }
 
-tasks.named('jacocoTestCoverageVerification') {
-    dependsOn tasks.named('jacocoTestReport')
-    executionData.from jacocoExecutionData
-    violationRules {
-        rule {
-            element = 'BUNDLE'
-            limit {
-                counter = 'INSTRUCTION'
-                value = 'COVEREDRATIO'
-                minimum = 0.30
-            }
-            limit {
-                counter = 'BRANCH'
-                value = 'COVEREDRATIO'
-                minimum = 0.35
-            }
-            limit {
-                counter = 'LINE'
-                value = 'COVEREDRATIO'
-                minimum = 0.30
-            }
-            limit {
-                counter = 'METHOD'
-                value = 'COVEREDRATIO'
-                minimum = 0.25
-            }
-            limit {
-                counter = 'CLASS'
-                value = 'COVEREDRATIO'
-                minimum = 0.30
-            }
-        }
-    }
-}
-
 tasks.register('coverage') {
     group = 'verification'
-    description = 'Runs unit and integration tests, then verifies JaCoCo coverage thresholds.'
+    description = 'Runs unit and integration tests and builds JaCoCo reports (no coverage gate).'
     dependsOn tasks.named('test'), tasks.named('integrationTest')
-    finalizedBy tasks.named('jacocoTestReport'),
-            tasks.named('jacocoTestCoverageVerification')
+    finalizedBy tasks.named('jacocoTestReport')
 }

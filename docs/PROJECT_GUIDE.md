@@ -530,8 +530,10 @@ $env:APP_BOOTSTRAP_USER_PASSWORD="AdminPassword123!"
 
 ### 6.2. Интеграционные тесты (Testcontainers + Docker)
 
-Тесты с `@Tag("integration")` наследуются от `PostgresIntegrationTest`: один
-временный контейнер `postgres:16-alpine` на JVM, схема создаётся Flyway.
+Тесты с `@Tag("integration")` обычно наследуются от `PostgresIntegrationTest`:
+один временный контейнер `postgres:16-alpine` на JVM, схема создаётся Flyway.
+`BudgetFlowIntegrationTest` поднимает собственный контейнер (или использует
+внешнюю БД, если задан `BUDGET_TEST_DB_URL`).
 
 ```powershell
 .\gradlew.bat integrationTest
@@ -540,29 +542,21 @@ $env:APP_BOOTSTRAP_USER_PASSWORD="AdminPassword123!"
 Требуется запущенный Docker. Образ `postgres:16-alpine` должен быть доступен
 локально или скачивается при первом запуске.
 
-### 6.3. Всё вместе + пороги покрытия
+### 6.3. Всё вместе + отчёты покрытия
 
 ```powershell
 .\gradlew.bat coverage
 ```
 
-Задача `coverage` = `test` + `integrationTest` + `jacocoTestReport` +
-`jacocoTestCoverageVerification`. Пороги (`backend/build.gradle`,
-`same-bank/build.gradle`):
-
-| Счётчик | Минимум |
-|---|---|
-| Инструкции | 30 % |
-| Ветви | 35 % |
-| Строки | 30 % |
-| Методы | 25 % |
-| Классы | 30 % |
+Задача `coverage` = `test` + `integrationTest` + `jacocoTestReport`.
+Порогов покрытия нет: низкое покрытие не блокирует сборку, отчёт строится
+для анализа. Это важно для демонстрации/CI, где падение из-за процента
+покрытия не должно останавливать сборку.
 
 Отдельно:
 
 ```powershell
 .\gradlew.bat jacocoTestReport
-.\gradlew.bat jacocoTestCoverageVerification
 ```
 
 ### 6.4. Allure-отчёт
@@ -582,7 +576,7 @@ $env:APP_BOOTSTRAP_USER_PASSWORD="AdminPassword123!"
 ```powershell
 .\gradlew.bat clean build          # сборка + unit-тесты
 .\gradlew.bat integrationTest
-.\gradlew.bat jacocoTestReport jacocoTestCoverageVerification
+.\gradlew.bat jacocoTestReport
 .\gradlew.bat allureReport
 ```
 

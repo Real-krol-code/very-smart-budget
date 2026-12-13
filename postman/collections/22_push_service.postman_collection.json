@@ -1,0 +1,274 @@
+{
+  "info": {
+    "_postman_id": "8e1f3c22-7a4d-5b96-c3e8-1f2a4d6c8e22",
+    "name": "22 — Same Notification Service (push)",
+    "description": "Проверка взаимодействия backend с Same Notification Service через QA-заглушку postman/mocks/same-notification-mock.mjs.\n\nКоллекция выполняется ТОЛЬКО в отдельном профиле: backend запущен с APP_PUSH_ENABLED=true, APP_PUSH_BASE_URL=http://host.docker.internal:9099, APP_PUSH_TOKEN=qa-push-token; заглушка слушает порт 9099; postman/sql/03_prepare_scenarios.sql создала fixture-уведомление 00000000-0000-4000-8000-000000000191 с recipient_id и записью в notification_outbox. Без флага --push-test все запросы пропускаются (pm.execution.skipRequest), поэтому обычный прогон не зависит от mock.\n\nЧто проверяется: успешная доставка (HTTP 202 ACCEPTED), корректный Idempotency-Key = notificationId, получатель/тип/текст payload, отсутствие повторной доставки после ACCEPTED, доступность уведомления через публичный API.\n\nЧто НЕ проверяется здесь и почему: 429/500/таймаут/исчерпание попыток и отключённый push управляются фоновым PushWorker, у которого нет HTTP-триггера и нет API состояния outbox. Эти сценарии покрыты JUnit-тестом backend/src/test/java/org/example/notification/PushWorkerTest.java (7 тестов), а отключение push — @ConditionalOnProperty(app.push.enabled). Подробности в postman/README.md.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Заглушка Same Notification Service доступна",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Control-Token",
+            "value": "{{pushMockToken}}"
+          }
+        ],
+        "url": "{{pushMockBaseUrl}}/control/state"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('pushTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Mock is in accepting mode', function () {",
+              "  pm.expect(d.mode).to.eql('accepted');",
+              "  pm.expect(d.deliveries).to.be.an('array');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Дождаться обработки очереди push",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Control-Token",
+            "value": "{{pushMockToken}}"
+          }
+        ],
+        "url": "{{pushMockBaseUrl}}/control/wait?ms=3000"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('pushTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Waited 3000 ms', function () { pm.expect(Number(pm.response.json().waitedMs)).to.eql(3000); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Fixture-уведомление доставлено ровно один раз",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Control-Token",
+            "value": "{{pushMockToken}}"
+          }
+        ],
+        "url": "{{pushMockBaseUrl}}/control/state"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('pushTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const key = pm.environment.get('pushFixtureNotificationId');",
+              "const deliveries = d.deliveries.filter(x => x.idempotencyKey === key);",
+              "pm.test('Notification was delivered exactly once', function () { pm.expect(deliveries).to.have.length(1); });",
+              "pm.test('Delivery payload matches notification', function () {",
+              "  const item = deliveries[0];",
+              "  pm.expect(item.notificationId).to.eql(key);",
+              "  pm.expect(item.recipientId).to.eql('qa-push-recipient-1');",
+              "  pm.expect(item.type).to.eql('LIMIT_80');",
+              "  pm.expect(item.text).to.eql('QA push fixture');",
+              "  pm.expect(item.status).to.eql(202);",
+              "});",
+              "pm.test('Idempotency-Key equals notification id', function () { pm.expect(deliveries[0].idempotencyKey).to.eql(deliveries[0].notificationId); });",
+              "pm.environment.set('pushFixtureAttempts', String(deliveries.length));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Повторный опрос не создаёт новую доставку",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Control-Token",
+            "value": "{{pushMockToken}}"
+          }
+        ],
+        "url": "{{pushMockBaseUrl}}/control/wait?ms=2000"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('pushTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Очередь не содержит дублей после ACCEPTED",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Control-Token",
+            "value": "{{pushMockToken}}"
+          }
+        ],
+        "url": "{{pushMockBaseUrl}}/control/state"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('pushTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const key = pm.environment.get('pushFixtureNotificationId');",
+              "pm.test('Accepted job is not claimed again', function () {",
+              "  pm.expect(d.deliveries.filter(x => x.idempotencyKey === key)).to.have.length(Number(pm.environment.get('pushFixtureAttempts')));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Уведомление доступно через публичный API",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications/{{pushFixtureNotificationId}}"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('pushTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Notification persisted and readable', function () {",
+              "  pm.expect(d.id).to.eql(pm.environment.get('pushFixtureNotificationId'));",
+              "  pm.expect(d.month).to.eql('2030-07');",
+              "  pm.expect(d.type).to.eql('LIMIT_80');",
+              "  pm.expect(d.text).to.eql('QA push fixture');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sameBankBaseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}

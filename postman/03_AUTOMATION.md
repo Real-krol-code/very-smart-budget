@@ -11,7 +11,7 @@
 |---|---|
 | Скопировать SQL из `02_TEST_DATA_SETUP.md`, подставить email, выполнить в psql | `postman/sql/00_prepare_dataset.sql` — идемпотентно, параметризовано email и external user |
 | Найти `id` подключения и вставить в Postman Environment | Оркестратор сам читает `connectionId` из `bank_connections` и подставляет в рабочее окружение |
-| Импортировать 17 коллекций и запускать по одной, следя за порядком | `newman` запускает коллекции по возрастанию числового префикса `00 → 16` |
+| Импортировать 24 коллекции и запускать по одной, следя за порядком | `newman` запускает коллекции по возрастанию числового префикса `00 → 23` |
 | Копировать `token`, `goalId`, `budgetId` между коллекциями | Состояние передаётся через `--export-environment` между прогонами |
 | Смотреть результаты в консоли | `report.md` + `report.html` + `junit.xml` + `summary.md` + `result.json` |
 | Повторный прогон ломался на завершённой цели и созданном бюджете | `--reset` удаляет QA-бюджеты и QA-цели текущего пользователя |
@@ -27,6 +27,7 @@ postman/
 ├── 03_AUTOMATION.md                 # этот документ
 ├── sql/
 │   ├── 00_prepare_dataset.sql       # идемпотентная подготовка набора данных
+│   ├── 03_prepare_scenarios.sql     # изолированные данные для коллекций 17–23
 │   ├── 01_verify_dataset.sql        # проверка предусловий (падает при неготовности)
 │   └── 02_reset_qa_data.sql         # сброс бюджета месяца и QA-целей
 ├── scripts/
@@ -36,7 +37,7 @@ postman/
 │       ├── newman-report.mjs        # HTML / Markdown / JUnit отчёты
 │       ├── collection-check.mjs     # поиск SyntaxError и зарезервированных имён
 │       └── checklist.mjs            # генератор Markdown-артефакта чек-листа
-└── collections/                     # 17 коллекций, порядок задаётся префиксом
+└── collections/                     # 24 коллекции, порядок задаётся префиксом
 ```
 
 Вне `postman/`:
@@ -162,7 +163,7 @@ node postman/scripts/qa-run.mjs dataset --db-mode host --psql "C:\Program Files\
 
 ## 5. Порядок запуска и передача состояния
 
-Коллекции выполняются по возрастанию числа в имени файла: `00_…` → `16_…`. Внутри коллекции newman
+Коллекции выполняются по возрастанию числа в имени файла: `00_…` → `23_…`. Внутри коллекции newman
 идёт по порядку запросов. После каждой коллекции newman экспортирует изменённое окружение
 (`--export-environment`), и следующая коллекция читает уже обновлённые `token`, `goalId`, `transactionId`
 и т. д.
@@ -234,7 +235,7 @@ Workflow: `.github/workflows/postman-newman.yml`, job `Newman E2E + SQL dataset`
    `SAME_BANK_SERVICE_TOKEN`, `SPRING_PROFILES_ACTIVE=local`) — из `.env.example`;
 4. `docker compose up -d --build --wait --wait-timeout 420 postgres same-bank backend`;
 5. проверка `flyway_schema_history`;
-6. `node scripts/qa-run.mjs run --reset --out reports/ci` — SQL-набор, 17 коллекций по порядку, отчёт;
+6. `node scripts/qa-run.mjs run --reset --out reports/ci` — SQL-набор, 24 коллекции по порядку, отчёт;
 7. при падении — `docker compose logs` в артефакт;
 8. всегда: `summary.md` в GitHub Step Summary, артефакт `postman-newman-report` (14 дней),
    `docker compose down -v`.
@@ -274,7 +275,7 @@ npm run ci           # .env → docker compose up --wait → SQL → newman → 
 3. поднимает PostgreSQL и проверяет пароль: если volume БД создан раньше с другим
    `POSTGRES_PASSWORD`, пароль роли синхронизируется с `.env` (источник истины — `.env`), после чего
    поднимаются `same-bank` и `backend`;
-4. делает `run --reset`: SQL-набор, 17 коллекций по порядку, отчёты;
+4. делает `run --reset`: SQL-набор, 24 коллекции по порядку, отчёты;
 5. печатает пути к `report.md` / `report.html` / `junit.xml`.
 
 Полезно: `npm run ci -- --no-build` (без пересборки образов), `npm run ci -- --only 00,01,02`
