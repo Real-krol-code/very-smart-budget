@@ -66,3 +66,7 @@ application-dev-local.yml
 docker-compose.override.yml
 backend/build/
 same-bank/build/
+
+### Postman ###
+postman/node_modules/
+postman/reports/

@@ -1,0 +1,260 @@
+package org.example.finance;
+
+import io.qameta.allure.Epic;
+import io.qameta.allure.Feature;
+import io.qameta.allure.Severity;
+import io.qameta.allure.SeverityLevel;
+import io.qameta.allure.Story;
+import org.example.finance.BankDtos.BankTransactionDto;
+import org.example.finance.TransactionDtos.TransactionPage;
+import org.example.finance.TransactionDtos.TransactionView;
+import org.example.support.PostgresIntegrationTest;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Tag;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.OffsetDateTime;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+
+@Tag("integration")
+@Epic("Банковские операции")
+@Feature("Импорт и просмотр транзакций")
+class TransactionQueryIntegrationTest extends PostgresIntegrationTest {
+
+    @Autowired
+    private TransactionImportService importer;
+
+    @Autowired
+    private TransactionQueryService query;
+
+    @Test
+    @Story("Идемпотентный импорт банковской операции")
+    @DisplayName("Повторный импорт не создаёт дубликат и распознаёт изменение операции")
+    @Severity(SeverityLevel.BLOCKER)
+    void importsBankOperationExactlyOnce() {
+        UUID userId = insertUser(uniqueEmail());
+        UUID connectionId = insertBankConnection(userId, "external-" + UUID.randomUUID());
+        OffsetDateTime occurredAt = OffsetDateTime.now(ZoneOffset.UTC)
+                .minusDays(1)
+                .truncatedTo(ChronoUnit.SECONDS);
+        BankTransactionDto operation = bankOperation("bank-op-1", "10.50", occurredAt);
+
+        assertEquals(
+                TransactionImportService.Outcome.INSERTED,
+                importer.importOne(userId, connectionId, operation)
+        );
+        assertEquals(
+                TransactionImportService.Outcome.UNCHANGED,
+                importer.importOne(userId, connectionId, operation)
+        );
+        assertEquals(
+                TransactionImportService.Outcome.CHANGED_DUPLICATE,
+                importer.importOne(
+                        userId,
+                        connectionId,
+                        bankOperation("bank-op-1", "99.99", occurredAt)
+                )
+        );
+
+        TransactionPage page = query.list(
+                userId,
+                YearMonth.from(occurredAt),
+                null,
+                10,
+                null,
+                null
+        );
+
+        assertEquals(1, page.items().size());
+        TransactionView view = query.get(userId, page.items().getFirst().id());
+        assertEquals(0, view.amount().compareTo(new BigDecimal("10.50")));
+        assertEquals("BANK", view.source());
+        assertEquals("Test shop", view.merchantName());
+        assertEquals("POSTED", view.status());
+    }
+
+    @Test
+    @Story("Ручная категоризация транзакции")
+    @DisplayName("Смена категории увеличивает версию и пишет историю изменений")
+    @Severity(SeverityLevel.CRITICAL)
+    void assignsCategoryWithHistoryAndVersionCheck() {
+        UUID userId = insertUser(uniqueEmail());
+        UUID connectionId = insertBankConnection(userId, "external-" + UUID.randomUUID());
+        UUID categoryId = insertExpenseCategory("Категория-" + UUID.randomUUID());
+        OffsetDateTime occurredAt = OffsetDateTime.now(ZoneOffset.UTC)
+                .minusDays(2)
+                .truncatedTo(ChronoUnit.SECONDS);
+
+        importer.importOne(
+                userId,
+                connectionId,
+                bankOperation("bank-op-" + UUID.randomUUID(), "42.00", occurredAt)
+        );
+        TransactionView transaction = query.list(
+                userId,
+                YearMonth.from(occurredAt),
+                null,
+                10,
+                null,
+                null
+        ).items().getFirst();
+
+        TransactionView updated = query.assignCategory(
+                userId,
+                transaction.id(),
+                categoryId,
+                "проверка интеграции",
+                transaction.version()
+        );
+
+        assertEquals(categoryId, updated.categoryId());
+        assertEquals("MANUAL", updated.classificationMethod());
+        assertEquals(transaction.version() + 1, updated.version());
+
+        Integer history = jdbc.queryForObject("""
+                        SELECT COUNT(*)
+                        FROM transaction_category_history
+                        WHERE transaction_id = ?
+                        """,
+                Integer.class,
+                transaction.id()
+        );
+        assertEquals(1, history);
+
+        ResponseStatusException conflict = assertThrows(
+                ResponseStatusException.class,
+                () -> query.assignCategory(
+                        userId,
+                        transaction.id(),
+                        categoryId,
+                        "устаревшая версия",
+                        transaction.version()
+                )
+        );
+        assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
+    }
+
+    @Test
+    @Story("Постраничный просмотр транзакций")
+    @DisplayName("Курсор возвращает следующую страницу без дубликатов, фильтры проверяются")
+    @Severity(SeverityLevel.CRITICAL)
+    void paginatesAndValidatesFilters() {
+        UUID userId = insertUser(uniqueEmail());
+        UUID connectionId = insertBankConnection(userId, "external-" + UUID.randomUUID());
+        OffsetDateTime base = OffsetDateTime.now(ZoneOffset.UTC)
+                .minusDays(5)
+                .truncatedTo(ChronoUnit.SECONDS);
+
+        for (int i = 0; i < 3; i++) {
+            importer.importOne(
+                    userId,
+                    connectionId,
+                    bankOperation(
+                            "bank-op-" + i,
+                            "10.00",
+                            base.plusHours(i)
+                    )
+            );
+        }
+
+        TransactionPage firstPage = query.list(
+                userId,
+                YearMonth.from(base),
+                null,
+                2,
+                null,
+                null
+        );
+        assertNotNull(firstPage.nextCursor());
+        assertEquals(2, firstPage.items().size());
+
+        TransactionPage secondPage = query.list(
+                userId,
+                YearMonth.from(base),
+                firstPage.nextCursor(),
+                2,
+                null,
+                null
+        );
+        assertEquals(1, secondPage.items().size());
+        assertNull(secondPage.nextCursor());
+
+        assertEquals(0, query.list(
+                userId,
+                YearMonth.from(base),
+                null,
+                10,
+                null,
+                "INCOME"
+        ).items().size());
+
+        ResponseStatusException invalidType = assertThrows(
+                ResponseStatusException.class,
+                () -> query.list(userId, YearMonth.from(base), null, 10, null, "UNKNOWN")
+        );
+        assertEquals(HttpStatus.BAD_REQUEST, invalidType.getStatusCode());
+
+        ResponseStatusException notFound = assertThrows(
+                ResponseStatusException.class,
+                () -> query.get(userId, UUID.randomUUID())
+        );
+        assertEquals(HttpStatus.NOT_FOUND, notFound.getStatusCode());
+    }
+
+    @Test
+    @Story("Импорт банковской операции")
+    @DisplayName("Импорт невозможен без external_user_id у подключения")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsConnectionWithoutExternalUserId() {
+        UUID userId = insertUser(uniqueEmail());
+        UUID connectionId = insertBankConnection(userId, null);
+        OffsetDateTime occurredAt = OffsetDateTime.now(ZoneOffset.UTC)
+                .minusDays(1)
+                .truncatedTo(ChronoUnit.SECONDS);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> importer.importOne(
+                        userId,
+                        connectionId,
+                        bankOperation("bank-op-no-external", "5.00", occurredAt)
+                )
+        );
+
+        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, exception.getStatusCode());
+    }
+
+    private static BankTransactionDto bankOperation(
+            String externalId,
+            String amount,
+            OffsetDateTime occurredAt
+    ) {
+        return new BankTransactionDto(
+                externalId,
+                new BigDecimal(amount),
+                "RUB",
+                "EXPENSE",
+                "Test shop",
+                "5411",
+                "integration test",
+                occurredAt,
+                "POSTED"
+        );
+    }
+
+    private static String uniqueEmail() {
+        return "transaction-" + UUID.randomUUID() + "@example.com";
+    }
+}

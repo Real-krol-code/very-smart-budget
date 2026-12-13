@@ -1,0 +1,188 @@
+{
+  "info": {
+    "_postman_id": "47c97374-65c4-5ab7-b023-59b4a648a786",
+    "name": "09 — GET /v1/transactions",
+    "description": "Проверка выдачи транзакций за месяц, фильтра типа и валидации параметров. Для тестовой выборки сначала выполните синхронизацию Same Bank.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Транзакции за месяц",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{month}}&limit=10"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now=new Date();pm.environment.set(\"month\",now.toISOString().slice(0,7));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
+              "const d=pm.response.json();pm.test(\"Transaction page shape\",function(){pm.expect(d.items).to.be.an(\"array\");pm.expect(d.limit).to.eql(10);});",
+              "if(d.items.length){pm.environment.set(\"transactionId\",d.items[0].id);pm.environment.set(\"transactionVersion\",String(d.items[0].version));pm.environment.set(\"transactionCategoryId\",d.items[0].categoryId || \"\");}",
+              "pm.test(\"Seed transaction available\",function(){pm.expect(d.items.length).to.be.above(0);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Только расходы",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{month}}&limit=50&type=EXPENSE"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now=new Date();pm.environment.set(\"month\",now.toISOString().slice(0,7));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
+              "const d=pm.response.json();pm.test(\"All rows are expenses\",function(){pm.expect(d.items).to.be.an(\"array\");d.items.forEach(t=>pm.expect(t.type).to.eql(\"EXPENSE\"));});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Неизвестный тип",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{month}}&type=REFUND"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now=new Date();pm.environment.set(\"month\",now.toISOString().slice(0,7));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Некорректный cursor",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{month}}&cursor=bad-cursor"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now=new Date();pm.environment.set(\"month\",now.toISOString().slice(0,7));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sameBankBaseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}

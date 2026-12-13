@@ -4,7 +4,13 @@ import io.jsonwebtoken.JwtException;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
+import io.qameta.allure.Epic;
+import io.qameta.allure.Feature;
+import io.qameta.allure.Severity;
+import io.qameta.allure.SeverityLevel;
+import io.qameta.allure.Story;
 import org.example.auth.domain.Actor;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import javax.crypto.SecretKey;
@@ -18,6 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
+@Epic("Аутентификация")
+@Feature("JWT-токены")
 class JwtServiceTest {
 
     private static final String ISSUER = "test-issuer";
@@ -32,6 +40,9 @@ class JwtServiceTest {
     );
 
     @Test
+    @Story("Формирование токена")
+    @DisplayName("Токен содержит идентификатор пользователя, издателя и срок действия")
+    @Severity(SeverityLevel.BLOCKER)
     void createsTokenWithInternalUserIdWithoutRole() {
         JwtService jwtService = new JwtService(SECRET, ISSUER, 900);
         UUID userId = UUID.randomUUID();
@@ -57,6 +68,9 @@ class JwtServiceTest {
     }
 
     @Test
+    @Story("Валидация токена")
+    @DisplayName("Токен с изменённой подписью отклоняется")
+    @Severity(SeverityLevel.CRITICAL)
     void rejectsTokenWithModifiedSignature() {
         JwtService jwtService = new JwtService(SECRET, ISSUER, 900);
         String token = jwtService.generateAccessToken(UUID.randomUUID());
@@ -78,6 +92,9 @@ class JwtServiceTest {
     }
 
     @Test
+    @Story("Валидация токена")
+    @DisplayName("Просроченный токен отклоняется")
+    @Severity(SeverityLevel.CRITICAL)
     void rejectsExpiredToken() {
         JwtService jwtService = new JwtService(SECRET, ISSUER, 900);
         Instant now = Instant.now();
@@ -97,6 +114,8 @@ class JwtServiceTest {
     }
 
     @Test
+    @Story("Валидация токена")
+    @DisplayName("Токен, выпущенный другим издателем, отклоняется")
     void rejectsTokenWithDifferentIssuer() {
         JwtService jwtService = new JwtService(SECRET, ISSUER, 900);
 
@@ -114,6 +133,8 @@ class JwtServiceTest {
     }
 
     @Test
+    @Story("Валидация токена")
+    @DisplayName("Токен без срока действия отклоняется")
     void rejectsTokenWithoutExpiration() {
         JwtService jwtService = new JwtService(SECRET, ISSUER, 900);
 
@@ -130,6 +151,8 @@ class JwtServiceTest {
     }
 
     @Test
+    @Story("Валидация токена")
+    @DisplayName("Токен без субъекта отклоняется")
     void rejectsTokenWithoutSubject() {
         JwtService jwtService = new JwtService(SECRET, ISSUER, 900);
 
@@ -146,6 +169,9 @@ class JwtServiceTest {
     }
 
     @Test
+    @Story("Конфигурация токена")
+    @DisplayName("Неположительный срок жизни токена запрещён")
+    @Severity(SeverityLevel.NORMAL)
     void rejectsNonPositiveExpiration() {
         assertThrows(
                 IllegalArgumentException.class,

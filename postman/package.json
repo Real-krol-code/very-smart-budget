@@ -1,0 +1,23 @@
+{
+  "name": "finance-app-postman-qa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Автоматизация QA-прогона Postman: SQL-набор данных, коллекции newman по порядку номеров, HTML/JUnit/Markdown-отчёт.",
+  "type": "module",
+  "scripts": {
+    "ci": "node scripts/qa-run.mjs ci",
+    "qa": "node scripts/qa-run.mjs run",
+    "check:collections": "node scripts/check-collections.mjs",
+    "qa:dataset": "node scripts/qa-run.mjs dataset",
+    "qa:test": "node scripts/qa-run.mjs test",
+    "qa:report": "node scripts/qa-run.mjs report",
+    "qa:list": "node scripts/qa-run.mjs list",
+    "checklist": "node scripts/qa-run.mjs checklist"
+  },
+  "devDependencies": {
+    "newman": "6.2.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

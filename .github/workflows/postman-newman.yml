@@ -1,0 +1,109 @@
+name: Postman E2E (newman)
+
+# Полный системный прогон Postman-коллекций:
+#   1) поднимает стек (PostgreSQL + Same Bank + backend) в Docker Compose;
+#   2) автоматически готовит набор данных SQL (категории, bank_connections, connectionId);
+#   3) запускает коллекции newman строго в порядке номеров 00 → 16;
+#   4) публикует HTML/JUnit/Markdown-отчёт и артефакт прогона.
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postman-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REPORT_DIR: postman/reports/ci
+
+jobs:
+  newman:
+    name: Newman E2E + SQL dataset
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: postman/package-lock.json
+
+      - name: Install newman
+        working-directory: postman
+        run: npm ci --no-audit --no-fund
+
+      - name: Check Postman collection scripts
+        working-directory: postman
+        run: npm run check:collections
+
+      - name: Prepare .env from .env.example
+        run: |
+          cp .env.example .env
+          JWT="$(openssl rand -base64 32 | tr -d '\n')"
+          sed -i "s|^JWT_SECRET_BASE64=.*|JWT_SECRET_BASE64=${JWT}|" .env
+          grep -q "^JWT_SECRET_BASE64=${JWT}$" .env
+          docker compose config --quiet
+
+      - name: Build and start the stack
+        run: docker compose up -d --build --wait --wait-timeout 420 postgres same-bank backend
+
+      - name: Show stack state
+        run: docker compose ps
+
+      - name: Verify Flyway migrations
+        run: |
+          docker compose exec -T postgres sh -c \
+            'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "SELECT installed_rank, version, success FROM flyway_schema_history ORDER BY installed_rank;"'
+
+      # SQL-набор данных, прогон коллекций по номерам и отчёт — одной командой.
+      # --reset делает прогон повторяемым (бюджет месяца и QA-цели).
+      - name: Run Postman E2E
+        working-directory: postman
+        run: node scripts/qa-run.mjs run --reset --out reports/ci
+
+      - name: Collect container logs
+        if: failure()
+        run: |
+          mkdir -p "$REPORT_DIR"
+          docker compose logs --no-color --tail=500 > "$REPORT_DIR/docker-compose.log" 2>&1 || true
+
+      - name: Publish job summary
+        if: always()
+        run: |
+          if [ -f "$REPORT_DIR/summary.md" ]; then
+            cat "$REPORT_DIR/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## Postman E2E — отчёт не сформирован" >> "$GITHUB_STEP_SUMMARY"
+            echo "Прогон упал до генерации отчёта. Смотрите логи шагов и артефакт прогона." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload newman report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postman-newman-report
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            postman/reports/ci/report.html
+            postman/reports/ci/report.md
+            postman/reports/ci/junit.xml
+            postman/reports/ci/summary.md
+            postman/reports/ci/result.json
+            postman/reports/ci/docker-compose.log
+            postman/reports/ci/raw/
+            postman/reports/ci/junit/
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v --remove-orphans
