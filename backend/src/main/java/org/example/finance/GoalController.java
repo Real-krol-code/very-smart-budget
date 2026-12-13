@@ -2,7 +2,7 @@ package org.example.finance;
 
 import org.example.auth.domain.Actor;
 import org.example.finance.GoalDtos.ContributionRequest;
-import org.example.finance.GoalDtos.ContributionOutcome;
+import org.example.finance.GoalDtos.ContributionResponse;
 import org.example.finance.GoalDtos.CreateGoalRequest;
 import org.example.finance.GoalDtos.GoalPage;
 import org.example.finance.GoalDtos.GoalView;
@@ -30,13 +30,18 @@ public class GoalController {
 
     private final GoalService service;
 
-    public GoalController(GoalService service) { this.service = service; }
+    public GoalController(GoalService service) {
+        this.service = service;
+    }
 
-    private UUID userId(Actor actor) { return UUID.fromString(actor.userId()); }
+    private UUID userId(Actor actor) {
+        return actor.userId();
+    }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public GoalView create(@AuthenticationPrincipal Actor actor, @RequestBody CreateGoalRequest body) {
+    public GoalView create(@AuthenticationPrincipal Actor actor,
+                           @RequestBody CreateGoalRequest body) {
         return service.create(userId(actor), body);
     }
 
@@ -51,20 +56,24 @@ public class GoalController {
     }
 
     @GetMapping("/{goalId}")
-    public GoalView get(@AuthenticationPrincipal Actor actor, @PathVariable UUID goalId) {
+    public GoalView get(@AuthenticationPrincipal Actor actor,
+                        @PathVariable UUID goalId) {
         return service.view(userId(actor), goalId);
     }
 
     @PostMapping("/{goalId}/contributions")
-    public ResponseEntity<GoalDtos.ContributionResponse> contribute(
+    public ResponseEntity<ContributionResponse> contribute(
             @AuthenticationPrincipal Actor actor,
             @PathVariable UUID goalId,
             @RequestHeader("Idempotency-Key") String idempotencyKey,
             @RequestBody ContributionRequest body) {
+
         if (idempotencyKey == null || idempotencyKey.isBlank())
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key required");
-        ContributionOutcome out = service.contribute(userId(actor), goalId, idempotencyKey, body);
-        return ResponseEntity.status(out.replayed() ? HttpStatus.OK : HttpStatus.CREATED).body(out.response());
+
+        var out = service.contribute(userId(actor), goalId, idempotencyKey, body);
+        return ResponseEntity.status(out.replayed() ? HttpStatus.OK : HttpStatus.CREATED)
+                .body(out.response());
     }
 
     @ExceptionHandler(GoalService.ValidationException.class)
