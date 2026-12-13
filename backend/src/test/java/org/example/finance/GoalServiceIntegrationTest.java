@@ -60,27 +60,31 @@ class GoalServiceIntegrationTest extends PostgresIntegrationTest {
         var first = goalService.contribute(
                 userId,
                 created.id(),
+                "contribution-" + UUID.randomUUID(),
                 new ContributionRequest(new BigDecimal("250.00"), "первый взнос")
         );
-        assertEquals(0, first.goal().savedAmount().compareTo(new BigDecimal("250.00")));
-        assertEquals(0, first.goal().progressPercent().compareTo(new BigDecimal("25.00")));
-        assertEquals(0, first.goal().remainingAmount().compareTo(new BigDecimal("750.00")));
+        assertFalse(first.replayed());
+        assertEquals(0, first.response().goal().savedAmount().compareTo(new BigDecimal("250.00")));
+        assertEquals(0, first.response().goal().progressPercent().compareTo(new BigDecimal("25.00")));
+        assertEquals(0, first.response().goal().remainingAmount().compareTo(new BigDecimal("750.00")));
 
         var second = goalService.contribute(
                 userId,
                 created.id(),
+                "contribution-" + UUID.randomUUID(),
                 new ContributionRequest(new BigDecimal("750.00"), "финальный взнос")
         );
-        assertEquals("COMPLETED", second.goal().status());
-        assertTrue(second.goal().achieved());
-        assertEquals(0, second.goal().remainingAmount().compareTo(BigDecimal.ZERO));
-        assertEquals(0, second.goal().progressPercent().compareTo(new BigDecimal("100.00")));
+        assertEquals("COMPLETED", second.response().goal().status());
+        assertTrue(second.response().goal().achieved());
+        assertEquals(0, second.response().goal().remainingAmount().compareTo(BigDecimal.ZERO));
+        assertEquals(0, second.response().goal().progressPercent().compareTo(new BigDecimal("100.00")));
 
         ResponseStatusException exception = assertThrows(
                 ResponseStatusException.class,
                 () -> goalService.contribute(
                         userId,
                         created.id(),
+                        "contribution-" + UUID.randomUUID(),
                         new ContributionRequest(BigDecimal.ONE, "поздно")
                 )
         );

@@ -7,14 +7,16 @@ import io.qameta.allure.SeverityLevel;
 import io.qameta.allure.Story;
 import org.example.finance.BankDtos.BankPage;
 import org.example.finance.BankDtos.BankTransactionDto;
+import org.example.finance.TransactionSyncService.SyncResult;
+import org.example.finance.TransactionSyncService.SyncStatus;
 import org.example.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
@@ -33,6 +35,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @Tag("integration")
@@ -41,13 +44,16 @@ import static org.mockito.Mockito.when;
 class TransactionSyncIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
-    private JdbcClient jdbcClient;
+    private TransactionSyncRepository repository;
 
     @Autowired
     private TransactionValidator validator;
 
     @Autowired
     private TransactionImportService importer;
+
+    @Autowired
+    private JsonMapper json;
 
     @Test
     @Story("Частично успешная синхронизация")
@@ -60,7 +66,7 @@ class TransactionSyncIntegrationTest extends PostgresIntegrationTest {
         SameBankClient client = mock(SameBankClient.class);
 
         when(client.fetchPage(
-                eq(externalAccount(connectionId)),
+                eq(externalUserId(connectionId)),
                 eq(month),
                 isNull()
         )).thenReturn(new BankPage(
@@ -72,17 +78,16 @@ class TransactionSyncIntegrationTest extends PostgresIntegrationTest {
                 null
         ));
 
-        TransactionSyncService sync =
-                new TransactionSyncService(jdbcClient, client, validator, importer);
+        SyncResult result = sync(client)
+                .syncManual(userId, connectionId, month)
+                .orElseThrow();
 
-        TransactionSyncService.SyncResult result =
-                sync.syncManual(userId, connectionId, month).orElseThrow();
-
-        assertEquals("PARTIAL_SUCCESS", result.status());
+        assertEquals(SyncStatus.PARTIAL_SUCCESS, result.status());
         assertEquals(3, result.fetched());
         assertEquals(2, result.inserted());
         assertEquals(1, result.invalid());
         assertEquals("PARTIAL_SUCCESS", runStatus(result.runId()));
+        assertEquals("MANUAL", syncType(result.runId()));
         assertNull(lastSyncedAt(connectionId));
         assertTrue(runErrorDetails(result.runId()).contains("sync-bad"));
     }
@@ -98,7 +103,7 @@ class TransactionSyncIntegrationTest extends PostgresIntegrationTest {
         SameBankClient client = mock(SameBankClient.class);
 
         when(client.fetchPage(
-                eq(externalAccount(connectionId)),
+                eq(externalUserId(connectionId)),
                 eq(month),
                 isNull()
         )).thenReturn(new BankPage(
@@ -106,17 +111,46 @@ class TransactionSyncIntegrationTest extends PostgresIntegrationTest {
                 null
         ));
 
-        TransactionSyncService sync =
-                new TransactionSyncService(jdbcClient, client, validator, importer);
+        SyncResult result = sync(client)
+                .syncManual(userId, connectionId, month)
+                .orElseThrow();
 
-        TransactionSyncService.SyncResult result =
-                sync.syncManual(userId, connectionId, month).orElseThrow();
-
-        assertEquals("SUCCESS", result.status());
+        assertEquals(SyncStatus.SUCCESS, result.status());
+        assertEquals(1, result.fetched());
         assertEquals(1, result.inserted());
         assertEquals(0, result.failed());
+        assertEquals(0, result.invalid());
         assertNotNull(lastSyncedAt(connectionId));
         assertEquals("[]", runErrorDetails(result.runId()));
+    }
+
+    @Test
+    @Story("Плановая синхронизация")
+    @DisplayName("Планировщик синхронизирует подключение без пользовательского контекста")
+    @Severity(SeverityLevel.CRITICAL)
+    void scheduledSyncRunsForConfiguredConnection() {
+        UUID userId = insertUser(uniqueEmail());
+        UUID connectionId = insertBankConnection(userId, "external-" + UUID.randomUUID());
+        YearMonth month = YearMonth.now(ZoneOffset.UTC);
+        SameBankClient client = mock(SameBankClient.class);
+
+        when(client.fetchPage(
+                eq(externalUserId(connectionId)),
+                eq(month),
+                isNull()
+        )).thenReturn(new BankPage(
+                List.of(operation("sync-scheduled", "10.00", month)),
+                null
+        ));
+
+        SyncResult result = sync(client)
+                .syncScheduled(connectionId, month)
+                .orElseThrow();
+
+        assertEquals(SyncStatus.SUCCESS, result.status());
+        assertEquals(1, result.inserted());
+        assertEquals("SCHEDULED", syncType(result.runId()));
+        assertNotNull(lastSyncedAt(connectionId));
     }
 
     @Test
@@ -132,13 +166,11 @@ class TransactionSyncIntegrationTest extends PostgresIntegrationTest {
         when(client.fetchPage(any(), any(), any()))
                 .thenThrow(new SameBankClient.BankApiException("network error"));
 
-        TransactionSyncService sync =
-                new TransactionSyncService(jdbcClient, client, validator, importer);
+        SyncResult result = sync(client)
+                .syncManual(userId, connectionId, month)
+                .orElseThrow();
 
-        TransactionSyncService.SyncResult result =
-                sync.syncManual(userId, connectionId, month).orElseThrow();
-
-        assertEquals("FAILED", result.status());
+        assertEquals(SyncStatus.FAILED, result.status());
         assertEquals("FAILED", runStatus(result.runId()));
         assertNull(lastSyncedAt(connectionId));
         assertTrue(runErrorDetails(result.runId()).contains("pageError"));
@@ -146,36 +178,44 @@ class TransactionSyncIntegrationTest extends PostgresIntegrationTest {
 
     @Test
     @Story("Права доступа")
-    @DisplayName("Синхронизация чужого подключения и ручной режим планировщика запрещены")
+    @DisplayName("Синхронизация чужого подключения запрещена, ручной запуск требует пользователя")
     @Severity(SeverityLevel.NORMAL)
-    void rejectsForeignConnectionAndScheduledManualMode() {
+    void rejectsForeignConnectionAndManualSyncWithoutUser() {
         UUID userId = insertUser(uniqueEmail());
         UUID otherUserId = insertUser(uniqueEmail());
         UUID connectionId = insertBankConnection(userId, "external-" + UUID.randomUUID());
+        UUID unconfigured = insertBankConnection(userId, null);
         YearMonth month = YearMonth.now(ZoneOffset.UTC);
         SameBankClient client = mock(SameBankClient.class);
-        TransactionSyncService sync =
-                new TransactionSyncService(jdbcClient, client, validator, importer);
+        TransactionSyncService sync = sync(client);
 
-        ResponseStatusException notFound = assertThrows(
+        ResponseStatusException foreign = assertThrows(
                 ResponseStatusException.class,
                 () -> sync.syncManual(otherUserId, connectionId, month)
         );
-        assertEquals(HttpStatus.NOT_FOUND, notFound.getStatusCode());
+        assertEquals(HttpStatus.NOT_FOUND, foreign.getStatusCode());
 
-        IllegalArgumentException invalidMode = assertThrows(
-                IllegalArgumentException.class,
-                () -> sync.sync(connectionId, month, "MANUAL")
+        assertThrows(
+                NullPointerException.class,
+                () -> sync.syncManual(null, connectionId, month)
         );
-        assertEquals(
-                "Manual synchronization requires an authenticated user",
-                invalidMode.getMessage()
+
+        ResponseStatusException scheduled = assertThrows(
+                ResponseStatusException.class,
+                () -> sync.syncScheduled(unconfigured, month)
         );
+        assertEquals(HttpStatus.NOT_FOUND, scheduled.getStatusCode());
+
+        verifyNoInteractions(client);
     }
 
-    private String externalAccount(UUID connectionId) {
+    private TransactionSyncService sync(SameBankClient client) {
+        return new TransactionSyncService(repository, client, validator, importer, json);
+    }
+
+    private String externalUserId(UUID connectionId) {
         return jdbc.queryForObject(
-                "SELECT external_account_id FROM bank_connections WHERE id = ?",
+                "SELECT external_user_id FROM bank_connections WHERE id = ?",
                 String.class,
                 connectionId
         );
@@ -184,6 +224,14 @@ class TransactionSyncIntegrationTest extends PostgresIntegrationTest {
     private String runStatus(UUID runId) {
         return jdbc.queryForObject(
                 "SELECT sync_status FROM transaction_sync_runs WHERE id = ?",
+                String.class,
+                runId
+        );
+    }
+
+    private String syncType(UUID runId) {
+        return jdbc.queryForObject(
+                "SELECT sync_type FROM transaction_sync_runs WHERE id = ?",
                 String.class,
                 runId
         );
