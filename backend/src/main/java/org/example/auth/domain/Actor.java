@@ -1,4 +1,6 @@
 package org.example.auth.domain;
 
-public record Actor(String userId) {
+import java.util.UUID;
+
+public record Actor(UUID userId) {
 }

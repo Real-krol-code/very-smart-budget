@@ -5,6 +5,13 @@ spring:
   application:
     name: very-smart-budget
 
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+      accept-float-as-int: false
+    mapper:
+      allow-coercion-of-scalars: false
+
   datasource:
     url: ${SPRING_DATASOURCE_URL:${DB_URL:jdbc:postgresql://localhost:5432/smart_budget}}
     username: ${SPRING_DATASOURCE_USERNAME:${DB_USERNAME:smart_budget}}

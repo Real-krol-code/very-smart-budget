@@ -1,13 +1,6 @@
 package org.example.budget;
 
-import io.qameta.allure.Epic;
-import io.qameta.allure.Feature;
-import io.qameta.allure.Severity;
-import io.qameta.allure.SeverityLevel;
-import io.qameta.allure.Story;
-import org.example.budget.BudgetDtos.Problem;
-import org.example.budget.BudgetDtos.Share;
-import org.junit.jupiter.api.DisplayName;
+import org.example.common.api.ApiException;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -17,8 +10,6 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@Epic("Бюджетирование")
-@Feature("Распределение и контроль лимитов")
 class BudgetLogicTest {
 
     private static final UUID A =
@@ -31,9 +22,6 @@ class BudgetLogicTest {
             UUID.fromString("00000000-0000-0000-0000-000000000003");
 
     @Test
-    @Story("Распределение суммы")
-    @DisplayName("Неделимый остаток распределяется по дробной части долей")
-    @Severity(SeverityLevel.CRITICAL)
     void distributesRemainderByFraction() {
         var result = BudgetCalculator.calculate(
                 101,
@@ -47,14 +35,12 @@ class BudgetLogicTest {
         assertEquals(
                 List.of(34L, 33L, 34L),
                 result.stream()
-                        .map(BudgetDtos.Allocation::limitMinor)
+                        .map(Allocation::limitMinor)
                         .toList()
         );
     }
 
     @Test
-    @Story("Распределение суммы")
-    @DisplayName("Равные остатки разрешаются детерминированно по идентификатору категории")
     void resolvesEqualRemaindersByCategoryId() {
         var result = BudgetCalculator.calculate(
                 1,
@@ -69,8 +55,6 @@ class BudgetLogicTest {
     }
 
     @Test
-    @Story("Распределение суммы")
-    @DisplayName("Категория с нулевой долей не получает сумму")
     void zeroShareReceivesNothing() {
         var result = BudgetCalculator.calculate(
                 17,
@@ -85,9 +69,6 @@ class BudgetLogicTest {
     }
 
     @Test
-    @Story("Распределение суммы")
-    @DisplayName("Максимальное значение Long распределяется без переполнения")
-    @Severity(SeverityLevel.CRITICAL)
     void supportsMaximumLongWithoutOverflow() {
         var result = BudgetCalculator.calculate(
                 Long.MAX_VALUE,
@@ -109,12 +90,9 @@ class BudgetLogicTest {
     }
 
     @Test
-    @Story("Валидация распределения")
-    @DisplayName("Неверная сумма долей и повтор категории отклоняются")
-    @Severity(SeverityLevel.CRITICAL)
     void rejectsWrongTotalAndRepeatedCategories() {
-        Problem total = assertThrows(
-                Problem.class,
+        ApiException total = assertThrows(
+                ApiException.class,
                 () -> BudgetCalculator.calculate(
                         100,
                         List.of(new Share(A, 9000))
@@ -123,11 +101,11 @@ class BudgetLogicTest {
 
         assertEquals(
                 "SHARES_TOTAL_NOT_100_PERCENT",
-                total.reason
+                total.details().getFirst().reason()
         );
 
-        Problem duplicate = assertThrows(
-                Problem.class,
+        ApiException duplicate = assertThrows(
+                ApiException.class,
                 () -> BudgetCalculator.calculate(
                         100,
                         List.of(
@@ -139,23 +117,20 @@ class BudgetLogicTest {
 
         assertEquals(
                 "DUPLICATE_CATEGORY",
-                duplicate.reason
+                duplicate.details().getFirst().reason()
         );
     }
 
     @Test
-    @Story("Контроль лимитов")
-    @DisplayName("Порог 80% определяется без округления")
-    @Severity(SeverityLevel.CRITICAL)
     void detectsThresholdWithoutRounding() {
-        assertNull(BudgetLimits.crossed(
+        assertNull(BudgetLimitService.crossed(
                 usage("79.99", "100"),
                 usage("79.9999", "100")
         ));
 
         assertEquals(
                 Integer.valueOf(80),
-                BudgetLimits.crossed(
+                BudgetLimitService.crossed(
                         usage("79.99", "100"),
                         usage("80", "100")
                 )
@@ -163,12 +138,10 @@ class BudgetLogicTest {
     }
 
     @Test
-    @Story("Контроль лимитов")
-    @DisplayName("При пересечении обоих порогов выбирается 100%")
     void prefersOneHundredWhenBothThresholdsAreCrossed() {
         assertEquals(
                 Integer.valueOf(100),
-                BudgetLimits.crossed(
+                BudgetLimitService.crossed(
                         usage("20", "100"),
                         usage("120", "100")
                 )
@@ -176,7 +149,7 @@ class BudgetLogicTest {
 
         assertEquals(
                 Integer.valueOf(100),
-                BudgetLimits.crossed(
+                BudgetLimitService.crossed(
                         usage("120", null),
                         usage("120", "100")
                 )
@@ -184,38 +157,36 @@ class BudgetLogicTest {
     }
 
     @Test
-    @Story("Контроль лимитов")
-    @DisplayName("Изменение и снятие лимита корректно влияет на порог")
     void handlesChangedAndRemovedLimits() {
         assertEquals(
                 Integer.valueOf(80),
-                BudgetLimits.crossed(
+                BudgetLimitService.crossed(
                         usage("90", "200"),
                         usage("90", "100")
                 )
         );
 
-        assertNull(BudgetLimits.crossed(
+        assertNull(BudgetLimitService.crossed(
                 usage("90", "100"),
                 usage("90", "200")
         ));
 
-        assertNull(BudgetLimits.crossed(
+        assertNull(BudgetLimitService.crossed(
                 usage("90", "100"),
                 usage("90", "0")
         ));
 
-        assertNull(BudgetLimits.crossed(
+        assertNull(BudgetLimitService.crossed(
                 usage("90", "100"),
                 usage("90", null)
         ));
     }
 
-    private static BudgetLimits.Usage usage(
+    private static BudgetLimitService.Usage usage(
             String spent,
             String limit
     ) {
-        return new BudgetLimits.Usage(
+        return new BudgetLimitService.Usage(
                 new BigDecimal(spent),
                 limit == null ? null : new BigDecimal(limit)
         );

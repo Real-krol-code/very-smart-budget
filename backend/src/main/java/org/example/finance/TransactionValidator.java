@@ -21,16 +21,16 @@ public class TransactionValidator {
         if (t.id() == null || t.id().isBlank() || t.id().length() > 255)
             errors.add("id: required, <= 255 chars");
         BigDecimal a = t.amount();
-        if (a == null || a.signum() < 0) errors.add("amount: required, >= 0");
+        if (a == null || a.signum() <= 0) errors.add("amount: required, > 0");
         else {
             var s = a.stripTrailingZeros();
             if (s.scale() > 4 || s.precision() - s.scale() > 15)
                 errors.add("amount: must fit NUMERIC(19,4)");
         }
-        if (t.currency() == null || !t.currency().matches("[A-Z]{3}"))
-            errors.add("currency: ISO-4217 alpha-3");
-        if (!TYPES.contains(t.type())) errors.add("type: INCOME/EXPENSE/TRANSFER");
-        if (!STATUSES.contains(t.status())) errors.add("status: PENDING/POSTED/REVERSED/DECLINED");
+        if (!"RUB".equals(t.currency()))
+            errors.add("currency: RUB required");
+        if (t.type() == null || !TYPES.contains(t.type())) errors.add("type: INCOME/EXPENSE/TRANSFER");
+        if (t.status() == null || !STATUSES.contains(t.status())) errors.add("status: PENDING/POSTED/REVERSED/DECLINED");
         if (t.occurredAt() == null) errors.add("occurredAt: required");
         else if (!YearMonth.from(t.occurredAt().atZoneSameInstant(ZoneOffset.UTC)).equals(month))
             errors.add("occurredAt: outside requested month");

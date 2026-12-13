@@ -74,7 +74,7 @@ public class JwtService {
             throw new JwtException("Invalid token subject");
         }
 
-        return new Actor(userId.toString());
+        return new Actor(userId);
     }
 
     public long getExpirationSeconds() {
