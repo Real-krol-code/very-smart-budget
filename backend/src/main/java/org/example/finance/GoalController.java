@@ -32,7 +32,7 @@ public class GoalController {
 
     public GoalController(GoalService service) { this.service = service; }
 
-    private UUID userId(Actor actor) { return UUID.fromString(actor.userId()); }
+    private UUID userId(Actor actor) { return actor.userId(); }
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

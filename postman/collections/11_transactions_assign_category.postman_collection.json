@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "490f4a56-2ff5-5e62-af53-c078cf0669c6",
     "name": "11 — PUT /v1/transactions/{transactionId}/category",
-    "description": "Проверка смены категории и защиты от конкурентного обновления по version.\n\nЗависимости: перед запуском выполнить GET /v1/categories и GET /v1/transactions/{transactionId}. Для корректного позитивного изменения нужно не менее двух активных EXPENSE-категорий и актуальная transactionVersion. Запрос 02 использует исходную версию, сохранённую до запроса 01.",
+    "description": "Проверка смены категории и защиты от конкурентного обновления по version.\n\nКонтракт запроса: {categoryId, version} (без reason). Контракт ответа: {transaction, affectedCategories}, где transaction — операция с вложенной категорией (transaction.category.id) и новой версией.\n\nЗависимости: перед запуском выполнить GET /v1/categories и GET /v1/transactions/{transactionId}. Для корректного позитивного изменения нужно не менее двух активных EXPENSE-категорий и актуальная transactionVersion. Запрос 02 использует исходную версию, сохранённую до запроса 01.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -27,7 +27,7 @@
         "url": "{{baseUrl}}/v1/transactions/{{transactionId}}/category",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"categoryId\": \"{{categoryId}}\",\n  \"reason\": \"Postman QA: manual category assignment\",\n  \"version\": {{transactionVersion}}\n}",
+          "raw": "{\n  \"categoryId\": \"{{categoryId}}\",\n  \"version\": {{transactionVersion}}\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -54,9 +54,9 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-              "const d=pm.response.json();const oldVersion=Number(pm.environment.get(\"transactionVersionBeforeChange\"));",
-              "pm.test(\"Category assigned and version advanced\",function(){pm.expect(d.categoryId).to.eql(pm.environment.get(\"categoryId\"));pm.expect(d.version).to.eql(oldVersion+1);});",
-              "pm.environment.set(\"transactionVersion\",String(d.version));pm.environment.set(\"transactionCategoryId\",d.categoryId);"
+              "const d=pm.response.json();const oldVersion=Number(pm.environment.get(\"transactionVersionBeforeChange\"));const tx=d.transaction;",
+              "pm.test(\"Category assigned and version advanced\",function(){pm.expect(tx.category.id).to.eql(pm.environment.get(\"categoryId\"));pm.expect(tx.version).to.eql(oldVersion+1);pm.expect(d.affectedCategories).to.be.an(\"array\");pm.expect(d.affectedCategories.length).to.be.at.least(1);});",
+              "pm.environment.set(\"transactionVersion\",String(tx.version));pm.environment.set(\"transactionCategoryId\",tx.category?tx.category.id:\"\");"
             ]
           }
         }
@@ -83,7 +83,7 @@
         "url": "{{baseUrl}}/v1/transactions/{{transactionId}}/category",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"categoryId\": \"{{firstCategoryId}}\",\n  \"reason\": \"Stale version test\",\n  \"version\": {{transactionVersionBeforeChange}}\n}",
+          "raw": "{\n  \"categoryId\": \"{{firstCategoryId}}\",\n  \"version\": {{transactionVersionBeforeChange}}\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -124,7 +124,7 @@
         "url": "{{baseUrl}}/v1/transactions/{{transactionId}}/category",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"categoryId\": \"{{firstCategoryId}}\",\n  \"reason\": \"Invalid version test\",\n  \"version\": -1\n}",
+          "raw": "{\n  \"categoryId\": \"{{firstCategoryId}}\",\n  \"version\": -1\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -165,7 +165,7 @@
         "url": "{{baseUrl}}/v1/transactions/00000000-0000-4000-8000-000000000003/category",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"categoryId\": \"{{firstCategoryId}}\",\n  \"reason\": \"Missing transaction\",\n  \"version\": 0\n}",
+          "raw": "{\n  \"categoryId\": \"{{firstCategoryId}}\",\n  \"version\": 1\n}",
           "options": {
             "raw": {
               "language": "json"

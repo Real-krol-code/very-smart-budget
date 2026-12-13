@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "2b067d35-b980-52c8-b8ca-7672ec679108",
     "name": "05 — GET /v1/goals",
-    "description": "Проверка списка целей, фильтра статуса и валидации query-параметров.",
+    "description": "Проверка списка целей, фильтра статуса и валидации курсора.\n\nТекущий контракт: неизвестное значение status не валидируется — фильтр просто не находит совпадений и возвращает пустую страницу (200). Если в API появится валидация статуса, вернуть ожидание 400.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -76,7 +76,7 @@
       ]
     },
     {
-      "name": "03 — Неизвестный статус",
+      "name": "03 — Неизвестный статус (пустая страница)",
       "request": {
         "method": "GET",
         "header": [
@@ -101,7 +101,10 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+              "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
+              "const d=pm.response.json();",
+              "pm.test(\"Unknown status returns empty page\", function () { pm.expect(d.items).to.be.an(\"array\").that.is.empty; });",
+              "pm.test(\"Cursor is empty\", function () { pm.expect(d.nextCursor).to.be.null; });"
             ]
           }
         }

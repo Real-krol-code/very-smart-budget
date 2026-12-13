@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42",
     "name": "07 — POST /v1/goals/{goalId}/contributions",
-    "description": "Последовательный сценарий накопления: создать взнос, проверить валидацию, достичь целевой суммы и проверить запрет дальнейшего пополнения. Перед запуском сначала выполните коллекцию 04 — POST /v1/goals, чтобы получить свежий goalId.\n\nВажно: третья операция завершает цель. Для повторного прогона сначала повторно выполните коллекцию создания цели и получите новый goalId.",
+    "description": "Последовательный сценарий накопления: взнос, идемпотентный повтор, валидация суммы, запрет перебора остатка, достижение цели и запрет пополнения завершённой цели. Перед запуском сначала выполните коллекцию 04 — POST /v1/goals, чтобы получить свежий goalId.\n\nТекущий контракт: заголовок Idempotency-Key обязателен для каждого запроса (повтор с тем же ключом и тем же телом возвращает сохранённый ответ и 200); сумма взноса не может превышать остаток до цели (422), ровно остаток — завершает цель; пополнение завершённой цели — 409.\n\nВажно: запрос «Довести цель до выполнения» завершает цель. Для повторного прогона сначала повторно выполните коллекцию создания цели и получите новый goalId.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -22,6 +22,69 @@
           {
             "key": "Authorization",
             "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{contributionKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set(\"contributionKey\", pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+              "const d=pm.response.json();",
+              "pm.test(\"Contribution and updated goal returned\",function(){pm.expect(d.contribution.id).to.be.a(\"string\");pm.expect(Number(d.contribution.amount)).to.eql(1);pm.expect(d.goal.id).to.eql(pm.environment.get(\"goalId\"));});",
+              "pm.environment.set(\"contributionId\",d.contribution.id);",
+              "pm.environment.set(\"remainingAmount\",String(Number(d.goal.remainingAmount)));",
+              "pm.environment.set(\"overRemainingAmount\",String(Number(d.goal.remainingAmount)+1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Повтор с тем же Idempotency-Key",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{contributionKey}}"
           }
         ],
         "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
@@ -41,16 +104,16 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
-              "const d=pm.response.json();pm.test(\"Contribution and updated goal returned\",function(){pm.expect(d.contribution.id).to.be.a(\"string\");pm.expect(Number(d.contribution.amount)).to.eql(1);pm.expect(d.goal.id).to.eql(pm.environment.get(\"goalId\"));});",
-              "pm.environment.set(\"contributionId\",d.contribution.id);"
+              "pm.test(\"HTTP 200 на повтор\",function(){pm.response.to.have.status(200);});",
+              "const d=pm.response.json();",
+              "pm.test(\"Replay returns the same contribution\",function(){pm.expect(d.contribution.id).to.eql(pm.environment.get(\"contributionId\"));pm.expect(Number(d.goal.savedAmount)).to.eql(1);});"
             ]
           }
         }
       ]
     },
     {
-      "name": "02 — Некорректная сумма",
+      "name": "03 — Некорректная сумма",
       "request": {
         "method": "POST",
         "header": [
@@ -65,6 +128,10 @@
           {
             "key": "Authorization",
             "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
           }
         ],
         "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
@@ -91,7 +158,7 @@
       ]
     },
     {
-      "name": "03 — Довести цель до выполнения",
+      "name": "04 — Пополнение больше остатка",
       "request": {
         "method": "POST",
         "header": [
@@ -106,12 +173,62 @@
           {
             "key": "Authorization",
             "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
           }
         ],
         "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"amount\": 100000,\n  \"note\": \"Достижение целевой суммы\"\n}",
+          "raw": "{\n  \"amount\": {{overRemainingAmount}},\n  \"note\": \"Больше остатка до цели\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
+              "pm.test(\"Goal is not completed by oversized contribution\", function () { pm.expect(pm.response.json().status).to.eql(422); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Довести цель до выполнения",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": {{remainingAmount}},\n  \"note\": \"Достижение целевой суммы\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -126,14 +243,15 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
-              "const d=pm.response.json();pm.test(\"Goal completed when target reached\",function(){pm.expect(d.goal.achieved).to.eql(true);pm.expect(d.goal.status).to.eql(\"COMPLETED\");pm.expect(Number(d.goal.savedAmount)).to.be.at.least(Number(d.goal.targetAmount));});"
+              "const d=pm.response.json();",
+              "pm.test(\"Goal completed when target reached\",function(){pm.expect(d.goal.achieved).to.eql(true);pm.expect(d.goal.status).to.eql(\"COMPLETED\");pm.expect(Number(d.goal.savedAmount)).to.be.at.least(Number(d.goal.targetAmount));pm.expect(Number(d.goal.remainingAmount)).to.eql(0);});"
             ]
           }
         }
       ]
     },
     {
-      "name": "04 — Пополнение завершённой цели",
+      "name": "06 — Пополнение завершённой цели",
       "request": {
         "method": "POST",
         "header": [
@@ -148,6 +266,10 @@
           {
             "key": "Authorization",
             "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
           }
         ],
         "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
