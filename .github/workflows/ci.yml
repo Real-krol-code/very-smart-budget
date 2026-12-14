@@ -22,6 +22,10 @@ jobs:
     name: Build, Java tests, coverage and Allure
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Maven Central rate-limits GitHub-hosted runner IPs with HTTP 429.
+      # Widen Gradle's built-in retry/backoff for artifact downloads.
+      GRADLE_OPTS: "-Dorg.gradle.internal.repository.max.tentatives=6 -Dorg.gradle.internal.repository.initial.backoff=5000"
 
     steps:
       - name: Checkout repository
@@ -44,20 +48,20 @@ jobs:
 
       # unit-тесты обоих модулей + JaCoCo HTML/XML (check зависит от jacocoTestReport)
       - name: Build and run unit tests
-        run: ./gradlew clean build --console=plain
+        run: bash .github/scripts/gradle-retry.sh ./gradlew clean build --console=plain
 
       # интеграционные тесты backend против временного PostgreSQL в Docker
       - name: Run integration tests (Testcontainers)
-        run: ./gradlew integrationTest --console=plain
+        run: bash .github/scripts/gradle-retry.sh ./gradlew integrationTest --console=plain
 
       # отчёт объединяет данные test.exec и integrationTest.exec, затем проверяются пороги
       - name: Verify JaCoCo coverage
         if: always()
-        run: ./gradlew jacocoTestReport jacocoTestCoverageVerification --console=plain
+        run: bash .github/scripts/gradle-retry.sh ./gradlew jacocoTestReport jacocoTestCoverageVerification --console=plain
 
       - name: Generate single-file Allure reports
         if: always()
-        run: ./gradlew allureReport --console=plain
+        run: bash .github/scripts/gradle-retry.sh ./gradlew allureReport --console=plain
 
       - name: Prepare Allure reports for download
         if: always()
