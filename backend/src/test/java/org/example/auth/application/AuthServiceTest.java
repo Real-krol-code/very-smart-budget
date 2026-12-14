@@ -143,6 +143,7 @@ class AuthServiceTest {
     @Test
     @Story("Отказ во входе")
     @DisplayName("Удалённая учётная запись не может войти")
+    @Severity(SeverityLevel.NORMAL)
     void rejectsDeletedAccount() {
         UserAccount account = account(
                 "deleted@example.com",
@@ -167,6 +168,7 @@ class AuthServiceTest {
     @Test
     @Story("Отказ во входе")
     @DisplayName("Неизвестный логин возвращает ошибку учётных данных")
+    @Severity(SeverityLevel.NORMAL)
     void rejectsUnknownLogin() {
         when(userRepository.findByLogin("unknown@example.com"))
                 .thenReturn(Optional.empty());
@@ -219,6 +221,7 @@ class AuthServiceTest {
     @Test
     @Story("Проверка токена доступа")
     @DisplayName("Токен перестаёт действовать после блокировки учётной записи")
+    @Severity(SeverityLevel.CRITICAL)
     void rejectsTokenWhenAccountIsNoLongerActive() {
         when(jwtService.parseAccessToken("valid-token"))
                 .thenReturn(new Actor(userId));

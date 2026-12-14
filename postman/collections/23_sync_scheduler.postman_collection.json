@@ -1,0 +1,783 @@
+{
+  "info": {
+    "_postman_id": "1a3d5e23-9c7b-5f84-d2e6-4b8a0c1f3d23",
+    "name": "23 — Планировщик синхронизации (controlled scheduler run)",
+    "description": "Проверка автоматической синхронизации SyncScheduler. У планировщика нет публичного HTTP-триггера, поэтому коллекция выполняется только в специальном профиле: backend запущен с SYNC_CRON=*/10 * * * * * (тик каждые 10 секунд), а ожидание тика делается детерминированно через QA-задержку Same Bank для отдельного пользователя ext-user-empty.\n\nПроверяется: автоматический импорт новой операции без вызова POST /v1/sync, отсутствие дублирования на следующем тике, недоступность Same Bank (HTTP 500) не импортирует операцию, восстановление синхронизации после снятия сбоя и сохранение результата импорта в транзакции.\n\nБез флага --scheduler-test все запросы пропускаются (pm.execution.skipRequest), поэтому обычный прогон не зависит от расписания. Запуск: см. postman/README.md. Сохранение записей transaction_sync_runs (sync_type=SCHEDULED, статусы) проверяется SQL/интеграционным тестом — публичного API для чтения запусков нет.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Новая операция для автоматического импорта",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-sched-{{schedTag1}}\",\n  \"amount\": 77.77,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Scheduler Shop 1\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-sched-{{schedTag1}}\",\n  \"occurredAt\": \"{{schedOccurredAt}}\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }",
+              "const now = new Date();",
+              "pm.environment.set('schedMonth', now.toISOString().slice(0, 7));",
+              "pm.environment.set('schedOccurredAt', now.toISOString().slice(0, 7) + '-02T12:00:00Z');",
+              "pm.environment.set('schedTag1', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Включить задержку Same Bank для ожидания тика",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/faults",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mode\": \"DELAY\",\n  \"delayMillis\": 12000,\n  \"count\": 1,\n  \"externalUserId\": \"ext-user-empty\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Ожидание 12 секунд (тик планировщика)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after controlled delay', function () { pm.response.to.have.status(200); });",
+              "pm.test('Dummy user has no operations', function () { pm.expect(pm.response.json().items).to.eql([]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Операция импортирована автоматически",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{schedMonth}}&limit=200"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const marker = d.items.filter(t => t.description === 'qa-sched-' + pm.environment.get('schedTag1'));",
+              "pm.test('Scheduler imported the new operation without manual sync', function () { pm.expect(marker).to.have.length(1); });",
+              "pm.test('Imported operation has source BANK and POSTED status', function () {",
+              "  pm.expect(marker[0].source).to.eql('BANK');",
+              "  pm.expect(marker[0].status).to.eql('POSTED');",
+              "  pm.expect(marker[0].currency).to.eql('RUB');",
+              "  pm.expect(Number(marker[0].amount)).to.eql(77.77);",
+              "});",
+              "pm.environment.set('schedMarker1Id', marker[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Включить задержку для второго тика",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/faults",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mode\": \"DELAY\",\n  \"delayMillis\": 12000,\n  \"count\": 1,\n  \"externalUserId\": \"ext-user-empty\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Ожидание второго тика",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after controlled delay', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 — После второго тика операция всё ещё одна",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{schedMonth}}&limit=200"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const marker = d.items.filter(t => t.description === 'qa-sched-' + pm.environment.get('schedTag1'));",
+              "pm.test('Repeated scheduled sync is idempotent', function () { pm.expect(marker).to.have.length(1); });",
+              "pm.test('Marker id is stable', function () { pm.expect(marker[0].id).to.eql(pm.environment.get('schedMarker1Id')); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 — Смоделировать недоступность Same Bank (HTTP 500)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/faults",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mode\": \"HTTP_500\",\n  \"count\": 100,\n  \"externalUserId\": \"{{externalUserId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 — Новая операция во время сбоя",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-sched-{{schedTag2}}\",\n  \"amount\": 88.88,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Scheduler Shop 2\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-sched-{{schedTag2}}\",\n  \"occurredAt\": \"{{schedOccurredAt}}\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }",
+              "pm.environment.set('schedTag2', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 — Включить задержку для тика во время сбоя",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/faults",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mode\": \"DELAY\",\n  \"delayMillis\": 12000,\n  \"count\": 1,\n  \"externalUserId\": \"ext-user-empty\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 — Ожидание тика при недоступном Same Bank",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after controlled delay', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 — Операция не импортирована при HTTP 500",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{schedMonth}}&limit=200"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const tag = pm.environment.get('schedTag2');",
+              "pm.test('Scheduled sync did not import during Same Bank outage', function () {",
+              "  pm.expect(d.items.filter(t => t.description === 'qa-sched-' + tag)).to.be.empty;",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 — Снять сбой Same Bank",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/faults"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 — Включить задержку для восстановления",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/faults",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mode\": \"DELAY\",\n  \"delayMillis\": 12000,\n  \"count\": 1,\n  \"externalUserId\": \"ext-user-empty\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 — Ожидание тика восстановления",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 after controlled delay', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 — Синхронизация восстановилась после сбоя",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{schedMonth}}&limit=200"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const tag2 = pm.environment.get('schedTag2');",
+              "const marker2 = d.items.filter(t => t.description === 'qa-sched-' + tag2);",
+              "pm.test('Scheduled sync recovered and imported the operation', function () { pm.expect(marker2).to.have.length(1); });",
+              "pm.test('First marker is still unique', function () {",
+              "  pm.expect(d.items.filter(t => t.description === 'qa-sched-' + pm.environment.get('schedTag1'))).to.have.length(1);",
+              "});",
+              "pm.environment.set('schedMarker2Id', marker2[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 — Результат импорта сохранён в транзакции",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{schedMarker2Id}}"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Imported operation fields are persisted', function () {",
+              "  pm.expect(d.id).to.eql(pm.environment.get('schedMarker2Id'));",
+              "  pm.expect(Number(d.amount)).to.eql(88.88);",
+              "  pm.expect(d.currency).to.eql('RUB');",
+              "  pm.expect(d.type).to.eql('EXPENSE');",
+              "  pm.expect(d.status).to.eql('POSTED');",
+              "  pm.expect(d.source).to.eql('BANK');",
+              "  pm.expect(d.merchantName).to.eql('QA Scheduler Shop 2');",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sameBankBaseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}

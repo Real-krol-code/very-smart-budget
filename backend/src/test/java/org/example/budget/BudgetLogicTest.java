@@ -1,6 +1,12 @@
 package org.example.budget;
 
+import io.qameta.allure.Epic;
+import io.qameta.allure.Feature;
+import io.qameta.allure.Severity;
+import io.qameta.allure.SeverityLevel;
+import io.qameta.allure.Story;
 import org.example.common.api.ApiException;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -10,6 +16,8 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+@Epic("Бюджеты")
+@Feature("Расчёт бюджета и порогов лимитов")
 class BudgetLogicTest {
 
     private static final UUID A =
@@ -22,6 +30,9 @@ class BudgetLogicTest {
             UUID.fromString("00000000-0000-0000-0000-000000000003");
 
     @Test
+    @Story("Распределение долей")
+    @DisplayName("Остаток распределяется по наибольшей дробной части")
+    @Severity(SeverityLevel.CRITICAL)
     void distributesRemainderByFraction() {
         var result = BudgetCalculator.calculate(
                 101,
@@ -41,6 +52,9 @@ class BudgetLogicTest {
     }
 
     @Test
+    @Story("Распределение долей")
+    @DisplayName("При равных остатках приоритет определяется categoryId")
+    @Severity(SeverityLevel.NORMAL)
     void resolvesEqualRemaindersByCategoryId() {
         var result = BudgetCalculator.calculate(
                 1,
@@ -55,6 +69,9 @@ class BudgetLogicTest {
     }
 
     @Test
+    @Story("Распределение долей")
+    @DisplayName("Нулевая доля не получает сумму")
+    @Severity(SeverityLevel.NORMAL)
     void zeroShareReceivesNothing() {
         var result = BudgetCalculator.calculate(
                 17,
@@ -69,6 +86,9 @@ class BudgetLogicTest {
     }
 
     @Test
+    @Story("Граничные значения")
+    @DisplayName("Максимальный Long распределяется без переполнения")
+    @Severity(SeverityLevel.CRITICAL)
     void supportsMaximumLongWithoutOverflow() {
         var result = BudgetCalculator.calculate(
                 Long.MAX_VALUE,
@@ -90,6 +110,9 @@ class BudgetLogicTest {
     }
 
     @Test
+    @Story("Валидация долей")
+    @DisplayName("Неполная сумма долей и повтор категории отклоняются")
+    @Severity(SeverityLevel.CRITICAL)
     void rejectsWrongTotalAndRepeatedCategories() {
         ApiException total = assertThrows(
                 ApiException.class,
@@ -122,6 +145,9 @@ class BudgetLogicTest {
     }
 
     @Test
+    @Story("Пороги лимита")
+    @DisplayName("Порог 80% определяется без округления")
+    @Severity(SeverityLevel.BLOCKER)
     void detectsThresholdWithoutRounding() {
         assertNull(BudgetLimitService.crossed(
                 usage("79.99", "100"),
@@ -138,6 +164,9 @@ class BudgetLogicTest {
     }
 
     @Test
+    @Story("Пороги лимита")
+    @DisplayName("При пересечении обоих порогов выбирается 100%")
+    @Severity(SeverityLevel.CRITICAL)
     void prefersOneHundredWhenBothThresholdsAreCrossed() {
         assertEquals(
                 Integer.valueOf(100),
@@ -157,6 +186,9 @@ class BudgetLogicTest {
     }
 
     @Test
+    @Story("Пороги лимита")
+    @DisplayName("Изменение и удаление лимита не дают ложного порога")
+    @Severity(SeverityLevel.NORMAL)
     void handlesChangedAndRemovedLimits() {
         assertEquals(
                 Integer.valueOf(80),

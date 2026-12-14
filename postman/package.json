@@ -12,7 +12,10 @@
     "qa:test": "node scripts/qa-run.mjs test",
     "qa:report": "node scripts/qa-run.mjs report",
     "qa:list": "node scripts/qa-run.mjs list",
-    "checklist": "node scripts/qa-run.mjs checklist"
+    "checklist": "node scripts/qa-run.mjs checklist",
+    "qa:push": "node scripts/qa-run.mjs test --push-test",
+    "qa:scheduler": "node scripts/qa-run.mjs test --scheduler-test",
+    "mock:push": "node mocks/same-notification-mock.mjs"
   },
   "devDependencies": {
     "newman": "6.2.3"

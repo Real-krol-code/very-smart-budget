@@ -4,9 +4,10 @@
  *
  * Что делает:
  *   1) dataset  — готовит набор данных в PostgreSQL (SQL из postman/sql), включая
- *                 автоматическое получение connectionId из bank_connections;
+ *                 автоматическое получение connectionId из bank_connections
+ *                 и invalidConnectionId для сценариев ошибок Same Bank;
  *   2) test     — запускает коллекции newman строго в порядке числовых префиксов
- *                 (00 → 16), передавая состояние между прогонами через
+ *                 (00 → 23), передавая состояние между прогонами через
  *                 экспорт/импорт Postman Environment;
  *   3) report   — собирает self-contained HTML-отчёт, JUnit XML и Markdown-сводку.
  *
@@ -99,6 +100,8 @@ const USAGE = `
   --only 00,01,02          запустить только коллекции с указанными префиксами
   --skip 15,16             исключить коллекции с указанными префиксами
   --fail-fast              остановиться после первой упавшей коллекции
+  --push-test              включить pushTestEnabled=true (коллекция 22, нужен mock и push-профиль backend)
+  --scheduler-test         включить schedulerTestEnabled=true (коллекция 23, нужен SYNC_CRON=*/10)
   --newman <path>          путь к newman (bin/newman.js)
   --timeout-request <ms>   таймаут HTTP-запроса (по умолчанию 20000)
   --results <dir>          для checklist: заполнить чек-лист результатами прогона (result.json)
@@ -115,6 +118,7 @@ function parseArgs(argv) {
   ]);
   const flags = new Set([
     'no-dataset', 'reset', 'dataset-only', 'fail-fast', 'keep-out', 'help', 'no-build', 'reinit-db',
+    'push-test', 'scheduler-test',
   ]);
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -217,6 +221,8 @@ function buildConfig(args) {
     reinitDb: Boolean(args['reinit-db']),
     results: args.results ? resolve(process.cwd(), args.results) : null,
     failFast: Boolean(args['fail-fast']),
+    pushTest: Boolean(args['push-test']),
+    schedulerTest: Boolean(args['scheduler-test']),
     keepOut: Boolean(args['keep-out']),
     only: args.only ? normalizePrefixList(args.only) : null,
     skip: args.skip ? normalizePrefixList(args.skip) : null,
@@ -505,6 +511,7 @@ function prepareDataset(config, email) {
   }
 
   runSqlFile(config, '00_prepare_dataset.sql', params);
+  runSqlFile(config, '03_prepare_scenarios.sql', { qa_email: email });
   runSqlFile(config, '01_verify_dataset.sql', { qa_email: email });
 
   const connectionId = queryScalar(
@@ -526,7 +533,25 @@ function prepareDataset(config, email) {
     );
   }
   log.info(`connectionId: ${connectionId}`);
-  return connectionId;
+
+  const invalidConnectionId = queryScalar(
+    config,
+    `SELECT bc.id
+       FROM bank_connections bc
+       JOIN users u ON u.id = bc.user_id
+      WHERE lower(u.email) = lower(${sqlLiteral(email)})
+        AND bc.provider_code = 'SAME_BANK'
+        AND bc.external_account_id = 'ext-user-invalid'
+      ORDER BY bc.created_at
+      LIMIT 1;`,
+  );
+  if (invalidConnectionId) {
+    log.info(`invalidConnectionId: ${invalidConnectionId}`);
+  } else {
+    log.warn('invalidConnectionId не найден — сценарии 08 с частичной ошибкой будут пропущены');
+  }
+
+  return { connectionId, invalidConnectionId };
 }
 
 // ---------------------------------------------------------------------------
@@ -955,11 +980,11 @@ function cmdDataset(config, baseEnv) {
         'переменную QA_LOGIN или флаг --login',
     );
   }
-  const connectionId = prepareDataset(config, login);
-  return { connectionId, login };
+  const dataset = prepareDataset(config, login);
+  return { ...dataset, login };
 }
 
-function cmdTest(config, baseEnv, connectionId) {
+function cmdTest(config, baseEnv, connectionId, invalidConnectionId) {
   const overrides = config.overrides;
   setEnvValue(baseEnv, 'baseUrl', overrides.baseUrl);
   setEnvValue(baseEnv, 'sameBankBaseUrl', overrides.sameBankBaseUrl);
@@ -968,6 +993,9 @@ function cmdTest(config, baseEnv, connectionId) {
   setEnvValue(baseEnv, 'sameBankToken', overrides.sameBankToken);
   setEnvValue(baseEnv, 'externalUserId', overrides.externalUserId);
   setEnvValue(baseEnv, 'connectionId', connectionId ?? overrides.connectionId);
+  setEnvValue(baseEnv, 'invalidConnectionId', invalidConnectionId);
+  if (config.pushTest) setEnvValue(baseEnv, 'pushTestEnabled', 'true');
+  if (config.schedulerTest) setEnvValue(baseEnv, 'schedulerTestEnabled', 'true');
 
   const resolvedConnectionId = getEnvValue(baseEnv, 'connectionId');
   if (resolvedConnectionId === 'PASTE_UUID_FROM_SQL' || !resolvedConnectionId) {
@@ -1043,6 +1071,7 @@ function main() {
 
   const startedAt = new Date().toISOString();
   let connectionId = config.overrides.connectionId ?? null;
+  let invalidConnectionId = null;
   let testResult = null;
 
   // Локальное воспроизведение CI: подготовить .env и поднять стек теми же
@@ -1078,14 +1107,16 @@ function main() {
   }
 
   if (config.dataset) {
-    connectionId = cmdDataset(config, baseEnv).connectionId;
+    const dataset = cmdDataset(config, baseEnv);
+    connectionId = dataset.connectionId;
+    invalidConnectionId = dataset.invalidConnectionId;
   } else {
     log.step('Набор данных PostgreSQL');
     const reason = config.command === 'test' ? 'команда test' : '--no-dataset';
     log.info(`пропущен (${reason}), используем переданный connectionId`);
   }
 
-  testResult = cmdTest(config, baseEnv, connectionId);
+  testResult = cmdTest(config, baseEnv, connectionId, invalidConnectionId);
 
   const manifest = {
     schemaVersion: 1,
@@ -1100,6 +1131,7 @@ function main() {
     dataset: {
       prepared: Boolean(config.dataset),
       connectionId: getEnvValue(testResult.baseEnv, 'connectionId'),
+      invalidConnectionId: getEnvValue(testResult.baseEnv, 'invalidConnectionId'),
     },
     collections: testResult.all.map((collection) => {
       const run = testResult.runs.find((item) => item.prefix === collection.prefix);
