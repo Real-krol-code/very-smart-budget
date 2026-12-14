@@ -5,14 +5,7 @@ import io.qameta.allure.Feature;
 import io.qameta.allure.Severity;
 import io.qameta.allure.SeverityLevel;
 import io.qameta.allure.Story;
-import org.example.budget.BudgetDtos.Allocation;
-import org.example.budget.BudgetDtos.Budget;
-import org.example.budget.BudgetDtos.Create;
-import org.example.budget.BudgetDtos.Problem;
-import org.example.budget.BudgetDtos.Share;
-import org.example.budget.BudgetDtos.Update;
 import org.example.common.api.ApiException;
-import org.example.common.application.CommandResult;
 import org.example.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Tag;
@@ -20,7 +13,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 
-import java.math.BigDecimal;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -47,39 +39,41 @@ class BudgetServiceIntegrationTest extends PostgresIntegrationTest {
         UUID first = insertExpenseCategory("Категория-" + UUID.randomUUID());
         UUID second = insertExpenseCategory("Категория-" + UUID.randomUUID());
         YearMonth month = currentMonth();
-        Create request = new Create(
+        CreateBudgetRequest request = new CreateBudgetRequest(
                 month.toString(),
-                100_000,
+                100_000L,
                 List.of(new Share(first, 5000), new Share(second, 5000))
         );
 
-        CommandResult created = budgetService.create(
+        Budget created = budgetService.create(
                 userId,
                 request,
-                "key-" + UUID.randomUUID(),
-                budgetJson(month, 100_000)
+                "key-" + UUID.randomUUID()
         );
 
-        assertEquals(201, created.status());
-        assertNotNull(created.body());
+        assertNotNull(created.id());
+        assertEquals(month.toString(), created.month());
+        assertEquals("RUB", created.currency());
+        assertEquals(1L, created.version());
+        assertEquals(100_000L, created.plannedIncomeMinor());
+        assertEquals(2, created.allocations().size());
+        assertEquals(
+                100_000L,
+                created.allocations().stream()
+                        .mapToLong(Allocation::limitMinor)
+                        .sum()
+        );
 
         UUID budgetId = jdbc.queryForObject(
                 "SELECT id FROM budgets WHERE user_id = ?",
                 UUID.class,
                 userId
         );
-        Budget budget = budgetService.get(userId, budgetId);
+        assertEquals(budgetId, created.id());
 
-        assertEquals(month.toString(), budget.month());
-        assertEquals(1, budget.version());
-        assertEquals(100_000, budget.plannedIncomeMinor());
-        assertEquals(2, budget.allocations().size());
-        assertEquals(
-                100_000L,
-                budget.allocations().stream()
-                        .mapToLong(Allocation::limitMinor)
-                        .sum()
-        );
+        Budget stored = budgetService.get(userId, budgetId);
+
+        assertEquals(created, stored);
         assertEquals(2, budgetService.categories(userId).stream()
                 .filter(category -> category.id().equals(first) || category.id().equals(second))
                 .count());
@@ -89,35 +83,23 @@ class BudgetServiceIntegrationTest extends PostgresIntegrationTest {
     @Story("Идемпотентность создания")
     @DisplayName("Повтор с тем же Idempotency-Key возвращает сохранённый ответ, другой запрос отклоняется")
     @Severity(SeverityLevel.BLOCKER)
-    void replaysIdempotentCreateAndRejectsDifferentPayload() throws Exception {
+    void replaysIdempotentCreateAndRejectsDifferentPayload() {
         UUID userId = insertUser(uniqueEmail());
         UUID category = insertExpenseCategory("Категория-" + UUID.randomUUID());
         YearMonth month = currentMonth();
         String key = "key-" + UUID.randomUUID();
-        Create request = new Create(
+        CreateBudgetRequest request = new CreateBudgetRequest(
                 month.toString(),
-                150_000,
+                150_000L,
                 List.of(new Share(category, 10000))
         );
 
-        CommandResult first = budgetService.create(
-                userId,
-                request,
-                key,
-                budgetJson(month, 150_000)
-        );
-        CommandResult replay = budgetService.create(
-                userId,
-                request,
-                key,
-                budgetJson(month, 150_000)
-        );
+        Budget first = budgetService.create(userId, request, key);
+        Budget replay = budgetService.create(userId, request, key);
 
-        // PostgreSQL хранит response_body в JSONB и нормализует порядок ключей,
-        // поэтому сравниваем ответы семантически, а не как строки.
-        var json = tools.jackson.databind.json.JsonMapper.builder().build();
-        assertEquals(201, replay.status());
-        assertEquals(json.readTree(first.body()), json.readTree(replay.body()));
+        // Сохранённый ответ читается из идемпотентного хранилища и обязан
+        // совпадать с исходным бюджетом (включая распределение и версию).
+        assertEquals(first, replay);
         assertEquals(1, jdbc.queryForObject(
                 "SELECT COUNT(*) FROM budgets WHERE user_id = ?",
                 Integer.class,
@@ -128,9 +110,12 @@ class BudgetServiceIntegrationTest extends PostgresIntegrationTest {
                 ApiException.class,
                 () -> budgetService.create(
                         userId,
-                        request,
-                        key,
-                        budgetJson(month, 999_999)
+                        new CreateBudgetRequest(
+                                month.toString(),
+                                150_001L,
+                                List.of(new Share(category, 10000))
+                        ),
+                        key
                 )
         );
         assertEquals(HttpStatus.CONFLICT, conflict.status());
@@ -145,22 +130,17 @@ class BudgetServiceIntegrationTest extends PostgresIntegrationTest {
         UUID userId = insertUser(uniqueEmail());
         UUID category = insertExpenseCategory("Категория-" + UUID.randomUUID());
         YearMonth month = currentMonth();
-        Create request = new Create(
+        CreateBudgetRequest request = new CreateBudgetRequest(
                 month.toString(),
-                100_000,
+                100_000L,
                 List.of(new Share(category, 10000))
         );
 
-        budgetService.create(userId, request, "key-" + UUID.randomUUID(), budgetJson(month, 100_000));
+        budgetService.create(userId, request, "key-" + UUID.randomUUID());
 
         ApiException duplicate = assertThrows(
                 ApiException.class,
-                () -> budgetService.create(
-                        userId,
-                        request,
-                        "key-" + UUID.randomUUID(),
-                        budgetJson(month, 100_000)
-                )
+                () -> budgetService.create(userId, request, "key-" + UUID.randomUUID())
         );
         assertEquals(HttpStatus.CONFLICT, duplicate.status());
         assertEquals("BUDGET_ALREADY_EXISTS", duplicate.code());
@@ -175,12 +155,12 @@ class BudgetServiceIntegrationTest extends PostgresIntegrationTest {
         UUID first = insertExpenseCategory("Категория-" + UUID.randomUUID());
         UUID second = insertExpenseCategory("Категория-" + UUID.randomUUID());
         YearMonth month = currentMonth();
-        Create create = new Create(
+        CreateBudgetRequest create = new CreateBudgetRequest(
                 month.toString(),
-                100_000,
+                100_000L,
                 List.of(new Share(first, 5000), new Share(second, 5000))
         );
-        budgetService.create(userId, create, "key-" + UUID.randomUUID(), budgetJson(month, 100_000));
+        budgetService.create(userId, create, "key-" + UUID.randomUUID());
         UUID budgetId = jdbc.queryForObject(
                 "SELECT id FROM budgets WHERE user_id = ?",
                 UUID.class,
@@ -190,19 +170,20 @@ class BudgetServiceIntegrationTest extends PostgresIntegrationTest {
         Budget updated = budgetService.update(
                 userId,
                 budgetId,
-                new Update(1, 200_000, List.of(new Share(first, 10000)))
+                new UpdateBudgetRequest(1L, 200_000L, List.of(new Share(first, 10000)))
         );
 
-        assertEquals(2, updated.version());
-        assertEquals(200_000, updated.plannedIncomeMinor());
+        assertEquals(2L, updated.version());
+        assertEquals(200_000L, updated.plannedIncomeMinor());
         assertEquals(1, updated.allocations().size());
+        assertEquals(first, updated.allocations().getFirst().categoryId());
 
         ApiException stale = assertThrows(
                 ApiException.class,
                 () -> budgetService.update(
                         userId,
                         budgetId,
-                        new Update(1, 300_000, List.of(new Share(first, 10000)))
+                        new UpdateBudgetRequest(1L, 300_000L, List.of(new Share(first, 10000)))
                 )
         );
         assertEquals(HttpStatus.CONFLICT, stale.status());
@@ -217,34 +198,30 @@ class BudgetServiceIntegrationTest extends PostgresIntegrationTest {
         UUID userId = insertUser(uniqueEmail());
         UUID category = insertExpenseCategory("Категория-" + UUID.randomUUID());
         YearMonth previousMonth = currentMonth().minusMonths(1);
-        Create create = new Create(
+        CreateBudgetRequest create = new CreateBudgetRequest(
                 previousMonth.toString(),
-                100_000,
+                100_000L,
                 List.of(new Share(category, 10000))
         );
-        budgetService.create(
-                userId,
-                create,
-                "key-" + UUID.randomUUID(),
-                budgetJson(previousMonth, 100_000)
-        );
+        budgetService.create(userId, create, "key-" + UUID.randomUUID());
         UUID budgetId = jdbc.queryForObject(
                 "SELECT id FROM budgets WHERE user_id = ?",
                 UUID.class,
                 userId
         );
 
-        Problem locked = assertThrows(
-                Problem.class,
+        ApiException locked = assertThrows(
+                ApiException.class,
                 () -> budgetService.update(
                         userId,
                         budgetId,
-                        new Update(1, 200_000, List.of(new Share(category, 10000)))
+                        new UpdateBudgetRequest(1L, 200_000L, List.of(new Share(category, 10000)))
                 )
         );
 
-        assertEquals(422, locked.status);
-        assertEquals("BUDGET_MONTH_LOCKED", locked.reason);
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, locked.status());
+        assertEquals("VALIDATION_FAILED", locked.code());
+        assertEquals("BUDGET_MONTH_LOCKED", locked.details().getFirst().reason());
     }
 
     @Test
@@ -255,49 +232,43 @@ class BudgetServiceIntegrationTest extends PostgresIntegrationTest {
         UUID userId = insertUser(uniqueEmail());
         YearMonth month = currentMonth();
 
-        Problem invalidKey = assertThrows(
-                Problem.class,
+        ApiException invalidKey = assertThrows(
+                ApiException.class,
                 () -> budgetService.create(
                         userId,
-                        new Create(month.toString(), 100_000, List.of()),
-                        " ",
-                        budgetJson(month, 100_000)
+                        new CreateBudgetRequest(month.toString(), 100_000L, List.of()),
+                        " "
                 )
         );
-        assertEquals(400, invalidKey.status);
-        assertEquals("INVALID_IDEMPOTENCY_KEY", invalidKey.reason);
+        assertEquals(HttpStatus.BAD_REQUEST, invalidKey.status());
+        assertEquals("INVALID_REQUEST", invalidKey.code());
+        assertEquals("INVALID_IDEMPOTENCY_KEY", invalidKey.details().getFirst().reason());
 
-        Problem unavailable = assertThrows(
-                Problem.class,
+        ApiException unavailable = assertThrows(
+                ApiException.class,
                 () -> budgetService.create(
                         userId,
-                        new Create(
+                        new CreateBudgetRequest(
                                 month.toString(),
-                                100_000,
+                                100_000L,
                                 List.of(new Share(UUID.randomUUID(), 10000))
                         ),
-                        "key-" + UUID.randomUUID(),
-                        budgetJson(month, 100_000)
+                        "key-" + UUID.randomUUID()
                 )
         );
-        assertEquals(422, unavailable.status);
-        assertEquals("CATEGORY_UNAVAILABLE", unavailable.reason);
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, unavailable.status());
+        assertEquals("CATEGORY_UNAVAILABLE", unavailable.details().getFirst().reason());
 
         ApiException notFound = assertThrows(
                 ApiException.class,
                 () -> budgetService.get(userId, UUID.randomUUID())
         );
         assertEquals(HttpStatus.NOT_FOUND, notFound.status());
+        assertEquals("NOT_FOUND", notFound.code());
     }
 
     private static YearMonth currentMonth() {
         return YearMonth.now(ZoneOffset.UTC);
-    }
-
-    private static String budgetJson(YearMonth month, long incomeMinor) {
-        return "{\"month\":\"" + month
-                + "\",\"plannedIncomeMinor\":" + incomeMinor
-                + ",\"allocations\":[]}";
     }
 
     private static String uniqueEmail() {

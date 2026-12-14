@@ -68,7 +68,7 @@ public class GlobalExceptionHandler {
                 .body(new ApiError(
                         exception.code(),
                         exception.getMessage(),
-                        List.of()
+                        exception.details()
                 ));
     }
 

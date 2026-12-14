@@ -8,12 +8,14 @@ import org.example.finance.GoalDtos.GoalPage;
 import org.example.finance.GoalDtos.GoalView;
 import org.example.finance.GoalDtos.ValidationErrors;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -33,7 +35,7 @@ public class GoalController {
     }
 
     private UUID userId(Actor actor) {
-        return UUID.fromString(actor.userId());
+        return actor.userId();
     }
 
     @PostMapping
@@ -60,11 +62,18 @@ public class GoalController {
     }
 
     @PostMapping("/{goalId}/contributions")
-    @ResponseStatus(HttpStatus.CREATED)
-    public ContributionResponse contribute(@AuthenticationPrincipal Actor actor,
-                                           @PathVariable UUID goalId,
-                                           @RequestBody ContributionRequest body) {
-        return service.contribute(userId(actor), goalId, body);
+    public ResponseEntity<ContributionResponse> contribute(
+            @AuthenticationPrincipal Actor actor,
+            @PathVariable UUID goalId,
+            @RequestHeader("Idempotency-Key") String idempotencyKey,
+            @RequestBody ContributionRequest body) {
+
+        if (idempotencyKey == null || idempotencyKey.isBlank())
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Idempotency-Key required");
+
+        var out = service.contribute(userId(actor), goalId, idempotencyKey, body);
+        return ResponseEntity.status(out.replayed() ? HttpStatus.OK : HttpStatus.CREATED)
+                .body(out.response());
     }
 
     @ExceptionHandler(GoalService.ValidationException.class)

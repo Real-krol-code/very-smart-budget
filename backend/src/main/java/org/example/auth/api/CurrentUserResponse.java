@@ -1,4 +1,6 @@
 package org.example.auth.api;
 
-public record CurrentUserResponse(String userId) {
+import java.util.UUID;
+
+public record CurrentUserResponse(UUID userId) {
 }

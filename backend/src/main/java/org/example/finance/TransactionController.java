@@ -1,7 +1,9 @@
 package org.example.finance;
 
+import jakarta.validation.Valid;
 import org.example.auth.domain.Actor;
-import org.example.finance.TransactionDtos.CategoryAssignment;
+import org.example.budget.SpendingService;
+import org.example.finance.TransactionDtos.CategoryChange;
 import org.example.finance.TransactionDtos.TransactionPage;
 import org.example.finance.TransactionDtos.TransactionView;
 import org.springframework.http.HttpStatus;
@@ -10,7 +12,6 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.YearMonth;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.UUID;
 
@@ -19,9 +20,14 @@ import java.util.UUID;
 public class TransactionController {
 
     private final TransactionQueryService service;
+    private final CategoryAssignmentService assignment;
+    private final SpendingService spending;
 
-    public TransactionController(TransactionQueryService service) {
+    public TransactionController(TransactionQueryService service, CategoryAssignmentService assignment,
+                                 SpendingService spending) {
         this.service = service;
+        this.assignment = assignment;
+        this.spending = spending;
     }
 
     @GetMapping
@@ -36,7 +42,7 @@ public class TransactionController {
         YearMonth period;
 
         if (month == null) {
-            period = YearMonth.now(ZoneOffset.UTC);
+            period = spending.currentMonth();
         } else {
             try {
                 period = YearMonth.parse(month);
@@ -56,7 +62,7 @@ public class TransactionController {
         }
 
         return service.list(
-                UUID.fromString(actor.userId()),
+                actor.userId(),
                 period,
                 cursor,
                 limit,
@@ -71,33 +77,17 @@ public class TransactionController {
             @PathVariable UUID transactionId
     ) {
         return service.get(
-                UUID.fromString(actor.userId()),
+                actor.userId(),
                 transactionId
         );
     }
 
     @PutMapping("/{transactionId}/category")
-    public TransactionView assignCategory(
+    public CategoryChange assignCategory(
             @AuthenticationPrincipal Actor actor,
             @PathVariable UUID transactionId,
-            @RequestBody CategoryAssignment body
+            @Valid @RequestBody ChangeCategoryRequest request
     ) {
-        if (body == null
-                || body.categoryId() == null
-                || body.version() == null
-                || body.version() < 0) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "categoryId and non-negative version are required"
-            );
-        }
-
-        return service.assignCategory(
-                UUID.fromString(actor.userId()),
-                transactionId,
-                body.categoryId(),
-                body.reason(),
-                body.version()
-        );
+        return assignment.manual(actor.userId(), transactionId, request.categoryId(), request.version());
     }
 }

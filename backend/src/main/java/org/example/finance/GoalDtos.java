@@ -26,6 +26,8 @@ public final class GoalDtos {
 
     public record ContributionResponse(ContributionView contribution, GoalView goal) {}
 
+    public record ContributionOutcome(ContributionResponse response, boolean replayed) {}
+
     public record GoalPage(List<GoalView> items, String nextCursor) {}
 
     public record FieldError(String field, String message) {}

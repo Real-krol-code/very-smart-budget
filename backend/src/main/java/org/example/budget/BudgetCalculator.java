@@ -1,8 +1,6 @@
 package org.example.budget;
 
-import org.example.budget.BudgetDtos.Allocation;
-import org.example.budget.BudgetDtos.Problem;
-import org.example.budget.BudgetDtos.Share;
+import org.example.common.api.ApiException;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
@@ -14,16 +12,15 @@ import java.util.UUID;
 
 public final class BudgetCalculator {
 
-    private static final BigInteger TOTAL = BigInteger.valueOf(10000);
+    static final int FULL_SHARE = 10_000;
+    private static final BigInteger TOTAL = BigInteger.valueOf(FULL_SHARE);
 
     private BudgetCalculator() {
     }
 
     public static List<Allocation> calculate(long income, List<Share> shares) {
         if (income <= 0 || shares == null || shares.isEmpty()) {
-            throw new Problem(
-                    400,
-                    "allocations",
+            throw ApiException.invalid("allocations",
                     "INVALID_REQUEST",
                     "Нужны положительный доход и распределение"
             );
@@ -35,20 +32,17 @@ public final class BudgetCalculator {
         for (Share share : shares) {
             if (share == null
                     || share.categoryId() == null
+                    || share.shareBasisPoints() == null
                     || share.shareBasisPoints() < 0
-                    || share.shareBasisPoints() > 10000) {
-                throw new Problem(
-                        400,
-                        "allocations",
+                    || share.shareBasisPoints() > FULL_SHARE) {
+                throw ApiException.invalid("allocations",
                         "INVALID_SHARE",
                         "Доля должна быть целым числом от 0 до 10000"
                 );
             }
 
             if (!ids.add(share.categoryId())) {
-                throw new Problem(
-                        422,
-                        "allocations",
+                throw ApiException.violation("allocations",
                         "DUPLICATE_CATEGORY",
                         "Категория указана несколько раз"
                 );
@@ -57,10 +51,8 @@ public final class BudgetCalculator {
             total += share.shareBasisPoints();
         }
 
-        if (total != 10000) {
-            throw new Problem(
-                    422,
-                    "allocations",
+        if (total != FULL_SHARE) {
+            throw ApiException.violation("allocations",
                     "SHARES_TOTAL_NOT_100_PERCENT",
                     "Сумма долей должна быть равна 10000"
             );

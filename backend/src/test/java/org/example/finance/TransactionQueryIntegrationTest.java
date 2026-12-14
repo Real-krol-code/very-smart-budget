@@ -5,7 +5,9 @@ import io.qameta.allure.Feature;
 import io.qameta.allure.Severity;
 import io.qameta.allure.SeverityLevel;
 import io.qameta.allure.Story;
+import org.example.common.api.ApiException;
 import org.example.finance.BankDtos.BankTransactionDto;
+import org.example.finance.TransactionDtos.CategoryChange;
 import org.example.finance.TransactionDtos.TransactionPage;
 import org.example.finance.TransactionDtos.TransactionView;
 import org.example.support.PostgresIntegrationTest;
@@ -38,6 +40,9 @@ class TransactionQueryIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     private TransactionQueryService query;
+
+    @Autowired
+    private CategoryAssignmentService assignment;
 
     @Test
     @Story("Идемпотентный импорт банковской операции")
@@ -111,17 +116,20 @@ class TransactionQueryIntegrationTest extends PostgresIntegrationTest {
                 null
         ).items().getFirst();
 
-        TransactionView updated = query.assignCategory(
+        CategoryChange change = assignment.manual(
                 userId,
                 transaction.id(),
                 categoryId,
-                "проверка интеграции",
                 transaction.version()
         );
+
+        TransactionView updated = query.get(userId, transaction.id());
 
         assertEquals(categoryId, updated.categoryId());
         assertEquals("MANUAL", updated.classificationMethod());
         assertEquals(transaction.version() + 1, updated.version());
+        assertEquals(transaction.version() + 1, change.transaction().version());
+        assertEquals(categoryId, change.transaction().category().id());
 
         Integer history = jdbc.queryForObject("""
                         SELECT COUNT(*)
@@ -133,17 +141,25 @@ class TransactionQueryIntegrationTest extends PostgresIntegrationTest {
         );
         assertEquals(1, history);
 
-        ResponseStatusException conflict = assertThrows(
-                ResponseStatusException.class,
-                () -> query.assignCategory(
+        ApiException conflict = assertThrows(
+                ApiException.class,
+                () -> assignment.manual(
                         userId,
                         transaction.id(),
                         categoryId,
-                        "устаревшая версия",
                         transaction.version()
                 )
         );
-        assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
+        assertEquals(HttpStatus.CONFLICT, conflict.status());
+        assertEquals("VERSION_CONFLICT", conflict.code());
+        assertEquals(1, jdbc.queryForObject("""
+                        SELECT COUNT(*)
+                        FROM transaction_category_history
+                        WHERE transaction_id = ?
+                        """,
+                Integer.class,
+                transaction.id()
+        ));
     }
 
     @Test
@@ -206,11 +222,11 @@ class TransactionQueryIntegrationTest extends PostgresIntegrationTest {
         );
         assertEquals(HttpStatus.BAD_REQUEST, invalidType.getStatusCode());
 
-        ResponseStatusException notFound = assertThrows(
-                ResponseStatusException.class,
+        ApiException notFound = assertThrows(
+                ApiException.class,
                 () -> query.get(userId, UUID.randomUUID())
         );
-        assertEquals(HttpStatus.NOT_FOUND, notFound.getStatusCode());
+        assertEquals(HttpStatus.NOT_FOUND, notFound.status());
     }
 
     @Test
@@ -233,7 +249,7 @@ class TransactionQueryIntegrationTest extends PostgresIntegrationTest {
                 )
         );
 
-        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, exception.getStatusCode());
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, exception.getStatusCode());
     }
 
     private static BankTransactionDto bankOperation(

@@ -40,7 +40,7 @@ public class SyncController {
         }
 
         return sync.syncManual(
-                        UUID.fromString(actor.userId()),
+                        actor.userId(),
                         connectionId,
                         period
                 )

@@ -83,7 +83,7 @@ public class AuthService implements AuthModule {
             throw new InvalidCredentialsException();
         }
 
-        if (!userRepository.isActive(UUID.fromString(actor.userId()))) {
+        if (!userRepository.isActive(actor.userId())) {
             throw new InvalidCredentialsException();
         }
 
