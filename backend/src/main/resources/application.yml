@@ -42,6 +42,12 @@ app:
       email: ${APP_BOOTSTRAP_USER_EMAIL:}
       password: ${APP_BOOTSTRAP_USER_PASSWORD:}
 
+  push:
+    enabled: ${APP_PUSH_ENABLED:false}
+    base-url: ${APP_PUSH_BASE_URL:http://localhost:8082}
+    token: ${APP_PUSH_TOKEN:dev-notification-token}
+    poll-ms: ${APP_PUSH_POLL_MS:1000}
+
 same-bank:
   base-url: ${SAME_BANK_BASE_URL:http://localhost:8081}
   service-token: ${SAME_BANK_SERVICE_TOKEN:dev-same-bank-token}

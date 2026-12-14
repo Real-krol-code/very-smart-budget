@@ -7,3 +7,5 @@ pluginManagement {
 
 rootProject.name = 'very-smart-budget'
 include 'backend', 'same-bank'
+include 'same-notification'
+
