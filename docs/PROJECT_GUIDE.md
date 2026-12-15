@@ -1,7 +1,7 @@
 # Very Smart Budget — карта проекта, запуск и тесты
 
 Практическое руководство по репозиторию `Real-krol-code/very-smart-budget`
-(ветка `feature/api-tests`): что за что отвечает, как сгенерировать `.env`,
+(ветка `feature/notif-test`): что за что отвечает, как сгенерировать `.env`,
 как запустить приложение и как прогнать тесты.
 
 ## Быстрый старт
@@ -104,7 +104,7 @@ node -v
 
 | Файл | Назначение |
 |---|---|
-| `backend/build.gradle` | Java 25 toolchain, Spring Boot 4.1.3, зависимости (webmvc, jdbc, actuator, flyway, security, jjwt, springdoc), JaCoCo, Allure, задачи `integrationTest` и `coverage`, пороги покрытия |
+| `backend/build.gradle` | Java 25 toolchain, Spring Boot 4.1.3, зависимости (webmvc, jdbc, actuator, flyway, security, jjwt, springdoc), JaCoCo, Allure, задачи `integrationTest`, `coverage` и `jacocoTestCoverageVerification`; объединение `test.exec` + `integrationTest.exec`; неблокирующая проверка LINE/BRANCH 100% для backend |
 | `backend/settings.gradle` | Отдельный `rootProject.name = 'backend'` — нужен, чтобы `backend/Dockerfile` собирал модуль как самостоятельный проект |
 | `backend/Dockerfile` | Двухступенчатая сборка: `gradle:9-jdk25` → `eclipse-temurin:25-jre-alpine`, `EXPOSE 8080` |
 | `backend/.dockerignore` | Исключает `build/`, `.gradle/` и прочее из Docker-контекста |
@@ -198,22 +198,30 @@ node -v
 
 ### 3.5. `backend/src/test/java` — тесты
 
-| Файл | Тип | Что проверяет |
-|---|---|---|
-| `auth/application/AuthServiceTest.java` | unit | Логин/пароль, лимит 72 байта, удалённая учётная запись |
-| `auth/security/JwtServiceTest.java` | unit | Генерация и проверка JWT |
-| `auth/persistence/UserRepositoryIntegrationTest.java` | integration | Репозиторий пользователей на реальном PostgreSQL |
-| `budget/BudgetLogicTest.java` | unit | Расчёт распределения (`BudgetCalculator`) |
-| `budget/BudgetServiceIntegrationTest.java` | integration | Создание/обновление бюджета, версии, лимиты |
-| `finance/GoalServiceIntegrationTest.java` | integration | Жизненный цикл цели и пополнений |
-| `finance/TransactionQueryIntegrationTest.java` | integration | Фильтры, пагинация, назначение категории |
-| `finance/TransactionSyncIntegrationTest.java` | integration | Синхронизация с банком через заглушку |
-| `finance/TransactionValidatorTest.java` | unit | Правила валидации банковской операции |
-| `migration/FlywayMigrationIntegrationTest.java` | integration | Применимость и целостность миграций |
-| `support/PostgresIntegrationTest.java` | база | Общий Testcontainers-контейнер `postgres:16-alpine`, `@Tag("integration")`, хелперы вставки пользователя/подключения/категории |
+Актуально: **29 unit-классов (173 теста)** и **13 integration-классов (63 теста)**.
+Все тестовые классы и методы размечены Allure-аннотациями
+(`@Epic`, `@Feature`, `@Story`, `@Severity`).
 
-Тесты помечены: unit-тесты запускаются задачей `test`, интеграционные — тегом
-`integration` и задачей `integrationTest` (см. раздел 6).
+| Пакет | Unit-классы | Integration-классы |
+|---|---|---|
+| `org.example` | `ApplicationEntryPointTest` | — |
+| `auth/api` | `AuthControllerTest` | — |
+| `auth/application` | `AuthServiceTest` | — |
+| `auth/bootstrap` | `BootstrapAccountsRunnerTest` | — |
+| `auth/security` | `JwtAuthenticationFilterTest`, `JwtServiceTest` | `AuthenticationApiIntegrationTest` |
+| `auth/persistence` | — | `UserRepositoryIntegrationTest` |
+| `budget` | `BudgetControllerTest`, `BudgetLimitServiceTest`, `BudgetLogicTest`, `DashboardControllerTest`, `OperationClassifierTest` | `BudgetServiceIntegrationTest` |
+| `common/api` | `EventCursorTest`, `GlobalExceptionHandlerTest`, `UuidDeserializerTest` | — |
+| `common/application` | `IdempotencyServiceTest` | — |
+| `finance` | `CategoryAssignmentServiceTest`, `GoalControllerTest`, `GoalServiceTest`, `SameBankClientTest`, `SyncControllerTest`, `SyncSchedulerTest`, `TransactionControllerTest`, `TransactionDtosTest`, `TransactionImportServiceTest`, `TransactionQueryServiceTest`, `TransactionSyncServiceTest`, `TransactionValidatorTest` | `BudgetFlowIntegrationTest`, `GoalApiIntegrationTest`, `GoalServiceIntegrationTest`, `GoalServiceRaceIntegrationTest`, `HistoryRepositoryIntegrationTest`, `TransactionQueryIntegrationTest`, `TransactionSyncIntegrationTest`, `TransactionSyncRepositoryIntegrationTest` |
+| `notification` | `NotificationTest`, `PushWorkerTest` | `NotificationRepositoryIntegrationTest` |
+| `migration` | — | `FlywayMigrationIntegrationTest` |
+| `support` | — | `PostgresIntegrationTest` — база Testcontainers |
+
+Unit-тесты запускаются задачей `test`, интеграционные — тегом `integration` и задачей
+`integrationTest` (см. раздел 6). Тестовый контроллер
+`org.test.support.ForbiddenTestController` используется только в
+`AuthenticationApiIntegrationTest` для проверки обработки `AccessDeniedException`.
 
 ### 3.6. `same-bank/`, `postman/`, `docs/`, `api-contract/`, `QA art/`
 
@@ -283,7 +291,7 @@ node -v
 
 | Workflow | Когда | Что делает |
 |---|---|---|
-| `ci.yml` | `push`, PR в `main`/`develop`, вручную | JDK 25 → `./gradlew clean build` (unit-тесты обоих модулей) → `integrationTest` (Testcontainers) → `jacocoTestReport` + `jacocoTestCoverageVerification` → `allureReport`; публикует артефакты JaCoCo/Allure/тестов |
+| `ci.yml` | `push`, PR в `main`/`develop`, вручную | JDK 25 → `./gradlew clean build` (unit/integration и неблокирующая проверка покрытия через `check`) → `integrationTest` (Testcontainers) → `jacocoTestReport` + `jacocoTestCoverageVerification` → `allureReport`; публикует артефакты JaCoCo/Allure/тестов |
 | `db-migration.yml` | PR/`push` при изменении миграций или `docker-compose.db.yml` | `flyway migrate` (дважды), `validate`, проверка обнаружения изменённой миграции, проверки ограничений БД, покрытие партициями |
 | `postman-newman.yml` | `push`, PR, вручную | Node 22 → `npm ci` → `npm run check:collections` → `.env` из `.env.example` с генерацией JWT → `docker compose up -d --build --wait` → `node scripts/qa-run.mjs run --reset` → публикация отчёта |
 
@@ -549,9 +557,21 @@ $env:APP_BOOTSTRAP_USER_PASSWORD="AdminPassword123!"
 ```
 
 Задача `coverage` = `test` + `integrationTest` + `jacocoTestReport`.
-Порогов покрытия нет: низкое покрытие не блокирует сборку, отчёт строится
-для анализа. Это важно для демонстрации/CI, где падение из-за процента
-покрытия не должно останавливать сборку.
+Отчёт объединяет `test.exec` и `integrationTest.exec`.
+
+Проверка порогов:
+
+```powershell
+.\gradlew.bat jacocoTestCoverageVerification
+```
+
+Для backend настроены правила `LINE = 1.0` и `BRANCH = 1.0`, но
+`violationRules { failOnViolation = false }`: нарушения выводятся в лог, но сборка
+не падает. В `same-notification` пороги блокирующие (instruction 30%, branch 35%,
+line 30%, method 25%, class 30%); в `same-bank` порогов нет.
+
+Актуально по backend: **100% line (1416/1416)**, **100% branch (514/514)**,
+**100% instruction (7777/7777)** по объединённым unit + integration данным.
 
 Отдельно:
 
@@ -574,11 +594,14 @@ $env:APP_BOOTSTRAP_USER_PASSWORD="AdminPassword123!"
 ### 6.5. Полная сборка (как в CI)
 
 ```powershell
-.\gradlew.bat clean build          # сборка + unit-тесты
+.\gradlew.bat clean build          # сборка + тесты (check включает jacocoTestCoverageVerification)
 .\gradlew.bat integrationTest
 .\gradlew.bat jacocoTestReport
 .\gradlew.bat allureReport
 ```
+
+В backend задача `check` зависит от `jacocoTestCoverageVerification`, поэтому `clean build`
+также запускает `test`, `integrationTest` и неблокирующую проверку покрытия.
 
 ### 6.6. API-тесты Postman / newman
 
@@ -625,8 +648,8 @@ node scripts/qa-run.mjs run --db-mode host --psql "C:\Program Files\PostgreSQL\1
 
 | Артефакт | Путь |
 |---|---|
-| JUnit XML (unit) | `backend/build/test-results/test/*.xml`, `same-bank/build/test-results/test/*.xml` |
-| HTML-отчёт тестов | `backend/build/reports/tests/test/index.html` |
+| JUnit XML (unit/integration) | `backend/build/test-results/test/*.xml`, `backend/build/test-results/integrationTest/*.xml`, `same-bank/build/test-results/test/*.xml`, `same-notification/build/test-results/test/*.xml` |
+| HTML-отчёт тестов | `backend/build/reports/tests/test/index.html`, `backend/build/reports/tests/integrationTest/index.html` |
 | JaCoCo HTML / XML | `backend/build/reports/jacoco/test/html/index.html`, `backend/build/reports/jacoco/test/jacocoTestReport.xml` |
 | Allure (single-file) | `backend/build/reports/allure-report/allureReport/index.html` |
 | Allure raw results | `backend/build/allure-results/` |
@@ -640,7 +663,7 @@ node scripts/qa-run.mjs run --db-mode host --psql "C:\Program Files\PostgreSQL\1
 
 | Workflow | Триггер | Ключевые шаги |
 |---|---|---|
-| `ci.yml` | любой `push`, PR в `main`/`develop` | JDK 25 → `./gradlew clean build` → `integrationTest` → покрытие → Allure → артефакты |
+| `ci.yml` | любой `push`, PR в `main`/`develop` | JDK 25 → `./gradlew clean build` → `integrationTest` → `jacocoTestReport` + `jacocoTestCoverageVerification` → Allure → артефакты |
 | `db-migration.yml` | изменения в `db/migration/**` или `docker-compose.db.yml` | `migrate` ×2, `validate`, проверка обнаружения изменённой миграции, проверки ограничений, партиции |
 | `postman-newman.yml` | `push`, PR, `workflow_dispatch` | Node 22 → `npm ci` → проверка коллекций → `.env` + JWT → `docker compose up --wait` → `qa-run.mjs run --reset` → отчёт |
 

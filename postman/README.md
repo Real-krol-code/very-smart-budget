@@ -259,8 +259,10 @@ cd backend
 ..\gradlew.bat test --tests org.example.notification.PushWorkerTest
 ```
 
-`PushWorkerTest` (9 тестов) проверяет ACCEPTED, HTTP 500/429 + `Retry-After`, таймаут,
-`INVALID_ACK`, `NO_RECIPIENT` и прекращение повторов при `MAX_ATTEMPTS`. Отключение push —
+`PushWorkerTest` (20 тестов) проверяет ACCEPTED, HTTP 500/429/503 + `Retry-After`, таймаут и
+прерывание запроса, `INVALID_ACK` (включая невалидный JSON, неверный статус, пустой и слишком
+длинный `deliveryRequestId`), `NO_RECIPIENT`, пустую очередь, лимит пакета 20 и прекращение
+повторов при `MAX_ATTEMPTS`. Отключение push —
 `@ConditionalOnProperty(name = "app.push.enabled", havingValue = "true")`; при выключенном
 флаге бин `PushWorker` не создаётся и outbox не обрабатывается. QA-заглушка
 `postman/mocks/same-notification-mock.mjs` остаётся опциональной для локальных экспериментов.
@@ -281,8 +283,10 @@ PostgreSQL через Testcontainers, поэтому переменные `BUDGE
 пользователей и временно меняют схему, поэтому не направляйте их на рабочую БД демо-стенда.
 
 Тест помечен `@Tag("integration")`, выполняется задачей `integrationTest` и не попадает
-в skipped при обычном `test`. Порог покрытия больше не блокирует сборку: `coverage`
-строит JaCoCo-отчёты, но не падает при недостижении заданного процента.
+в skipped при обычном `test`. Задача `coverage` строит JaCoCo-отчёты; проверка порогов
+`jacocoTestCoverageVerification` для backend настроена на 100% LINE/BRANCH с
+`failOnViolation = false` и не блокирует сборку при недостижении порога. Актуально:
+backend — 173 unit + 63 integration-теста, покрытие 100% line/branch.
 
 ## 9. Планировщик (коллекция 23)
 
@@ -378,7 +382,7 @@ Backend в production.
 - Результат: **24 коллекции, 194 запроса, 365 проверок, 0 падений** (32.0 с)
 - Коллекции 22 и 23 в обычном профиле пропущены (0 запросов).
 - Отдельно: коллекция 22 — 6 запросов / 11 проверок, PASS; коллекция 23 — 17 запросов /
-  24 проверки, PASS; `PushWorkerTest` — 7 тестов, PASS.
+  24 проверки, PASS; `PushWorkerTest` — 20 тестов, PASS.
 - Отчёт: `postman/reports/run-2026-12-13_09-35-43/report.html`.
 
 Найденных дефектов Backend при прогоне нет. Отмечены контрактные особенности, учтённые

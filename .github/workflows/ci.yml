@@ -46,16 +46,18 @@ jobs:
       - name: Grant execute permission
         run: chmod +x gradlew
 
-      # unit-тесты обоих модулей + JaCoCo HTML/XML (check зависит от jacocoTestReport)
-      - name: Build and run unit tests
+      # все Java-тесты и объединённый JaCoCo-отчёт:
+      # backend check включает test, integrationTest и jacocoTestCoverageVerification
+      - name: Build and run tests
         run: bash .github/scripts/gradle-retry.sh ./gradlew clean build --console=plain
 
       # интеграционные тесты backend против временного PostgreSQL в Docker
       - name: Run integration tests (Testcontainers)
         run: bash .github/scripts/gradle-retry.sh ./gradlew integrationTest --console=plain
 
-      # отчёт объединяет данные test.exec и integrationTest.exec, затем проверяются пороги
-      - name: Verify JaCoCo coverage
+      # отчёт объединяет test.exec и integrationTest.exec; пороги backend проверяются
+      # в неблокирующем режиме (failOnViolation=false), same-notification — с блокировкой
+      - name: Generate JaCoCo report and check coverage thresholds
         if: always()
         run: bash .github/scripts/gradle-retry.sh ./gradlew jacocoTestReport jacocoTestCoverageVerification --console=plain
 

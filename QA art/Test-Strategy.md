@@ -11,9 +11,9 @@
 | Реализованные модули | Auth (JWT), Budget + категории (чтение категорий), Goal (создание/список/чтение/пополнение), Transaction (импорт, чтение, ручная категоризация), Sync (ручной запуск + планировщик), Dashboard, Notification API + пороги + `PushWorker`, History API, автоклассификация | `backend/src/main/java` |
 | Внешние сервисы | Same Bank (эмулятор + QA-инъекция сбоев `/test/faults`), Same Notification Service (`POST /v1/push-notifications`, `GET /test/delivered`) | `same-bank/`, `same-notification/`, `postman/` |
 | Не реализовано / вне MVP | CRUD категорий, копирование бюджета, изменение/удаление цели, CRUD правил классификации, `audit_events`/`import_runs` в коде, rate limiting для логина | Сравнение OpenAPI и контроллеров |
-| Java-тесты | **119**: 57 backend unit + 38 backend integration (Testcontainers) + 18 same-bank + 6 same-notification; 0 падений (15.12.2026) | `backend/build/test-results`, `same-bank/build/test-results`, `same-notification/build/test-results` |
-| Покрытие JaCoCo | Текущий отчёт: backend line **87,55%**, branch 74,46%, instruction 88,42%; same-bank line 90,91%; same-notification line 88,00%; итого line **87,84%**. Только unit-тесты backend (без `integrationTest.exec`): line **17,26%**, branch 29,63%, instruction 16,80% | `build/reports/jacoco/test/jacocoTestReport.xml` |
-| Пороги покрытия | Явные `violationRules` настроены только в `same-notification`: instruction 30%, branch 35%, line 30%, method 25%, class 30%. В `backend` и `same-bank` пороги не заданы; `backend:jacocoTestReport` объединяет `test.exec` и `integrationTest.exec` | `backend/build.gradle`, `same-bank/build.gradle`, `same-notification/build.gradle` |
+| Java-тесты | **260**: 173 backend unit + 63 backend integration (Testcontainers) + 18 same-bank + 6 same-notification; 0 падений (15.12.2026) | `backend/build/test-results`, `same-bank/build/test-results`, `same-notification/build/test-results` |
+| Покрытие JaCoCo | backend: line **100%** (1416/1416), branch **100%** (514/514), instruction **100%** (7777/7777); same-bank line 90,91%; same-notification line 88,00%; итого line **99,05%** по трём модулям (1558/1573). Backend считается по объединённым `test.exec` + `integrationTest.exec` | `build/reports/jacoco/test/jacocoTestReport.xml` |
+| Пороги покрытия | В `backend` настроен `jacocoTestCoverageVerification`: LINE 100%, BRANCH 100%, но `failOnViolation = false` — проверка не блокирует сборку. В `same-notification` действуют блокирующие пороги instruction 30%, branch 35%, line 30%, method 25%, class 30%. В `same-bank` пороги не заданы; `backend:jacocoTestReport` объединяет `test.exec` и `integrationTest.exec` | `backend/build.gradle`, `same-bank/build.gradle`, `same-notification/build.gradle` |
 | Postman | **24** коллекции, **228** запросов, **426** проверок, 0 падений при полном прогоне `run --reset --push-test --scheduler-test` (15.12.2026) | `postman/reports/ci-auto-local`, `QA art/Postman_Checklist.md` |
 | БД | Flyway **V1–V12**, 12 успешных миграций, 20 прикладных таблиц; партиции + DEFAULT; `notification_recipients`, `saved_amount` целей | `FlywayMigrationIntegrationTest`, psql 15.12.2026 |
 | CI | 3 workflow: `CI` (unit/integration/JaCoCo/Allure), `DB migration check`, `Postman E2E (newman)`; Postman-прогон теперь включает все 24 коллекции | `.github/workflows` |
@@ -21,7 +21,7 @@
 | Расхождения контракта и кода | **18** пунктов: 4 закрыты (8–11), 2 частично (5, 6), 10 открыты (1–4, 7, 12–14, 17, 18), 2 — не расхождения (15, 16) | `QA art/Contract-Code-Discrepancies.md` |
 | QA-кейсы | 56 кейсов: 39 ✅, 11 🟡, 6 ⛔ | `QA art/Test-Cases.md` |
 
-**Что учтено при актуализации:** реализация Notification API/worker и Same Notification Service, дашборда, API истории и классификатора; 24 Postman-коллекции и автоматическое управление окружением qa-run (сброс same-notification, переключение `SYNC_CRON` для коллекции 23); миграции V11–V12; фактические значения тестов и покрытия.
+**Что учтено при актуализации:** реализация Notification API/worker и Same Notification Service, дашборда, API истории и классификатора; 24 Postman-коллекции и автоматическое управление окружением qa-run (сброс same-notification, переключение `SYNC_CRON` для коллекции 23); миграции V11–V12; расширение Java-тестов до 260 (173 unit backend + 63 integration backend + 18 same-bank + 6 same-notification), backend coverage 100% line/branch/instruction, неблокирующая проверка порогов, Allure-аннотации во всех тестах.
 
 ---
 
@@ -47,7 +47,7 @@
 | SRC-06 | `postman/` | **24** коллекции, **228** запросов, **426** проверок, SQL-наборы данных, оркестратор newman, QA-заглушка push |
 | SRC-07 | `backend/src/main`, `same-bank/src/main`, `same-notification/src/main` | Фактическая реализация, контроллеры, сервисы, QA-endpoint'ы |
 | SRC-08 | `backend/src/main/resources/db/migration` | Миграции V1–V12, ограничения, партиции, триггеры |
-| SRC-09 | `backend/src/test`, `same-bank/src/test`, `same-notification/src/test`, `build.gradle` | **119** Java-тестов, JaCoCo, Testcontainers, Allure, Mockito |
+| SRC-09 | `backend/src/test`, `same-bank/src/test`, `same-notification/src/test`, `build.gradle` | **260** Java-тестов, JaCoCo, Testcontainers, Allure, Mockito |
 | SRC-10 | `.github/workflows` | `CI`, `DB migration check`, `Postman E2E (newman)` |
 
 ### 1.4. Границы тестирования
@@ -139,7 +139,7 @@
 - **Порог при импорте и перекатегоризации:** `evaluate` теперь вызывается через `spending.finish`.
 - Отказ push-провайдера: `PushWorker` различает `202 ACCEPTED`, `429/5xx`, сетевые ошибки, `INVALID_ACK`, `NO_RECIPIENT`; ретраи 1/4 с и лимит попыток.
 - **Остаточные контрактные расхождения (18 пунктов, 12 требуют работы)**: формат целей/транзакций, статусы импорта, лимит/курсор, аудит, 429 логина и формат ошибок.
-- Покрытие unit-тестами backend остаётся низким (17,26% строк); высокий совокупный процент backend достигается интеграционными тестами.
+- Покрытие backend по объединённым unit + integration данным — 100% line/branch/instruction; проверка порогов 100% настроена как неблокирующая.
 
 ### 2.6. Основные потоки данных (фактические)
 
@@ -155,8 +155,8 @@
 
 | Уровень | Что проверяется | Компоненты | Статус на 15.12.2026 | Где/результат |
 |---|---|---|---|---|
-| Unit / component | Формулы распределения, пороги, валидация, JWT, контроллеры/фильтры на моках | Processor, Goal, Transaction, Auth, Notification, Same Bank, Same Notification | **Реализовано: 81 тест** (57 backend + 18 same-bank + 6 same-notification), 0 падений | `*Test` |
-| Integration | Модуль + реальная PostgreSQL (Testcontainers) | Transaction, Processor, Goal, Auth, Notification, DB | **Реализовано: 38 тестов**, 0 падений | `*IntegrationTest`, `BudgetFlowIntegrationTest` |
+| Unit / component | Формулы распределения, пороги, валидация, JWT, контроллеры/фильтры на моках | Processor, Goal, Transaction, Auth, Notification, Same Bank, Same Notification | **Реализовано: 197 тестов** (173 backend + 18 same-bank + 6 same-notification), 0 падений | `*Test` |
+| Integration | Модуль + реальная PostgreSQL (Testcontainers) | Transaction, Processor, Goal, Auth, Notification, DB | **Реализовано: 63 теста**, 0 падений | `*IntegrationTest`, `BudgetFlowIntegrationTest` |
 | Component | Модуль как «чёрный ящик» с БД и Same Notification Service | Notification, Goal, Budget, Same Bank | Частично: PushWorker проверяется JUnit, реальный сервис — Postman 22 | `PushWorkerTest`, PM-22 |
 | API (black-box) | Контракт и поведение endpoint'ов | API Layer + модули + Same Bank + Same Notification Service | **Реализовано: 24 коллекции, 228 запросов / 426 проверок**, 0 падений (15.12.2026) | `postman/collections`, newman |
 | E2E на уровне бэкенда | Сквозной поток через модули | Все реализованные + Same Bank + Same Notification Service | Реализовано: импорт → классификация → бюджет/дашборд → лимит → уведомление → push; планировщик | `QA art/Postman_Checklist.md`, PM-00…PM-23, `ci-auto-local` |
@@ -336,12 +336,12 @@
 
 | Инструмент | Статус | Применение |
 |---|---|---|
-| JUnit 5 + Spring Boot Test | Используется | 119 тестов (81 unit/component + 38 integration) |
+| JUnit 5 + Spring Boot Test | Используется | 260 тестов (197 unit/component + 63 integration) |
 | Mockito | Используется | Unit-тесты сервисов, контроллеров, `PushWorkerTest`, `GoalServiceTest`, `AuthServiceTest` |
 | Testcontainers (PostgreSQL) | Используется | Интеграционные тесты на реальной СУБД |
-| JaCoCo | Используется | Покрытие; текущий отчёт line 87,84% по трём модулям (только unit backend — 17,26%); явные пороги только в `same-notification` (30/35/30/25/30%) |
+| JaCoCo | Используется | Покрытие; backend 100% line/branch/instruction (combined), итого line 99,05% по трём модулям; пороги backend `Line/Branch = 100%` (non-blocking), `same-notification` — 30/35/30/25/30% |
 | Allure 2.35.5/2.46.2 | Используется | Single-file HTML-отчёты (backend, same-bank, same-notification) |
-| Gradle (`test`, `integrationTest`, `coverage`) | Используется | Сборка и прогон; многопользовательская конфигурация модулей |
+| Gradle (`test`, `integrationTest`, `coverage`, `jacocoTestCoverageVerification`) | Используется | Сборка и прогон; объединённый JaCoCo-отчёт и неблокирующая проверка порогов backend |
 | Postman + newman 6.2.3 | Используется | 24 коллекции / 228 запросов / 426 проверок; полный прогон через `qa-run.mjs` |
 | PostgreSQL-клиент (DBeaver/psql) | Используется | SQL-инварианты, проверка уведомлений, партиций, V11/V12 |
 | Flyway | Используется | Миграции и контрольные суммы (V1–V12) |
@@ -368,7 +368,7 @@
 
 | Этап | Готовность | Что можно применять | Выход этапа |
 |---|---|---|---|
-| **0. Сейчас (15.12.2026)** | Реализованы auth, budget, goal, transaction, sync, dashboard, notification API/worker, history, classifier, Same Bank + Same Notification Service | 39 кейсов полностью + 11 частично; все 24 Postman-коллекции (426 проверок); 119 Java-тестов; DB-отчёт | 0 падений P0; применимые кейсы проверены; расхождения контракта заведены |
+| **0. Сейчас (15.12.2026)** | Реализованы auth, budget, goal, transaction, sync, dashboard, notification API/worker, history, classifier, Same Bank + Same Notification Service | 39 кейсов полностью + 11 частично; все 24 Postman-коллекции (426 проверок); 260 Java-тестов; DB-отчёт | 0 падений P0; применимые кейсы проверены; расхождения контракта заведены |
 | **1. Вне MVP v1.0** | Не входит в объём | BUD-05 (пустое имя), BUD-08, BUD-09, TRGT-06, TRGT-09 | Решение продукта о включении в объём |
 | **2. Вне контракта / нет данных** | Открыто | CLS-08 (CRUD правил), CLS-11 (набор 240/172) | Появление требований/данных |
 | **Приёмка MVP** | После закрытия 12 контрактных расхождений | 56 кейсов (39 ✅ + 11 🟡 + 6 ⛔) | Критерии раздела 10.4 |
@@ -383,7 +383,7 @@
 
 | Условие | Проверка |
 |---|---|
-| Сборка и unit/integration-тесты зелёные | `./gradlew clean test integrationTest`; 119/119 |
+| Сборка и unit/integration-тесты зелёные | `./gradlew clean test integrationTest`; 260/260 |
 | Миграции V1–V12 применяются на чистой БД | `FlywayMigrationIntegrationTest`, CI `DB migration check` |
 | Стек поднят: PostgreSQL, `partition-maintainer`, Same Bank, Same Notification Service, backend | `docker compose up -d --wait`; health 200 |
 | SQL-наборы данных выполнены, `connectionId` получен | `00_prepare_dataset.sql`, `01_verify_dataset.sql`, `03_prepare_scenarios.sql` |
@@ -408,8 +408,8 @@
 |---|---|
 | P0-проверки | 100% пройдены |
 | Postman-регресс | 426/426, 0 падений |
-| Java-тесты | 119/119, 0 падений |
-| Unit-покрытие backend | Зафиксировано 17,26% строк; для gate требуется отдельный unit-отчёт и решение по порогу |
+| Java-тесты | 260/260, 0 падений |
+| Покрытие backend | 100% line и 100% branch по объединённым unit + integration; проверка порогов `jacocoTestCoverageVerification` неблокирующая |
 | Применимые кейсы Test-Cases (✅) | 39/39 подтверждены |
 | Открытые блокирующие дефекты | 0 |
 | Расхождения контракта | 18 пунктов заведены; 12 требуют работы/решения |
@@ -436,7 +436,7 @@
 | Риск | Вероятность | Влияние | Способ минимизации |
 |---|---|---|---|
 | Контракт и реализация расходятся (12 пунктов требуют работы), клиенты несовместимы | Высокая | Высокое | Зафиксировать OpenAPI как источник истины, внедрить contract-валидатор, последовательно закрывать расхождения |
-| Низкое unit-покрытие backend (17,26% строк) и отсутствие порогов | Высокая | Среднее | Рефакторинг репозиториев/сервисов, отдельный unit-отчёт, ratchet-порог |
+| Поддержание 100% покрытия backend при росте кода | Средняя | Среднее | Добавлять unit/integration-тесты на новые ветви; `jacocoTestCoverageVerification` настроен на LINE/BRANCH 100% (non-blocking) |
 | `audit_events`/`import_runs` не используются; история есть только по категориям | Средняя | Среднее | Определить объём аудита и писать события либо удалить неиспользуемые таблицы |
 | Нет rate limiting для логина (429) | Средняя | Среднее | Реализовать лимитер и тесты |
 | Нет операций возврата — ALR-15/DSH-06 частичны | Средняя | Среднее | Определить продуктовое правило, добавить API/фикстуры |
@@ -487,4 +487,4 @@
 | 21.11.2026 | `feature/db-flyway` | Первая версия стратегии: только БД и Flyway V1 |
 | 09.12.2026 | `feature/api-tests` | Postman-автоматизация, 17 коллекций, CI |
 | 10.12.2026 | `2e67470` / `feature/api-tests` | Фактический объём модулей, 56 Java-тестов, JaCoCo/Allure/Testcontainers, V1–V10, 18 контрактных расхождений |
-| **15.12.2026** | **`feature/notif-test`** | **Текущая версия:** реализованы уведомления/push, дашборд, история, классификация, Same Notification Service; 24 Postman-коллекции (228/426), 119 Java-тестов, 81 unit/component, V1–V12, фактические значения JaCoCo, обновлены Test-Cases и DB-отчёт |
+| **15.12.2026** | **`feature/notif-test`** (`30cc9d7`, `32dab38`) | **Текущая версия:** реализованы уведомления/push, дашборд, история, классификация, Same Notification Service; 24 Postman-коллекции (228/426), 260 Java-тестов (197 unit/component + 63 integration), backend 100% line/branch/instruction, неблокирующая проверка порогов, Allure-аннотации во всех тестах, V1–V12, обновлены Test-Cases и DB-отчёт |

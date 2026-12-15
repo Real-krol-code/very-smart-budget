@@ -197,19 +197,25 @@ docker compose -f docker-compose.db.yml up -d postgres
 ### Java: unit, интеграционные, покрытие, отчёты
 
 ```bash
-./gradlew test              # unit-тесты обоих модулей (Windows: .\gradlew.bat test)
+./gradlew test              # unit-тесты всех модулей (Windows: .\gradlew.bat test)
 ./gradlew integrationTest   # интеграционные на Testcontainers (нужен Docker)
-./gradlew coverage          # всё вместе + проверка порогов JaCoCo
+./gradlew coverage          # unit + integration + JaCoCo-отчёт
+./gradlew jacocoTestCoverageVerification  # проверка порогов (backend: LINE/BRANCH 100%, non-blocking)
 ./gradlew allureReport      # единый HTML-отчёт Allure
 ```
 
 | Отчёт | Путь |
 | :--- | :--- |
-| Тесты (HTML) | `backend/build/reports/tests/test/index.html` |
+| Тесты (HTML, unit) | `backend/build/reports/tests/test/index.html` |
+| Тесты (HTML, integration) | `backend/build/reports/tests/integrationTest/index.html` |
 | Покрытие JaCoCo | `backend/build/reports/jacoco/test/html/index.html` |
 | Allure | `backend/build/reports/allure-report/allureReport/index.html` |
 
-Пороги покрытия: инструкции/строки/классы — 30 %, ветви — 35 %, методы — 25 %.
+Актуально: backend — **173 unit + 63 integration** теста, покрытие **100 % line / 100 % branch**
+(1416/1416 строк, 514/514 ветвей) по объединённым `test.exec` и `integrationTest.exec`.
+Проверка порогов `jacocoTestCoverageVerification` настроена на 100 % LINE/BRANCH, но не
+блокирует сборку (`failOnViolation = false`). В `same-notification` остаются пороги:
+инструкции/строки/классы — 30 %, ветви — 35 %, методы — 25 %.
 
 ### API-тесты (Postman / newman)
 

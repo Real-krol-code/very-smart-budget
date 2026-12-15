@@ -15,7 +15,7 @@
 | Клиенты | psql в контейнере, DBeaver |
 | Автопроверка схемы | CI `DB migration check` (`.github/workflows/db-migration.yml`); исторический run [#23](https://github.com/Real-krol-code/very-smart-budget/actions/runs/47812719975) (07.12.2026) |
 | Интеграционные тесты | `FlywayMigrationIntegrationTest` на Testcontainers — 3/3 passed (15.12.2026) |
-| Все Java-тесты | 119: 57 backend unit + 38 backend integration + 18 same-bank + 6 same-notification; 0 падений (15.12.2026) |
+| Все Java-тесты | 260: 173 backend unit + 63 backend integration + 18 same-bank + 6 same-notification; 0 падений (15.12.2026) |
 | Локальная проверка схемы | `psql` к поднятому стеку, 15.12.2026: 12 успешных миграций, 20 прикладных таблиц, индексы и ограничения V11/V12 присутствуют |
 | Даты | ручные проверки 17.11.2026; CI 21.11.2026 и 07.12.2026; актуализация 15.12.2026 |
 
@@ -117,7 +117,7 @@
 | `Migration and constraints` (CI `DB migration check`) | исторический run #23, 07.12.2026 | Успешно |
 | `Partition coverage (known bug)` | исторический run #23, 07.12.2026 | Успешно (название job устарело — дефект закрыт) |
 | CI `CI` (unit/integration/JaCoCo/Allure) | исторический run #31, 10.12.2026 | Успешно |
-| Локальная проверка 15.12.2026 | `gradlew clean test` (81 тест) + `integrationTest` (38 тестов), `psql`-проверка V1–V12 | Успешно |
+| Локальная проверка 15.12.2026 | `gradlew clean test` (197 unit-тестов: 173 backend + 18 same-bank + 6 same-notification) + `integrationTest` (63 backend integration-теста), `psql`-проверка V1–V12 | Успешно |
 
 ### 3.7. Наблюдения и рекомендации
 
