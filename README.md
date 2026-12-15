@@ -212,10 +212,12 @@ docker compose -f docker-compose.db.yml up -d postgres
 | Allure | `backend/build/reports/allure-report/allureReport/index.html` |
 
 Актуально: backend — **173 unit + 63 integration** теста, покрытие **100 % line / 100 % branch**
-(1416/1416 строк, 514/514 ветвей) по объединённым `test.exec` и `integrationTest.exec`.
-Проверка порогов `jacocoTestCoverageVerification` настроена на 100 % LINE/BRANCH, но не
-блокирует сборку (`failOnViolation = false`). В `same-notification` остаются пороги:
-инструкции/строки/классы — 30 %, ветви — 35 %, методы — 25 %.
+(1416/1416 строк, 514/514 ветвей); same-bank — **29 тестов**, 100 % line/branch;
+same-notification — **10 тестов**, 100 % line/branch. Всего **275** Java-тестов
+(212 unit/component + 63 integration). Проверка порогов `jacocoTestCoverageVerification`
+настроена на 100 % LINE/BRANCH, но не блокирует сборку (`failOnViolation = false`).
+В `same-notification` остаются пороги: инструкции/строки/классы — 30 %, ветви — 35 %,
+методы — 25 %.
 
 ### API-тесты (Postman / newman)
 

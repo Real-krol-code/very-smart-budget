@@ -236,8 +236,22 @@ Unit-тесты запускаются задачей `test`, интеграци
 | `ServiceTokenFilter.java` | Проверка `X-Service-Token` |
 | `OpenApiConfig.java` | Настройка springdoc для эмулятора |
 | `build.gradle`, `settings.gradle`, `Dockerfile` | Сборка модуля как самостоятельного проекта |
-| `BankStoreTest.java` | Unit-тест хранилища |
+| `BankStoreTest.java` | Unit-тесты хранилища: пагинация, курсоры, фильтры, fault |
+| `BankControllerTest.java` | Валидация запроса и QA-инъекция сбоев |
+| `ServiceTokenFilterTest.java` | Проверка `X-Service-Token` и публичных endpoint |
+| `OpenApiConfigTest.java` | Security scheme `serviceToken` |
+| `SameBankApplicationTest.java` | Точка входа и запуск приложения |
 | `src/main/resources/application.yml` | Порт и `SAME_BANK_SERVICE_TOKEN` |
+
+**`same-notification/`** — сервис push-уведомлений:
+
+| Файл | Назначение |
+|---|---|
+| `NotifierApplication.java` | Точка входа, порт 8082 |
+| `PushController.java` | `POST /v1/push-notifications`, `GET /test/delivered`: Bearer-токен, 503/400-сценарии, идемпотентность |
+| `PushControllerTest.java` | Unit-тесты Push API и граничных значений |
+| `NotifierApplicationTest.java` | Точка входа и запуск приложения |
+| `src/main/resources/application.yml` | Порт и `notification.service-token` |
 
 **`postman/`** — QA-стенд API-тестов:
 
@@ -570,8 +584,12 @@ $env:APP_BOOTSTRAP_USER_PASSWORD="AdminPassword123!"
 не падает. В `same-notification` пороги блокирующие (instruction 30%, branch 35%,
 line 30%, method 25%, class 30%); в `same-bank` порогов нет.
 
-Актуально по backend: **100% line (1416/1416)**, **100% branch (514/514)**,
-**100% instruction (7777/7777)** по объединённым unit + integration данным.
+Актуально:
+
+- backend — **100% line (1416/1416)**, **100% branch (514/514)**, **100% instruction (7777/7777)** по объединённым unit + integration данным;
+- same-bank — **100% line (132/132)**, **100% branch (72/72)**, **100% instruction (823/823)**;
+- same-notification — **100% line (25/25)**, **100% branch (12/12)**, **100% instruction (156/156)**;
+- всего 275 Java-тестов (212 unit/component + 63 integration).
 
 Отдельно:
 
@@ -649,8 +667,8 @@ node scripts/qa-run.mjs run --db-mode host --psql "C:\Program Files\PostgreSQL\1
 | Артефакт | Путь |
 |---|---|
 | JUnit XML (unit/integration) | `backend/build/test-results/test/*.xml`, `backend/build/test-results/integrationTest/*.xml`, `same-bank/build/test-results/test/*.xml`, `same-notification/build/test-results/test/*.xml` |
-| HTML-отчёт тестов | `backend/build/reports/tests/test/index.html`, `backend/build/reports/tests/integrationTest/index.html` |
-| JaCoCo HTML / XML | `backend/build/reports/jacoco/test/html/index.html`, `backend/build/reports/jacoco/test/jacocoTestReport.xml` |
+| HTML-отчёт тестов | `backend/build/reports/tests/test/index.html`, `backend/build/reports/tests/integrationTest/index.html`, `same-bank/build/reports/tests/test/index.html`, `same-notification/build/reports/tests/test/index.html` |
+| JaCoCo HTML / XML | `backend/build/reports/jacoco/test/html/index.html`, `backend/build/reports/jacoco/test/jacocoTestReport.xml`, `same-bank/build/reports/jacoco/test/jacocoTestReport.xml`, `same-notification/build/reports/jacoco/test/jacocoTestReport.xml` |
 | Allure (single-file) | `backend/build/reports/allure-report/allureReport/index.html` |
 | Allure raw results | `backend/build/allure-results/` |
 | Newman-отчёт | `postman/reports/run-<UTC-время>/`: `report.html`, `report.md`, `junit.xml`, `summary.md`, `result.json`, `raw/` |

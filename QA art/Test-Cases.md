@@ -2,7 +2,7 @@
 
 > **Актуализировано:** 15.12.2026.
 > **Объект:** бэкенд Finance App, Same Bank (эмулятор) и Same Notification Service; ветка `feature/notif-test`.
-> **Основания:** требования SRC-01, доска аналитика (UC-01…UC-16), `docs/api/client-api.openapi.yaml` и `docs/api/contracts.md`, реализация `backend/src/main`, миграции V1–V12, Postman-коллекции (24 коллекции / 228 запросов / 426 проверок), Java-тесты (173 backend unit + 63 backend integration + 18 same-bank + 6 same-notification = 260), backend покрытие 100% line/branch (unit + integration).
+> **Основания:** требования SRC-01, доска аналитика (UC-01…UC-16), `docs/api/client-api.openapi.yaml` и `docs/api/contracts.md`, реализация `backend/src/main`, миграции V1–V12, Postman-коллекции (24 коллекции / 228 запросов / 426 проверок), Java-тесты (173 backend unit + 63 backend integration + 29 same-bank + 10 same-notification = 275), покрытие 100% line/branch по всем модулям.
 > **Что изменилось:** реализованы дашборд, Notification API и push-worker, API истории, автоклассификация и Same Notification Service; добавлены коллекции 17–23, обновлена применимость кейсов (39 полностью, 11 частично, 6 заблокировано) и расхождения контракта (закрыты пункты 8–11).
 
 ## 1. Легенда и правила применения
@@ -155,7 +155,7 @@ _Текущий этап: движок реализован (`OperationClassifie
 | **0. Текущий API-регресс + E2E бэкенда** | Реализовано | Auth, budgets, goals, transactions, sync, dashboard, notifications + push, history, classifier, Same Bank + QA-инъекция сбоев, Same Notification Service | ✅ 39 кейсов; 🟡 11 кейсов |
 | **1. Вне MVP v1.0** | Не входит в объём | CRUD категорий, копирование бюджета, изменение/удаление цели | BUD-08, BUD-09, TRGT-06, TRGT-09 (⛔) |
 | **2. Вне контракта v1.0 / нет данных** | Открыто | CRUD правил классификации, набор 240 операций | CLS-08, CLS-11 (⛔); CLS-08 может быть закрыт SQL-фикстурой |
-| **3. Приёмка / E2E** | После закрытия контрактных расхождений | Все модули MVP реализованы; 24 Postman-коллекции, 426 проверок, 260 Java-тестов | 56 кейсов (39 ✅ + 11 🟡 + 6 ⛔) |
+| **3. Приёмка / E2E** | После закрытия контрактных расхождений | Все модули MVP реализованы; 24 Postman-коллекции, 426 проверок, 275 Java-тестов | 56 кейсов (39 ✅ + 11 🟡 + 6 ⛔) |
 
 ---
 

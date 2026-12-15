@@ -286,7 +286,8 @@ PostgreSQL через Testcontainers, поэтому переменные `BUDGE
 в skipped при обычном `test`. Задача `coverage` строит JaCoCo-отчёты; проверка порогов
 `jacocoTestCoverageVerification` для backend настроена на 100% LINE/BRANCH с
 `failOnViolation = false` и не блокирует сборку при недостижении порога. Актуально:
-backend — 173 unit + 63 integration-теста, покрытие 100% line/branch.
+backend — 173 unit + 63 integration-теста, same-bank — 29 тестов, same-notification —
+10 тестов; покрытие 100% line/branch во всех модулях.
 
 ## 9. Планировщик (коллекция 23)
 
