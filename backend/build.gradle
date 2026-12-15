@@ -29,6 +29,7 @@ dependencies {
     runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.6'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-webmvc-test'
 
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     testImplementation 'org.testcontainers:testcontainers-postgresql'
@@ -81,12 +82,36 @@ def jacocoExecutionData = files(
 )
 
 tasks.named('jacocoTestReport') {
-    executionData.from jacocoExecutionData
+    executionData.setFrom(jacocoExecutionData)
     reports {
         html.required = true
         xml.required = true
         csv.required = false
     }
+}
+
+tasks.named('jacocoTestCoverageVerification') {
+    description = 'Verifies combined unit + integration coverage against the 100% thresholds.'
+    dependsOn tasks.named('test'), tasks.named('integrationTest')
+    executionData.setFrom(jacocoExecutionData)
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 1.0
+            }
+            limit {
+                counter = 'BRANCH'
+                value = 'COVEREDRATIO'
+                minimum = 1.0
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('jacocoTestCoverageVerification')
 }
 
 tasks.register('coverage') {

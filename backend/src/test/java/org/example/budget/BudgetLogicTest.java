@@ -145,6 +145,58 @@ class BudgetLogicTest {
     }
 
     @Test
+    @Story("Валидация входа")
+    @DisplayName("Неположительный доход и отсутствующее распределение отклоняются")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsNonPositiveIncomeAndMissingShares() {
+        for (long income : new long[]{0, -1}) {
+            ApiException exception = assertThrows(
+                    ApiException.class,
+                    () -> BudgetCalculator.calculate(income, List.of(new Share(A, 10000)))
+            );
+            assertEquals("INVALID_REQUEST", exception.code());
+        }
+
+        ApiException noShares = assertThrows(
+                ApiException.class,
+                () -> BudgetCalculator.calculate(100, null)
+        );
+        assertEquals("INVALID_REQUEST", noShares.code());
+
+        ApiException emptyShares = assertThrows(
+                ApiException.class,
+                () -> BudgetCalculator.calculate(100, List.of())
+        );
+        assertEquals("INVALID_REQUEST", emptyShares.code());
+    }
+
+    @Test
+    @Story("Валидация долей")
+    @DisplayName("Некорректная доля отклоняется по каждому из полей")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsInvalidShareFields() {
+        List<Share> invalid = List.of(
+                new Share(null, 10000),
+                new Share(A, null),
+                new Share(A, -1),
+                new Share(A, 10001)
+        );
+        for (Share share : invalid) {
+            ApiException exception = assertThrows(
+                    ApiException.class,
+                    () -> BudgetCalculator.calculate(100, List.of(share))
+            );
+            assertEquals("INVALID_SHARE", exception.details().getFirst().reason());
+        }
+
+        ApiException nullShare = assertThrows(
+                ApiException.class,
+                () -> BudgetCalculator.calculate(100, java.util.Arrays.asList((Share) null))
+        );
+        assertEquals("INVALID_SHARE", nullShare.details().getFirst().reason());
+    }
+
+    @Test
     @Story("Пороги лимита")
     @DisplayName("Порог 80% определяется без округления")
     @Severity(SeverityLevel.BLOCKER)

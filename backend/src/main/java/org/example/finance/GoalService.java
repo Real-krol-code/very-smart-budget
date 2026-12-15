@@ -206,7 +206,7 @@ public class GoalService {
         try { return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(c.getBytes(StandardCharsets.UTF_8))); }
         catch (Exception e) { throw new IllegalStateException(e); }
     }
-    private String writeJson(Object o) { try { return om.writeValueAsString(o); } catch (Exception e) { throw new IllegalStateException(e); } }
+    String writeJson(Object o) { try { return om.writeValueAsString(o); } catch (Exception e) { throw new IllegalStateException(e); } }
     private String encode(GoalView g) { return Base64.getUrlEncoder().withoutPadding().encodeToString((g.createdAt() + "|" + g.id()).getBytes(StandardCharsets.UTF_8)); }
     private String decode(String s) { try { return new String(Base64.getUrlDecoder().decode(s), StandardCharsets.UTF_8); } catch (IllegalArgumentException e) { throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid cursor"); } }
 }

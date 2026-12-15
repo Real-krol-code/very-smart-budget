@@ -203,6 +203,41 @@ class AuthServiceTest {
     }
 
     @Test
+    @Story("Валидация запроса")
+    @DisplayName("Отсутствующий запрос, логин или пароль отклоняются")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsMissingCredentials() {
+        assertThrows(InvalidCredentialsException.class, () -> authService.login(null));
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> authService.login(new LoginRequest(null, "password"))
+        );
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> authService.login(new LoginRequest("user@example.com", null))
+        );
+
+        verifyNoInteractions(userRepository, jwtService);
+    }
+
+    @Test
+    @Story("Валидация запроса")
+    @DisplayName("Пустой логин или пароль отклоняются")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsBlankCredentials() {
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> authService.login(new LoginRequest("  ", "password"))
+        );
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> authService.login(new LoginRequest("user@example.com", "  "))
+        );
+
+        verifyNoInteractions(userRepository, jwtService);
+    }
+
+    @Test
     @Story("Проверка токена доступа")
     @DisplayName("Действующий пользователь успешно аутентифицируется по токену")
     @Severity(SeverityLevel.CRITICAL)

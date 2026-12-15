@@ -20,10 +20,13 @@ import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -50,6 +53,8 @@ class PushWorkerTest {
     private final AtomicReference<String> lastIdempotencyKey = new AtomicReference<>();
     private final AtomicReference<String> lastAuthorization = new AtomicReference<>();
     private final AtomicReference<String> lastBody = new AtomicReference<>();
+    private final CountDownLatch hangStarted = new CountDownLatch(1);
+    private final CountDownLatch hangRelease = new CountDownLatch(1);
 
     @BeforeEach
     void startServer() throws IOException {
@@ -73,8 +78,38 @@ class PushWorkerTest {
             } else if ("http400".equals(mode)) {
                 status = 400;
                 body = "{}";
+            } else if ("badRetryAfter".equals(mode)) {
+                status = 500;
+                exchange.getResponseHeaders().add("Retry-After", "not-a-number");
+                body = "{}";
+            } else if ("longRetryAfter".equals(mode)) {
+                status = 429;
+                exchange.getResponseHeaders().add("Retry-After", "90000");
+                body = "{}";
+            } else if ("invalidJson".equals(mode)) {
+                body = "not-json";
+            } else if ("wrongStatus".equals(mode)) {
+                body = "{\"status\":\"REJECTED\",\"notificationId\":\""
+                        + notificationId.get()
+                        + "\",\"deliveryRequestId\":\"delivery-1\"}";
+            } else if ("blankDeliveryId".equals(mode)) {
+                body = "{\"status\":\"ACCEPTED\",\"notificationId\":\""
+                        + notificationId.get()
+                        + "\",\"deliveryRequestId\":\"\"}";
+            } else if ("longDeliveryId".equals(mode)) {
+                body = "{\"status\":\"ACCEPTED\",\"notificationId\":\""
+                        + notificationId.get()
+                        + "\",\"deliveryRequestId\":\"" + "x".repeat(129) + "\"}";
             } else if ("timeout".equals(mode)) {
                 sleep(Duration.ofMillis(6_500));
+                body = acceptedBody(notificationId.get());
+            } else if ("hang".equals(mode)) {
+                hangStarted.countDown();
+                try {
+                    hangRelease.await(10, TimeUnit.SECONDS);
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                }
                 body = acceptedBody(notificationId.get());
             } else if ("invalidAck".equals(mode)) {
                 body = acceptedBody(UUID.randomUUID().toString());
@@ -95,6 +130,7 @@ class PushWorkerTest {
 
     @AfterEach
     void stopServer() {
+        hangRelease.countDown();
         server.stop(0);
     }
 
@@ -253,6 +289,195 @@ class PushWorkerTest {
 
         verify(outbox).finish(eq(job), isNull(), eq("NO_RECIPIENT"), eq(0L));
         assertEquals(0, requests.get());
+    }
+
+    @Test
+    @Story("Конфигурация")
+    @DisplayName("Пустой token или URI без хоста отклоняются при создании воркера")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsInvalidConfiguration() {
+        org.junit.jupiter.api.Assertions.assertThrows(
+                IllegalArgumentException.class,
+                () -> new PushWorker(outbox, "http://127.0.0.1:8082", " ")
+        );
+        org.junit.jupiter.api.Assertions.assertThrows(
+                IllegalArgumentException.class,
+                () -> new PushWorker(outbox, "no-host", "token")
+        );
+    }
+
+    @Test
+    @Story("Отсутствие задач")
+    @DisplayName("Пустая очередь не запускает отправку")
+    @Severity(SeverityLevel.NORMAL)
+    void doesNothingWithEmptyQueue() {
+        when(outbox.claim()).thenReturn(Optional.empty());
+
+        worker().dispatch();
+
+        verify(outbox).expire();
+        verify(outbox, times(1)).claim();
+        verify(outbox, org.mockito.Mockito.never()).finish(
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.any(),
+                org.mockito.ArgumentMatchers.anyLong()
+        );
+        assertEquals(0, requests.get());
+    }
+
+    @Test
+    @Story("Ограничение пакета")
+    @DisplayName("За один запуск обрабатывается не более 20 заданий")
+    @Severity(SeverityLevel.CRITICAL)
+    void processesAtMostBatchSizeJobs() {
+        UUID id = UUID.randomUUID();
+        notificationId.set(id.toString());
+        var job = job(id, "recipient-1", "LIMIT_80", "text", 1);
+        when(outbox.claim()).thenReturn(Optional.of(job));
+
+        worker().dispatch();
+
+        verify(outbox, times(20)).claim();
+        verify(outbox, times(20)).finish(eq(job), eq("delivery-1"), isNull(), eq(0L));
+        assertEquals(20, requests.get());
+    }
+
+    @Test
+    @Story("Остановка воркера")
+    @DisplayName("Прерванный поток не забирает задания из очереди")
+    @Severity(SeverityLevel.NORMAL)
+    void interruptedThreadDoesNotClaimJobs() {
+        Thread.currentThread().interrupt();
+        try {
+            worker().dispatch();
+        } finally {
+            Thread.interrupted();
+        }
+
+        verify(outbox).expire();
+        verify(outbox, org.mockito.Mockito.never()).claim();
+    }
+
+    @Test
+    @Story("Повторные попытки")
+    @DisplayName("Некорректный Retry-After трактуется как ноль секунд")
+    @Severity(SeverityLevel.NORMAL)
+    void treatsInvalidRetryAfterAsZero() {
+        UUID id = UUID.randomUUID();
+        notificationId.set(id.toString());
+        behavior.set("badRetryAfter");
+        var job = job(id, "recipient-1", "LIMIT_80", "text", 1);
+        when(outbox.claim()).thenReturn(Optional.of(job), Optional.empty());
+
+        worker().dispatch();
+
+        verify(outbox).finish(eq(job), isNull(), eq("HTTP_500"), eq(1L));
+    }
+
+    @Test
+    @Story("Повторные попытки")
+    @DisplayName("Retry-After за пределом окна доставки не создаёт повтор")
+    @Severity(SeverityLevel.NORMAL)
+    void ignoresRetryAfterOutsideDeliveryWindow() {
+        UUID id = UUID.randomUUID();
+        notificationId.set(id.toString());
+        behavior.set("longRetryAfter");
+        var job = job(id, "recipient-1", "LIMIT_80", "text", 1);
+        when(outbox.claim()).thenReturn(Optional.of(job), Optional.empty());
+
+        worker().dispatch();
+
+        verify(outbox).finish(eq(job), isNull(), eq("HTTP_429"), eq(0L));
+    }
+
+    @Test
+    @Story("Некорректный ответ")
+    @DisplayName("Статус ACCEPTED с неверным status помечается INVALID_ACK")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsNonAcceptedStatus() {
+        UUID id = UUID.randomUUID();
+        notificationId.set(id.toString());
+        behavior.set("wrongStatus");
+        var job = job(id, "recipient-1", "LIMIT_80", "text", 1);
+        when(outbox.claim()).thenReturn(Optional.of(job), Optional.empty());
+
+        worker().dispatch();
+
+        verify(outbox).finish(eq(job), isNull(), eq("INVALID_ACK"), eq(0L));
+    }
+
+    @Test
+    @Story("Некорректный ответ")
+    @DisplayName("Пустой deliveryRequestId помечается INVALID_ACK")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsBlankDeliveryRequestId() {
+        UUID id = UUID.randomUUID();
+        notificationId.set(id.toString());
+        behavior.set("blankDeliveryId");
+        var job = job(id, "recipient-1", "LIMIT_80", "text", 1);
+        when(outbox.claim()).thenReturn(Optional.of(job), Optional.empty());
+
+        worker().dispatch();
+
+        verify(outbox).finish(eq(job), isNull(), eq("INVALID_ACK"), eq(0L));
+    }
+
+    @Test
+    @Story("Некорректный ответ")
+    @DisplayName("Слишком длинный deliveryRequestId помечается INVALID_ACK")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsTooLongDeliveryRequestId() {
+        UUID id = UUID.randomUUID();
+        notificationId.set(id.toString());
+        behavior.set("longDeliveryId");
+        var job = job(id, "recipient-1", "LIMIT_80", "text", 1);
+        when(outbox.claim()).thenReturn(Optional.of(job), Optional.empty());
+
+        worker().dispatch();
+
+        verify(outbox).finish(eq(job), isNull(), eq("INVALID_ACK"), eq(0L));
+    }
+
+    @Test
+    @Story("Некорректный ответ")
+    @DisplayName("Невалидный JSON в 202-ответе помечается INVALID_ACK")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsMalformedAcknowledgementJson() {
+        UUID id = UUID.randomUUID();
+        notificationId.set(id.toString());
+        behavior.set("invalidJson");
+        var job = job(id, "recipient-1", "LIMIT_80", "text", 1);
+        when(outbox.claim()).thenReturn(Optional.of(job), Optional.empty());
+
+        worker().dispatch();
+
+        verify(outbox).finish(eq(job), isNull(), eq("INVALID_ACK"), eq(0L));
+    }
+
+    @Test
+    @Story("Прерывание")
+    @DisplayName("Прерванный HTTP-запрос сохраняется как INTERRUPTED")
+    @Severity(SeverityLevel.NORMAL)
+    void recordsInterruptedRequest() throws Exception {
+        UUID id = UUID.randomUUID();
+        notificationId.set(id.toString());
+        behavior.set("hang");
+        var job = job(id, "recipient-1", "LIMIT_80", "text", 1);
+        when(outbox.claim()).thenReturn(Optional.of(job), Optional.empty());
+
+        Thread thread = new Thread(() -> worker().dispatch(), "push-worker-test");
+        thread.start();
+        try {
+            assertTrue(hangStarted.await(5, TimeUnit.SECONDS));
+            thread.interrupt();
+            thread.join(5_000);
+            assertFalse(thread.isAlive());
+        } finally {
+            hangRelease.countDown();
+        }
+
+        verify(outbox).finish(eq(job), isNull(), eq("INTERRUPTED"), eq(1L));
     }
 
     private PushWorker worker() {
