@@ -5,16 +5,16 @@
   "description": "Автоматизация QA-прогона Postman: SQL-набор данных, коллекции newman по порядку номеров, HTML/JUnit/Markdown-отчёт.",
   "type": "module",
   "scripts": {
-    "ci": "node scripts/qa-run.mjs ci",
-    "qa": "node scripts/qa-run.mjs run",
+    "ci": "node scripts/qa-run.mjs ci --push-test --scheduler-test",
+    "qa": "node scripts/qa-run.mjs run --push-test --scheduler-test",
     "check:collections": "node scripts/check-collections.mjs",
     "qa:dataset": "node scripts/qa-run.mjs dataset",
     "qa:test": "node scripts/qa-run.mjs test",
     "qa:report": "node scripts/qa-run.mjs report",
     "qa:list": "node scripts/qa-run.mjs list",
     "checklist": "node scripts/qa-run.mjs checklist",
-    "qa:push": "node scripts/qa-run.mjs test --push-test",
-    "qa:scheduler": "node scripts/qa-run.mjs test --scheduler-test",
+    "qa:push": "node scripts/qa-run.mjs run --only 01,22 --push-test --reset",
+    "qa:scheduler": "node scripts/qa-run.mjs run --only 01,23 --scheduler-test --reset",
     "mock:push": "node mocks/same-notification-mock.mjs"
   },
   "devDependencies": {

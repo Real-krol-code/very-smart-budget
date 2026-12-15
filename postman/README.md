@@ -7,8 +7,7 @@ Newman-прогон и отчёты. Коллекции построены по 
 - Backend: `http://localhost:8080`
 - Same Bank (эмулятор внешнего банка): `http://localhost:8081`
 - PostgreSQL: внутри Docker-сети; с хоста — `localhost:5433`
-- Same Notification Service: в проекте отсутствует, для push-тестов используется QA-заглушка
-  `postman/mocks/same-notification-mock.mjs`
+- Same Notification Service: `same-notification` в Docker Compose, `http://localhost:8082`
 
 ## 1. Состав комплекта
 
@@ -16,7 +15,7 @@ Newman-прогон и отчёты. Коллекции построены по 
 postman/
 ├── collections/                        # 24 коллекции, порядок задаётся числовым префиксом
 ├── FinanceApp_Local.postman_environment.json
-├── mocks/same-notification-mock.mjs    # QA-заглушка Same Notification Service
+├── mocks/same-notification-mock.mjs    # QA-заглушка Same Notification Service (опционально)
 ├── scripts/
 │   ├── qa-run.mjs                      # dataset + newman + report
 │   ├── check-collections.mjs           # статическая проверка скриптов
@@ -37,7 +36,7 @@ postman/
 - Docker Desktop (Linux engine) и Docker Compose;
 - Node.js ≥ 20 (проверено на Node 26);
 - установленный `newman` (`npm install` в каталоге `postman/`);
-- запущенный стек: `postgres`, `same-bank`, `backend`;
+- запущенный стек: `postgres`, `same-bank`, `same-notification`, `backend`;
 - bootstrap-пользователь (`APP_BOOTSTRAP_ENABLED=true`, `SPRING_PROFILES_ACTIVE=local`).
 
 Полная инструкция по `.env`, JWT и запуску — в [01_RUN_SYSTEM.md](01_RUN_SYSTEM.md).
@@ -69,8 +68,8 @@ postman/
 | `notificationFixture100Id` | `…0182` — фикстура уведомления 100% |
 | `notificationFixtureTransportId` | `…0183` — фикстура уведомления QA Transport |
 | `pushFixtureNotificationId` | `…0191` — fixture push-уведомления |
-| `pushMockBaseUrl` | `http://localhost:9099` — QA-заглушка push |
-| `pushMockToken` | `qa-push-token` — токен заглушки |
+| `sameNotificationBaseUrl` | `http://localhost:8082` — Same Notification Service |
+| `sameNotificationToken` | Bearer-токен сервиса; qa-run берёт `APP_PUSH_TOKEN` из `.env` |
 | `pushTestEnabled` | `false` по умолчанию; `true` включает коллекцию 22 |
 | `schedulerTestEnabled` | `false` по умолчанию; `true` включает коллекцию 23 |
 | `goalId`, `contributionId`, `budgetId`, `budgetVersion`, `transactionId`, `transactionVersion`, `firstCategoryId`, `secondCategoryId` | состояние, передаваемое между коллекциями |
@@ -124,7 +123,8 @@ postman/
 
 ### 4.5. Повторный запуск
 
-- Полный прогон: `node scripts/qa-run.mjs run --reset`.
+- Полный прогон: `node scripts/qa-run.mjs run --reset --push-test --scheduler-test`
+  (или `npm run qa -- --reset`; обе включают коллекции 22 и 23).
 - Без `--reset` коллекция 12 упадёт на существующем бюджете текущего месяца, а 07 — на
   завершённой цели. Это ожидаемое ограничение исходного комплекта, а не дефект Backend.
 - Коллекции 17–21 требуют, чтобы `03_prepare_scenarios.sql` был выполнен; qa-run делает
@@ -156,12 +156,15 @@ postman/
 | 19 | `19_budget_limit_notifications` | 30 | пороги 80%/100%: ниже 80, ровно 80, 100, превышение, повторное достижение без дублей, смена категории и пересчёт дашборда, сохранение снапшота в БД (через GET) |
 | 20 | `20_auto_classification` | 17 | MERCHANT_EQUALS, MCC_EQUALS, DESCRIPTION_CONTAINS, NO_MATCH, CATEGORY_UNAVAILABLE, невалидные операции, повторная синхронизация, сохранение ручной категории при CHANGED_DUPLICATE, статистика бюджета |
 | 21 | `21_category_history` | 21 | история до/после смены, старая/новая категории, дата, инициатор, objectUrl, пустая история, изоляция, 401/404/400 |
-| 22 | `22_push_service` | 6 | push через QA-заглушку: успешная доставка 202 ACCEPTED, Idempotency-Key = notificationId, payload, отсутствие повторной доставки, доступность уведомления через API. Только с `--push-test` |
-| 23 | `23_sync_scheduler` | 17 | планировщик: автоматический импорт без ручного sync, идемпотентность на следующем тике, HTTP 500 внешнего API, восстановление, сохранение результата импорта. Только с `--scheduler-test` и `SYNC_CRON=*/10 * * * * *` |
+| 22 | `22_push_service` | 13 | реальный Same Notification Service: health, `POST /v1/push-notifications` (202/401/503+`Retry-After`/400, идемпотентность), `GET /test/delivered`, доставка fixture PushWorker и отсутствие дублей, доступность уведомления через API. Только с `--push-test` |
+| 23 | `23_sync_scheduler` | 21 | планировщик: автоматический импорт без ручного sync, идемпотентность на следующем тике, HTTP 500 внешнего API, восстановление, сохранение результата импорта; явные проверки `POST/DELETE /test/faults` (400/401/200). Только с `--scheduler-test` (qa-run сам включает `SYNC_CRON=*/10` на время коллекции) |
 
-Всего: **24 коллекции, 194 выполняемых запроса, 365 проверок** в обычном профиле.
-Коллекции 22 и 23 в обычном профиле пропускаются (`pm.execution.skipRequest`) и
-запускаются отдельно (см. разделы 8–9).
+Всего: **24 коллекции, 194 выполняемых запроса, 365 проверок** без коллекций 22/23.
+Коллекции 22 и 23 пропускаются без флагов `--push-test`/`--scheduler-test`
+(`pm.execution.skipRequest`); `npm run qa` и `npm run ci` включают их автоматически.
+qa-run сам готовит окружение для этих проверок: сбрасывает same-notification перед
+push-тестами и переключает backend на быстрый cron на время коллекции 23, возвращая
+исходное значение `SYNC_CRON` после прогона (см. разделы 8–9).
 
 ## 6. Порядок запуска
 
@@ -178,7 +181,8 @@ postman/
 - 12 создаёт бюджет текущего месяца; 13/14 работают с `budgetId`/`budgetVersion`.
 - 17–21 самодостаточны после `03_prepare_scenarios.sql`; 18/21/07 сами логинят второго
   пользователя.
-- 22 требует push-профиль и запущенную заглушку; 23 — быстрый cron.
+- 22 требует запущенный `same-notification` (в compose push включён по умолчанию); 23 —
+  backend, запущенный через docker compose (qa-run сам переключает его на быстрый cron).
 
 `*` — коллекции 22/23 пропускаются без соответствующего флага.
 
@@ -189,7 +193,7 @@ postman/
 ```powershell
 cd postman
 npm install
-node scripts/qa-run.mjs run --reset
+node scripts/qa-run.mjs run --reset --push-test --scheduler-test
 # эквивалент: npm run qa -- --reset
 ```
 
@@ -217,43 +221,49 @@ node scripts/check-collections.mjs
 
 ## 8. Push-тесты (коллекция 22)
 
-Требуются: QA-заглушка, push-enabled Backend и fixture из `03_prepare_scenarios.sql`.
+Коллекция работает с реальным Same Notification Service из `docker-compose.yml` (порт 8082,
+токен `APP_PUSH_TOKEN`). Backend в compose уже запускается с `APP_PUSH_ENABLED=true` и
+`APP_PUSH_BASE_URL=http://same-notification:8082`; отдельный push-профиль и QA-заглушка
+не нужны. Для `run`/`ci` qa-run сам пересоздаёт контейнер same-notification перед
+подготовкой fixture, чтобы `/test/delivered` был чистым:
 
 ```powershell
-# 1. Заглушка Same Notification Service (отдельный терминал)
 cd postman
-node mocks/same-notification-mock.mjs
-
-# 2. Подготовить fixture (push ещё выключен)
-node scripts/qa-run.mjs dataset
-
-# 3. Перезапустить Backend с push-профилем (из корня репозитория)
-$env:APP_PUSH_BASE_URL='http://host.docker.internal:9099'
-$env:APP_PUSH_TOKEN='qa-push-token'
-docker compose -f docker-compose.yml -f docker-compose.push.yml up -d --force-recreate backend
-
-# 4. Прогнать коллекцию 22
-cd postman
-node scripts/qa-run.mjs test --only 01,22 --push-test --connection-id <connectionId>
-
-# 5. Вернуть обычный профиль
-docker compose -f docker-compose.yml up -d --force-recreate backend
+node scripts/qa-run.mjs run --only 01,22 --push-test --reset
+# или npm run qa:push
 ```
 
-Проверяется успешная доставка и обработка очереди. Сценарии **429, 500, таймаут,
-исчерпание попыток и отсутствие получателя** невозможно надежно воспроизвести через
-публичный HTTP API: `PushWorker` — фоновый планировщик, у него нет endpoint запуска,
-а состояние `notification_outbox` наружу не отдаётся. Эти сценарии покрыты JUnit-тестом:
+Команда `test --push-test` не пересоздаёт сервис (dataset уже подготовлен) — для
+повторяемого push-прогона используйте `run` или `ci`.
+
+Проверяются:
+
+- `GET /actuator/health` сервиса;
+- `POST /v1/push-notifications`: `202 ACCEPTED` с `deliveryRequestId`, повтор с тем же
+  `Idempotency-Key`, `401` без Authorization, `503` + `Retry-After: 2` для recipient с `fail`,
+  `400` `REJECTED` для recipient с `reject`;
+- `GET /test/delivered`: принятая доставка сохранена, неуспешные запросы не сохранены;
+- интеграция с Backend: PushWorker доставил fixture-уведомление `…0191` ровно один раз,
+  повторный опрос не создаёт дубль, уведомление доступно через `GET /v1/notifications/{id}`.
+
+URL и токен сервиса в Postman — переменные `sameNotificationBaseUrl` и
+`sameNotificationToken`; `qa-run.mjs` подставляет URL из `QA_SAME_NOTIFICATION_URL`
+(если задан) и токен из `APP_PUSH_TOKEN` в `.env`.
+
+Сценарии **429, 500, таймаут, исчерпание попыток и отсутствие получателя** управляются
+фоновым `PushWorker`, у которого нет endpoint запуска, а состояние `notification_outbox`
+наружу не отдаётся. Они покрыты JUnit-тестом:
 
 ```powershell
 cd backend
 ..\gradlew.bat test --tests org.example.notification.PushWorkerTest
 ```
 
-`PushWorkerTest` (7 тестов) проверяет ACCEPTED, HTTP 500/429 + `Retry-After`, таймаут,
+`PushWorkerTest` (9 тестов) проверяет ACCEPTED, HTTP 500/429 + `Retry-After`, таймаут,
 `INVALID_ACK`, `NO_RECIPIENT` и прекращение повторов при `MAX_ATTEMPTS`. Отключение push —
 `@ConditionalOnProperty(name = "app.push.enabled", havingValue = "true")`; при выключенном
-флаге бин `PushWorker` не создаётся и outbox не обрабатывается.
+флаге бин `PushWorker` не создаётся и outbox не обрабатывается. QA-заглушка
+`postman/mocks/same-notification-mock.mjs` остаётся опциональной для локальных экспериментов.
 
 Полная проверка Backend и Same Bank (unit + integration + JaCoCo-отчёты):
 
@@ -277,21 +287,20 @@ PostgreSQL через Testcontainers, поэтому переменные `BUDGE
 ## 9. Планировщик (коллекция 23)
 
 У `SyncScheduler` нет публичного HTTP-триггера, поэтому используется контролируемый
-запуск: Backend перезапускается с cron каждые 10 секунд, а ожидание тика делается
-через QA-задержку Same Bank для отдельного пользователя `ext-user-empty`.
+запуск: перед коллекцией 23 qa-run сам пересоздаёт backend из docker compose с
+`SYNC_CRON=*/10 * * * * *`, а после прогона возвращает исходное значение `SYNC_CRON`
+(из окружения или `.env`, по умолчанию `0 0 * * * *`). Ожидание тика выполняется через
+QA-задержку Same Bank для отдельного пользователя `ext-user-empty`.
 
 ```powershell
-# 1. Backend с быстрым расписанием (из корня репозитория)
-$env:SYNC_CRON='*/10 * * * * *'
-docker compose -f docker-compose.yml up -d --force-recreate backend
-
-# 2. Прогон (подготовит dataset и запустит 01 + 23)
 cd postman
 node scripts/qa-run.mjs run --only 01,23 --scheduler-test --reset
-
-# 3. Вернуть обычный cron
-docker compose -f docker-compose.yml up -d --force-recreate backend
+# или npm run qa:scheduler
 ```
+
+Ручной запуск backend с `SYNC_CRON` и `docker compose up --force-recreate` больше не
+требуется. Если backend запущен не через docker compose, qa-run предупредит и
+предположит, что быстрый cron уже настроен.
 
 Проверяется автоматический импорт новой операции без вызова `POST /v1/sync`, отсутствие
 дублей на следующем тике, недоступность Same Bank (HTTP 500) и восстановление после снятия
@@ -329,10 +338,10 @@ LIMIT 10;
 |---|---|---|
 | PostgreSQL + Flyway | все API-тесты | обязательна |
 | Same Bank (`same-bank`) | коллекции 08, 15, 16, 17, 19, 20, 21, 23 | обязательна для этих коллекций |
-| QA-инъекция сбоев Same Bank (`POST /test/faults`) | 08 (HTTP 500), 23 (задержка/500) | добавлена в эмулятор как тестовая инфраструктура; без неё сценарии ошибок не воспроизводимы |
-| QA-заглушка Same Notification Service | 22 | без неё коллекция пропускается |
-| Push-enabled профиль Backend | 22 | обычный профиль пропускает 22 |
-| `SYNC_CRON=*/10` | 23 | обычный cron пропускает 23 |
+| QA-инъекция сбоев Same Bank (`POST /test/faults`) | 08 (HTTP 500), 23 (задержка/500, валидация 400/401, повторный DELETE) | добавлена в эмулятор как тестовая инфраструктура; без неё сценарии ошибок не воспроизводимы |
+| Same Notification Service (`same-notification`) | 22 | обязателен для 22; в compose поднимается как зависимость backend |
+| Push-enabled профиль Backend | 22 | обычный профиль пропускает 22; в compose push включён по умолчанию |
+| Backend в docker compose (для 23) | 23 | qa-run сам переключает `SYNC_CRON=*/10` на время коллекции и возвращает исходный cron; если backend запущен не через compose, задайте `SYNC_CRON=*/10` вручную |
 
 Важно: `POST/DELETE /test/faults` — это QA-only endpoint эмулятора Same Bank, защищённые
 тем же `X-Service-Token`. Они не входят в контракт реального банка и не используются

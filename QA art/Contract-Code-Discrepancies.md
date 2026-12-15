@@ -1,9 +1,9 @@
 # Расхождения контракта и кода: статус и план исправлений
 
 **Целевой контракт:** [client-api.openapi.yaml](../docs/api/client-api.openapi.yaml), [contracts.md](../docs/api/contracts.md)  
-**Исходный список:** [Test-Cases.md](Test-Cases.md#L35-L56), раздел «Расхождения контракта и реализации» (18 пунктов)
+**Исходный список:** [Test-Cases.md](Test-Cases.md#3-расхождения-контракта-и-реализации-вход-в-дефект-репорт), раздел «Расхождения контракта и реализации» (18 пунктов)
 
-> Проверка выполнена по текущему рабочему дереву. OpenAPI принят за источник истины, как зафиксировано в [Test-Strategy.md](Test-Strategy.md#L256).
+> **Актуализировано:** 15.12.2026, ветка `feature/notif-test`. Проверка выполнена по текущему рабочему дереву. OpenAPI принят за источник истины, как зафиксировано в [Test-Strategy.md](Test-Strategy.md#61-источник-истины-и-фактический-инвентарь).
 
 ## 1. Сводка
 
@@ -28,8 +28,8 @@
 | 6 | Пополнение сверх остатка и неактивная цель | 🟡 | Сверх остатка — `422`, неактивная цель всё ещё `409` |
 | 7 | Рекомендуемый взнос и оставшиеся месяцы | ❌ | `ceil(days/30)` с минимумом 1 вместо календарных месяцев `n ≥ 0` |
 | 8 | Вызов `evaluate` при импорте и перекатегоризации | ✅ | Оба сценария теперь доходят до `evaluate` через `spending.finish` |
-| 9 | Notification API и worker | ✅ | API и worker появились; worker включается отдельным push-профилем |
-| 10 | Дашборд, уведомления, история, клиент push | ✅ | Эндпоинты и worker реализованы; та же оговорка про push-профиль |
+| 9 | Notification API и worker | ✅ | API (`/v1/notifications`) и worker реализованы; `PushWorker` включается `APP_PUSH_ENABLED=true` (в docker compose по умолчанию) и работает с Same Notification Service |
+| 10 | Дашборд, уведомления, история, клиент push | ✅ | Эндпоинты `/v1/dashboard`, `/v1/notifications`, `/v1/history`, `/v1/transactions/{id}/history` и клиент/worker к Same Notification Service реализованы |
 | 11 | Классификатор и правила | ✅ | Классификатор реализован и вызывается при импорте; CRUD правил в контракт не входит |
 | 12 | Формат транзакций | ❌ | `GET /transactions` всё ещё возвращает `amount/type/status/...` вместо `amountMinor/direction/...` |
 | 13 | Лимит страницы и истёкший курсор | ❌ | `1..200` вместо `1..100`; курсор без срока действия, ошибка `400` вместо `410` |
@@ -209,7 +209,7 @@
 | № | Что подтверждено |
 |---:|---|
 | 8 | И импорт, и ручная перекатегоризация вызывают `spending.finish` → `BudgetLimitService.evaluate`. См. [CategoryAssignmentService.java](../backend/src/main/java/org/example/finance/CategoryAssignmentService.java#L37-L89), [TransactionImportService.java](../backend/src/main/java/org/example/finance/TransactionImportService.java#L39-L54), [SpendingService.java](../backend/src/main/java/org/example/budget/SpendingService.java#L77-L86). |
-| 9 | Есть `GET /v1/notifications`, `GET /v1/notifications/{id}` и worker доставки. См. [NotificationController.java](../backend/src/main/java/org/example/notification/NotificationController.java#L23-L39), [PushWorker.java](../backend/src/main/java/org/example/notification/PushWorker.java#L41-L105). |
+| 9 | Есть `GET /v1/notifications`, `GET /v1/notifications/{id}` и worker доставки; Same Notification Service поднят в compose, worker включён `APP_PUSH_ENABLED=true` по умолчанию. См. [NotificationController.java](../backend/src/main/java/org/example/notification/NotificationController.java#L23-L39), [PushWorker.java](../backend/src/main/java/org/example/notification/PushWorker.java#L41-L105). |
 | 10 | Есть `/v1/dashboard`, `/v1/notifications`, `/v1/history`, `/v1/history/{id}`, `/v1/transactions/{id}/history` и worker к Same Notification Service. См. [DashboardController.java](../backend/src/main/java/org/example/budget/DashboardController.java#L21-L56), [NotificationController.java](../backend/src/main/java/org/example/notification/NotificationController.java#L12-L39), [HistoryController.java](../backend/src/main/java/org/example/finance/HistoryController.java#L26-L56). |
 | 11 | Классификатор реализован и вызывается при импорте. См. [OperationClassifier.java](../backend/src/main/java/org/example/budget/OperationClassifier.java#L24-L47), [CategoryAssignmentService.java](../backend/src/main/java/org/example/finance/CategoryAssignmentService.java#L68-L89). |
 

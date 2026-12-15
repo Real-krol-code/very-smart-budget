@@ -106,7 +106,7 @@ npm run checklist                                # перегенерирова�
 Запуск без `npm`-обёртки (если PowerShell блокирует `npm.ps1`):
 
 ```powershell
-node postman/scripts/qa-run.mjs run --reset
+node postman/scripts/qa-run.mjs run --reset --push-test --scheduler-test
 ```
 
 ## 4. Набор данных (SQL)
@@ -233,12 +233,15 @@ Workflow: `.github/workflows/postman-newman.yml`, job `Newman E2E + SQL dataset`
 3. `.env` создаётся копированием `.env.example`, генерируется только `JWT_SECRET_BASE64`
    (`openssl rand -base64 32`); остальные параметры (БД, bootstrap-пользователь,
    `SAME_BANK_SERVICE_TOKEN`, `SPRING_PROFILES_ACTIVE=local`) — из `.env.example`;
-4. `docker compose up -d --build --wait --wait-timeout 420 postgres same-bank backend`;
+4. `docker compose up -d --build --wait --wait-timeout 420 postgres same-bank same-notification backend`;
 5. проверка `flyway_schema_history`;
-6. `node scripts/qa-run.mjs run --reset --out reports/ci` — SQL-набор, 24 коллекции по порядку, отчёт;
+6. `node scripts/qa-run.mjs run --reset --push-test --scheduler-test --out reports/ci` —
+   SQL-набор, все коллекции 00 → 23 и общий отчёт; qa-run сам пересоздаёт same-notification
+   перед набором данных для push-тестов и на время коллекции 23 переключает backend на
+   `SYNC_CRON=*/10 * * * * *`, возвращая исходный cron после прогона;
 7. при падении — `docker compose logs` в артефакт;
-8. всегда: `summary.md` в GitHub Step Summary, артефакт `postman-newman-report` (14 дней),
-   `docker compose down -v`.
+8. всегда: `summary.md` в GitHub Step Summary, артефакт `postman-newman-report`
+   (14 дней), `docker compose down -v`.
 
 `login`, `password` и `sameBankToken` для Postman берутся из `.env`
 (`APP_BOOTSTRAP_USER_EMAIL`, `APP_BOOTSTRAP_USER_PASSWORD`, `SAME_BANK_SERVICE_TOKEN`) —

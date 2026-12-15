@@ -29,7 +29,8 @@
  *
  * Переменные окружения (все опциональны):
  *   QA_BASE_URL, QA_SAME_BANK_URL, QA_LOGIN, QA_PASSWORD,
- *   QA_SAME_BANK_TOKEN, QA_EXTERNAL_USER_ID, QA_CONNECTION_ID,
+ *   QA_SAME_BANK_TOKEN, QA_SAME_NOTIFICATION_URL, QA_SAME_NOTIFICATION_TOKEN,
+ *   QA_EXTERNAL_USER_ID, QA_CONNECTION_ID,
  *   POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, POSTGRES_HOST_PORT,
  *   GITHUB_SHA, GITHUB_REF_NAME, GITHUB_RUN_ID
  */
@@ -92,6 +93,8 @@ const USAGE = `
   --login <email>          переопределить login
   --password <pass>        переопределить password
   --same-bank-token <t>    переопределить sameBankToken
+  --same-notification-url <url>    переопределить sameNotificationBaseUrl
+  --same-notification-token <t>    переопределить sameNotificationToken
   --external-user-id <id>  внешний пользователь Same Bank (по умолчанию ext-user-1)
   --db-mode docker|host    как выполнять psql (по умолчанию docker)
   --db-service <name>      сервис PostgreSQL в compose (по умолчанию postgres)
@@ -100,8 +103,8 @@ const USAGE = `
   --only 00,01,02          запустить только коллекции с указанными префиксами
   --skip 15,16             исключить коллекции с указанными префиксами
   --fail-fast              остановиться после первой упавшей коллекции
-  --push-test              включить pushTestEnabled=true (коллекция 22, нужен mock и push-профиль backend)
-  --scheduler-test         включить schedulerTestEnabled=true (коллекция 23, нужен SYNC_CRON=*/10)
+  --push-test              включить pushTestEnabled=true (коллекция 22; qa-run сам сбрасывает same-notification в run/ci)
+  --scheduler-test         включить schedulerTestEnabled=true (коллекция 23; qa-run сам переключает SYNC_CRON на время коллекции)
   --newman <path>          путь к newman (bin/newman.js)
   --timeout-request <ms>   таймаут HTTP-запроса (по умолчанию 20000)
   --results <dir>          для checklist: заполнить чек-лист результатами прогона (result.json)
@@ -113,7 +116,8 @@ function parseArgs(argv) {
   const args = { _: [] };
   const withValue = new Set([
     'out', 'env', 'connection-id', 'base-url', 'same-bank-url', 'login', 'password',
-    'same-bank-token', 'external-user-id', 'db-mode', 'db-service', 'compose-file',
+    'same-bank-token', 'same-notification-url', 'same-notification-token',
+    'external-user-id', 'db-mode', 'db-service', 'compose-file',
     'psql', 'only', 'skip', 'newman', 'timeout-request', 'results',
   ]);
   const flags = new Set([
@@ -235,6 +239,10 @@ function buildConfig(args) {
       password: args.password ?? pick('QA_PASSWORD') ?? pick('APP_BOOTSTRAP_USER_PASSWORD'),
       sameBankToken:
         args['same-bank-token'] ?? pick('QA_SAME_BANK_TOKEN') ?? pick('SAME_BANK_SERVICE_TOKEN'),
+      sameNotificationBaseUrl:
+        args['same-notification-url'] ?? pick('QA_SAME_NOTIFICATION_URL'),
+      sameNotificationToken:
+        args['same-notification-token'] ?? pick('QA_SAME_NOTIFICATION_TOKEN') ?? pick('APP_PUSH_TOKEN'),
       externalUserId: args['external-user-id'] ?? pick('QA_EXTERNAL_USER_ID') ?? 'ext-user-1',
       connectionId: args['connection-id'] ?? pick('QA_CONNECTION_ID'),
     },
@@ -638,11 +646,12 @@ function composeArgs(config, rest) {
   return args;
 }
 
-function runDocker(args, { capture = false } = {}) {
+function runDocker(args, { capture = false, env } = {}) {
   return spawnSync('docker', args, {
     cwd: ROOT_DIR,
     stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
     encoding: capture ? 'utf8' : undefined,
+    env: env ? { ...process.env, ...env } : process.env,
   });
 }
 
@@ -781,6 +790,62 @@ function composeUp(config) {
   log.info('стек healthy: postgres, same-bank, backend');
 }
 
+function composeServiceContainerId(config, service) {
+  const result = runDocker(composeArgs(config, ['ps', '-q', service]), { capture: true });
+  if (result.error || result.status !== 0) return null;
+  return (result.stdout ?? '').trim().split(/\r?\n/)[0] || null;
+}
+
+function configureBackendSyncCron(config, cron) {
+  log.info(`backend: SYNC_CRON=${cron}`);
+  const result = runDocker(
+    composeArgs(config, [
+      'up', '-d', '--force-recreate', '--wait', '--wait-timeout', '180', 'backend',
+    ]),
+    { env: { SYNC_CRON: cron } },
+  );
+  if (result.error || result.status !== 0) {
+    fail(
+      `Не удалось пересоздать backend с SYNC_CRON=${cron}. ` +
+        'Проверьте: docker compose logs --tail=100 backend',
+    );
+  }
+}
+
+function configuredSyncCron() {
+  const dotenv = readDotEnv(join(ROOT_DIR, '.env'));
+  return process.env.SYNC_CRON || dotenv.SYNC_CRON || '0 0 * * * *';
+}
+
+function resetPushTransport(config) {
+  if (!composeServiceContainerId(config, 'same-notification')) {
+    log.warn(
+      'same-notification не найден среди контейнеров docker compose — ' +
+        'сброс состояния /test/delivered пропущен',
+    );
+    return;
+  }
+  log.step('Docker Compose: сброс Same Notification Service');
+  const result = runDocker(
+    composeArgs(config, [
+      'up', '-d', '--force-recreate', '--wait', '--wait-timeout', '180', 'same-notification',
+    ]),
+  );
+  if (result.error || result.status !== 0) {
+    fail(
+      'Не удалось пересоздать same-notification. ' +
+        'Проверьте: docker compose logs --tail=100 same-notification',
+    );
+  }
+}
+
+function shouldRunCollection(config, prefix) {
+  const normalized = normalizePrefix(prefix);
+  if (config.only && !config.only.includes(normalized)) return false;
+  if (config.skip && config.skip.includes(normalized)) return false;
+  return true;
+}
+
 // ---------------------------------------------------------------------------
 // Newman
 // ---------------------------------------------------------------------------
@@ -894,37 +959,64 @@ function runCollections(config, environment, collections) {
 
   const runs = [];
   let stoppedEarly = false;
+  const schedulerRequested =
+    config.schedulerTest && collections.some((c) => normalizePrefix(c.prefix) === '23');
+  let restoreSyncCron = null;
 
-  for (const collection of collections) {
-    if (stoppedEarly) {
-      runs.push({
-        prefix: collection.prefix,
-        file: collection.file,
-        name: collection.name,
-        itemCount: collection.itemCount,
-        skipped: true,
-        exitCode: null,
-        durationMs: 0,
-      });
-      continue;
+  try {
+    for (const collection of collections) {
+      if (stoppedEarly) {
+        runs.push({
+          prefix: collection.prefix,
+          file: collection.file,
+          name: collection.name,
+          itemCount: collection.itemCount,
+          skipped: true,
+          exitCode: null,
+          durationMs: 0,
+        });
+        continue;
+      }
+
+      if (
+        schedulerRequested &&
+        normalizePrefix(collection.prefix) === '23' &&
+        restoreSyncCron === null
+      ) {
+        if (composeServiceContainerId(config, 'backend')) {
+          restoreSyncCron = configuredSyncCron();
+          log.step('Docker Compose: backend с быстрым cron для коллекции 23');
+          configureBackendSyncCron(config, '*/10 * * * * *');
+        } else {
+          log.warn(
+            'backend не найден среди контейнеров docker compose — ' +
+              'предполагается, что SYNC_CRON=*/10 * * * * * уже задан',
+          );
+        }
+      }
+
+      const entry = runNewmanCollection(config, newman, collection, envPath, rawDir, junitDir);
+      runs.push(entry);
+
+      // Читаем актуальное окружение из файла, чтобы следующая коллекция получила
+      // token/goalId/transactionId и т. д., записанные предыдущей.
+      try {
+        const refreshed = JSON.parse(stripBom(readFileSync(envPath, 'utf8')));
+        if (Array.isArray(refreshed.values)) environment.values = refreshed.values;
+      } catch (error) {
+        log.warn(`Не удалось перечитать окружение после ${collection.prefix}: ${error.message}`);
+      }
+
+      const failed = entry.exitCode !== 0 || entry.timedOut;
+      if (failed && config.failFast) {
+        log.warn(`--fail-fast: остановка после коллекции ${collection.prefix}`);
+        stoppedEarly = true;
+      }
     }
-
-    const entry = runNewmanCollection(config, newman, collection, envPath, rawDir, junitDir);
-    runs.push(entry);
-
-    // Читаем актуальное окружение из файла, чтобы следующая коллекция получила
-    // token/goalId/transactionId и т. д., записанные предыдущей.
-    try {
-      const refreshed = JSON.parse(stripBom(readFileSync(envPath, 'utf8')));
-      if (Array.isArray(refreshed.values)) environment.values = refreshed.values;
-    } catch (error) {
-      log.warn(`Не удалось перечитать окружение после ${collection.prefix}: ${error.message}`);
-    }
-
-    const failed = entry.exitCode !== 0 || entry.timedOut;
-    if (failed && config.failFast) {
-      log.warn(`--fail-fast: остановка после коллекции ${collection.prefix}`);
-      stoppedEarly = true;
+  } finally {
+    if (restoreSyncCron !== null) {
+      log.step('Docker Compose: возврат backend к обычному cron');
+      configureBackendSyncCron(config, restoreSyncCron);
     }
   }
 
@@ -988,9 +1080,11 @@ function cmdTest(config, baseEnv, connectionId, invalidConnectionId) {
   const overrides = config.overrides;
   setEnvValue(baseEnv, 'baseUrl', overrides.baseUrl);
   setEnvValue(baseEnv, 'sameBankBaseUrl', overrides.sameBankBaseUrl);
+  setEnvValue(baseEnv, 'sameNotificationBaseUrl', overrides.sameNotificationBaseUrl);
   setEnvValue(baseEnv, 'login', overrides.login);
   setEnvValue(baseEnv, 'password', overrides.password);
   setEnvValue(baseEnv, 'sameBankToken', overrides.sameBankToken);
+  setEnvValue(baseEnv, 'sameNotificationToken', overrides.sameNotificationToken);
   setEnvValue(baseEnv, 'externalUserId', overrides.externalUserId);
   setEnvValue(baseEnv, 'connectionId', connectionId ?? overrides.connectionId);
   setEnvValue(baseEnv, 'invalidConnectionId', invalidConnectionId);
@@ -1085,6 +1179,7 @@ function main() {
     config.overrides.login = config.overrides.login || localEnv.APP_BOOTSTRAP_USER_EMAIL;
     config.overrides.password = config.overrides.password || localEnv.APP_BOOTSTRAP_USER_PASSWORD;
     config.overrides.sameBankToken = config.overrides.sameBankToken || localEnv.SAME_BANK_SERVICE_TOKEN;
+    config.overrides.sameNotificationToken = config.overrides.sameNotificationToken || localEnv.APP_PUSH_TOKEN;
 
     composeUp(config);
     config.reset = true; // повторяемость на локальной БД: сброс бюджета месяца и QA-целей
@@ -1092,6 +1187,20 @@ function main() {
   }
 
   const baseEnv = loadBaseEnvironment(config);
+
+  if (
+    config.pushTest &&
+    (config.command === 'run' || config.command === 'ci' || config.command === 'dataset') &&
+    shouldRunCollection(config, '22')
+  ) {
+    resetPushTransport(config);
+  }
+  if (config.pushTest && config.command === 'test') {
+    log.warn(
+      '--push-test с командой test: состояние same-notification не сбрасывается; ' +
+        'для чистого /test/delivered используйте run или ci',
+    );
+  }
 
   if (config.command === 'dataset') {
     cmdDataset(config, baseEnv);

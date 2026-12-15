@@ -2,18 +2,18 @@
 
 > **Артефакт:** чек-листы API-коллекций Postman, подготовки набора данных PostgreSQL, CI-пайплайна, а также журналы ручного прогона и дефектов.
 >
-> **Источник:** `postman/collections` — **24** коллекций, **217** запросов, **404** проверок.
-> **Сгенерировано:** 2026-12-13 09:37:26 (UTC).
+> **Источник:** `postman/collections` — **24** коллекций, **228** запросов, **426** проверок.
+> **Сгенерировано:** 2026-12-15 05:20:35 (UTC).
 >
-> **Результаты прогона:** `run-2026-12-13_09-35-43` — **PASS** · 24 коллекций · 194 запросов · 365 проверок · упало: 0 · 32.0 с.
-> **Окружение:** `Finance App — local` · baseUrl `http://localhost:8080` · connectionId `4286cf46-9bc9-4cdc-9cd7-3489944b5b74` · прогон 2026-12-13T09:36:16.033Z.
+> **Результаты прогона:** `ci-auto-local` — **PASS** · 24 коллекций · 228 запросов · 426 проверок · упало: 0 · 1 мин 28 с.
+> **Окружение:** `Finance App — local` · baseUrl `http://localhost:8080` · connectionId `371ef08c-f6f6-4cf0-af30-a82b85f3e7fc` · прогон 2026-12-15T05:09:31.821Z.
 >
 > Файл генерируется автоматически из коллекций и переменных окружения. Для ручного заполнения используйте чекбоксы и журналы (разделы 8–9). Для обновления после правок коллекций: `npm run checklist`.
-> Статусы ниже заполнены из результата автоматического прогона; перегенерировать с результатами: `npm run checklist -- --results reports/run-2026-12-13_09-35-43`.
+> Статусы ниже заполнены из результата автоматического прогона; перегенерировать с результатами: `npm run checklist -- --results reports/ci-auto-local`.
 
 ## 1. Назначение и как пользоваться
 
-Документ описывает полный набор проверок системы Finance App (ветка `featue/goals`) и служит чек-листом для ручного приёмочного прогона. Автоматический аналог — `npm run qa`: он сам готовит набор данных, запускает коллекции в порядке номеров и формирует отчёт newman.
+Документ описывает полный набор проверок системы Finance App и служит чек-листом для ручного приёмочного прогона. Автоматический аналог — `npm run qa`: он сам готовит набор данных, запускает коллекции в порядке номеров и формирует отчёт newman.
 
 1. Подготовьте окружение по `01_RUN_SYSTEM.md` и набор данных по разделу 4 (или `npm run qa`).
 2. Запускайте коллекции **строго по возрастанию номера**: каждая следующая использует переменные предыдущей.
@@ -70,8 +70,8 @@
 | 19 | Уведомления при достижении лимитов бюджета | 30 | 58 | 01 | нет |
 | 20 | Автоматическая классификация операций | 17 | 34 | 01 | нет |
 | 21 | GET /v1/transactions/{transactionId}/history | 21 | 41 | 01 | нет |
-| 22 | Same Notification Service (push) | 6 | 13 | 01 | нет |
-| 23 | Планировщик синхронизации (controlled scheduler run) | 17 | 26 | 01 | нет |
+| 22 | Same Notification Service (push) | 13 | 29 | 01 | нет |
+| 23 | Планировщик синхронизации (controlled scheduler run) | 21 | 32 | 01 | нет |
 
 «Зависит от» — коллекции, которые должны выполниться раньше, чтобы шаг получил нужные переменные окружения. Блокирующие коллекции (00, 01) останавливают прогон: без JWT остальные шаги бессмысленны.
 
@@ -83,7 +83,7 @@
 
 | ID | Проверка | Ожидаемый результат | Блокирующая | Статус |
 |---|---|---|---|---|
-| SQL-01 | Flyway-миграции применены | Все миграции V1…V10 имеют success = true. | да |  |
+| SQL-01 | Flyway-миграции применены | Все миграции V1…V12 имеют success = true. | да |  |
 | SQL-02 | Bootstrap-пользователь существует и ACTIVE | Ровно одна строка, account_status = ACTIVE. | да |  |
 | SQL-03 | Две активные EXPENSE-категории | >= 2 активные пользовательские категории EXPENSE (QA Groceries, QA Transport). | да |  |
 | SQL-04 | Активное подключение SAME_BANK | Одна ACTIVE-строка; её id автоматически попадает в Postman-переменную connectionId. | да |  |
@@ -95,7 +95,7 @@
 
 #### SQL-01 — Flyway-миграции применены
 
-**Назначение:** Схема БД соответствует ветке (V1–V10), иначе API-тесты бессмысленны.
+**Назначение:** Схема БД соответствует ветке (V1–V12), иначе API-тесты бессмысленны.
 
 **SQL / команда:**
 
@@ -105,7 +105,7 @@ FROM flyway_schema_history
 ORDER BY installed_rank;
 ```
 
-**Ожидаемый результат:** Все миграции V1…V10 имеют success = true.
+**Ожидаемый результат:** Все миграции V1…V12 имеют success = true.
 
 **Блокирующая:** да
 
@@ -1111,85 +1111,114 @@ _Проверка истории изменения категорий (HistoryC
 
 ### 22 — Same Notification Service (push)
 
-_Проверка взаимодействия backend с Same Notification Service через QA-заглушку postman/mocks/same-notification-mock.mjs. Коллекция выполняется ТОЛЬКО в отдельном профиле: backend запущен с APP_PUSH_ENABLED=true, APP_PUSH_BASE_URL=http://host.docker.internal:9099, APP_PUSH_TOKEN=qa-push-token; заглушка слушает порт 9099; postman/sql/03_prepare_scenarios.sql создала fixture-уведомление 00000000-0000-4000-8000-000000000191 с recipient_id и записью в notification_outbox. Без флага --push-test все запросы пропускаются (pm.execution.skipRequest), поэтому обычный прогон не зависит от mock. Что проверяется: успешная доставка (HTTP 202 ACCEPTED), корректный Idempotency-Key = notificationId, получатель/тип/текст payload, отсутствие повторной доставки после ACCEPTED, доступность уведомления через публичный API. Что НЕ проверяется здесь и почему: 429/500/таймаут/исчерпание попыток и отключённый push управляются фоновым PushWorker, у которого нет HTTP-триггера и нет API состояния outbox. Эти сценарии покрыты JUnit-тестом backend/src/test/java/org/example/notification/PushWorkerTest.java (7 тестов), а отключение push — @ConditionalOnProperty(app.push.enabled). Подробности в postman/README.md._
+_Проверка Same Notification Service и его интеграции с backend через реальные endpoint сервиса. Коллекция выполняется только при pushTestEnabled=true (флаг --push-test) и требует запущенный контейнер same-notification (docker compose) и backend с APP_PUSH_ENABLED=true. Что проверяется: GET /actuator/health; POST /v1/push-notifications — 202 ACCEPTED с deliveryRequestId, идемпотентность повторного запроса с тем же Idempotency-Key, 401 без Authorization, 503 + Retry-After для recipient, содержащего fail, 400 REJECTED для recipient, содержащего reject; GET /test/delivered — сохранение принятых доставок и отсутствие неуспешных. Дополнительно проверяется интеграция: PushWorker доставил fixture-уведомление 00000000-0000-4000-8000-000000000191 из postman/sql/03_prepare_scenarios.sql ровно один раз, повторный опрос не создаёт дубль, уведомление доступно через GET /v1/notifications/{id}. Для run/ci qa-run сам пересоздаёт same-notification перед подготовкой fixture, чтобы очистить in-memory /test/delivered; для команды test сервис должен быть уже чистым (см. postman/README.md). Без флага --push-test все запросы пропускаются (pm.execution.skipRequest), поэтому обычный прогон не зависит от push-профиля._
 
 **Зависит от коллекций:** 01.
 
-- [ ] `PM-22-01` **01 — Заглушка Same Notification Service доступна** — `GET /control/state` → 200
-  - проверки: «HTTP 200»; «Mock is in accepting mode»
-- [ ] `PM-22-02` **02 — Дождаться обработки очереди push** — `GET /control/wait?ms=3000` → 200
-  - проверки: «HTTP 200»; «Waited 3000 ms»
-- [ ] `PM-22-03` **03 — Fixture-уведомление доставлено ровно один раз** — `GET /control/state` → 200
-  - записывает в env: `pushFixtureAttempts`
-  - проверки: «HTTP 200»; «Notification was delivered exactly once»; «Delivery payload matches notification»; «Idempotency-Key equals notification id»
-- [ ] `PM-22-04` **04 — Повторный опрос не создаёт новую доставку** — `GET /control/wait?ms=2000` → 200
+- [x] `PM-22-01` **01 — Same Notification Service доступен** — `GET /actuator/health` → 200 — ✅ PASS
+  - проверки: «HTTP 200»; «Service is UP»
+- [x] `PM-22-02` **02 — Валидный push принят (202 ACCEPTED)** — `POST /v1/push-notifications` → 202 — ✅ PASS
+  - записывает в env: `pushDirectNotificationId`, `pushDirectIdempotencyKey`, `pushDirectDeliveryRequestId`
+  - проверки: «HTTP 202»; «Accepted acknowledgement»
+- [x] `PM-22-03` **03 — Повтор с тем же Idempotency-Key идемпотентен** — `POST /v1/push-notifications` → 202 — ✅ PASS
+  - внутри коллекции: сначала 2. 02 — Валидный push принят (202 ACCEPTED)
+  - проверки: «HTTP 202»; «Replay returns the same deliveryRequestId»
+- [x] `PM-22-04` **04 — GET /test/delivered содержит принятую доставку** — `GET /test/delivered` → 200 — ✅ PASS
+  - внутри коллекции: сначала 2. 02 — Валидный push принят (202 ACCEPTED)
+  - проверки: «HTTP 200»; «Delivered list is an array»; «Accepted push is recorded»; «Recorded deliveries use the idempotent deliveryRequestId and recipient»
+- [x] `PM-22-05` **05 — POST push без Authorization возвращает 401** — `POST /v1/push-notifications` → 401 — ✅ PASS
+  - записывает в env: `pushUnauthorizedNotificationId`
+  - проверки: «HTTP 401»
+- [x] `PM-22-06` **06 — recipient fail возвращает 503 и Retry-After** — `POST /v1/push-notifications` → 503 — ✅ PASS
+  - записывает в env: `pushFailNotificationId`, `pushFailIdempotencyKey`
+  - проверки: «HTTP 503»; «Retry-After is 2 seconds»; «Service reports UNAVAILABLE»
+- [x] `PM-22-07` **07 — recipient reject возвращает 400** — `POST /v1/push-notifications` → 400 — ✅ PASS
+  - записывает в env: `pushRejectNotificationId`, `pushRejectIdempotencyKey`
+  - проверки: «HTTP 400»; «Service reports REJECTED»
+- [x] `PM-22-08` **08 — Неуспешные push не попали в /test/delivered** — `GET /test/delivered` → 200 — ✅ PASS
+  - внутри коллекции: сначала 5. 05 — POST push без Authorization возвращает 401; 6. 06 — recipient fail возвращает 503 и Retry-After; 7. 07 — recipient reject возвращает 400
+  - проверки: «HTTP 200»; «Unauthorized/failed/rejected pushes are not stored»; «No failed/rejected recipients are stored»
+- [x] `PM-22-09` **09 — Ожидание обработки очереди push (3 с)** — `GET /test/delivered` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [ ] `PM-22-05` **05 — Очередь не содержит дублей после ACCEPTED** — `GET /control/state` → 200
-  - внутри коллекции: сначала 3. 03 — Fixture-уведомление доставлено ровно один раз
-  - проверки: «HTTP 200»; «Accepted job is not claimed again»
-- [ ] `PM-22-06` **06 — Уведомление доступно через публичный API** — `GET /v1/notifications/{{pushFixtureNotificationId}}` → 200
+- [x] `PM-22-10` **10 — Backend доставил fixture-уведомление в Same Notification Service** — `GET /test/delivered` → 200 — ✅ PASS
+  - записывает в env: `pushFixtureDeliveryCount`, `pushFixtureDeliveryRequestId`
+  - проверки: «HTTP 200»; «Fixture notification was delivered exactly once»; «Fixture delivery matches the push worker payload»
+- [x] `PM-22-11` **11 — Ожидание второго опроса (2 с)** — `GET /test/delivered` → 200 — ✅ PASS
+  - проверки: «HTTP 200»
+- [x] `PM-22-12` **12 — Повторный опрос не создал новую доставку** — `GET /test/delivered` → 200 — ✅ PASS
+  - внутри коллекции: сначала 10. 10 — Backend доставил fixture-уведомление в Same Notification Service
+  - проверки: «HTTP 200»; «Accepted job is not claimed again»; «Fixture delivery id is stable»
+- [x] `PM-22-13` **13 — Уведомление доступно через публичный API** — `GET /v1/notifications/{{pushFixtureNotificationId}}` → 200 — ✅ PASS
   - зависит от: коллекции 01
   - проверки: «HTTP 200»; «Notification persisted and readable»
 
 ### 23 — Планировщик синхронизации (controlled scheduler run)
 
-_Проверка автоматической синхронизации SyncScheduler. У планировщика нет публичного HTTP-триггера, поэтому коллекция выполняется только в специальном профиле: backend запущен с SYNC_CRON=*/10 * * * * * (тик каждые 10 секунд), а ожидание тика делается детерминированно через QA-задержку Same Bank для отдельного пользователя ext-user-empty. Проверяется: автоматический импорт новой операции без вызова POST /v1/sync, отсутствие дублирования на следующем тике, недоступность Same Bank (HTTP 500) не импортирует операцию, восстановление синхронизации после снятия сбоя и сохранение результата импорта в транзакции. Без флага --scheduler-test все запросы пропускаются (pm.execution.skipRequest), поэтому обычный прогон не зависит от расписания. Запуск: см. postman/README.md. Сохранение записей transaction_sync_runs (sync_type=SCHEDULED, статусы) проверяется SQL/интеграционным тестом — публичного API для чтения запусков нет._
+_Проверка автоматической синхронизации SyncScheduler. У планировщика нет публичного HTTP-триггера, поэтому перед коллекцией qa-run сам пересоздаёт backend с SYNC_CRON=*/10 * * * * * (тик каждые 10 секунд) и возвращает исходный cron после прогона; ожидание тика делается детерминированно через QA-задержку Same Bank для отдельного пользователя ext-user-empty. Проверяется: автоматический импорт новой операции без вызова POST /v1/sync, отсутствие дублирования на следующем тике, недоступность Same Bank (HTTP 500) не импортирует операцию, восстановление синхронизации после снятия сбоя и сохранение результата импорта в транзакции. Без флага --scheduler-test все запросы пропускаются (pm.execution.skipRequest), поэтому обычный прогон не зависит от расписания. Запуск: см. postman/README.md. Сохранение записей transaction_sync_runs (sync_type=SCHEDULED, статусы) проверяется SQL/интеграционным тестом — публичного API для чтения запусков нет. Дополнительно проверяются QA-endpoint Same Bank: POST /test/faults с неверным mode (400), POST /test/faults и DELETE /test/faults без X-Service-Token (401), повторный DELETE /test/faults (200)._
 
 **Зависит от коллекций:** 01.
 
-- [ ] `PM-23-01` **01 — Новая операция для автоматического импорта** — `POST /test/users/{{externalUserId}}/transactions` → 200
+- [x] `PM-23-01` **01 — Новая операция для автоматического импорта** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - записывает в env: `schedMonth`, `schedOccurredAt`, `schedTag1`
   - проверки: «HTTP 200»
-- [ ] `PM-23-02` **02 — Включить задержку Same Bank для ожидания тика** — `POST /test/faults` → 200
+- [x] `PM-23-02` **02 — Включить задержку Same Bank для ожидания тика** — `POST /test/faults` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [ ] `PM-23-03` **03 — Ожидание 12 секунд (тик планировщика)** — `GET /v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200
+- [x] `PM-23-03` **03 — Ожидание 12 секунд (тик планировщика)** — `GET /v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200 — ✅ PASS
   - внутри коллекции: сначала 1. 01 — Новая операция для автоматического импорта
   - проверки: «HTTP 200 after controlled delay»; «Dummy user has no operations»
-- [ ] `PM-23-04` **04 — Операция импортирована автоматически** — `GET /v1/transactions?month={{schedMonth}}&limit=200` → 200
+- [x] `PM-23-04` **04 — Операция импортирована автоматически** — `GET /v1/transactions?month={{schedMonth}}&limit=200` → 200 — ✅ PASS
   - зависит от: коллекции 01
   - внутри коллекции: сначала 1. 01 — Новая операция для автоматического импорта
   - записывает в env: `schedMarker1Id`
   - проверки: «HTTP 200»; «Scheduler imported the new operation without manual sync»; «Imported operation has source BANK and POSTED status»
-- [ ] `PM-23-05` **05 — Включить задержку для второго тика** — `POST /test/faults` → 200
+- [x] `PM-23-05` **05 — Включить задержку для второго тика** — `POST /test/faults` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [ ] `PM-23-06` **06 — Ожидание второго тика** — `GET /v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200
+- [x] `PM-23-06` **06 — Ожидание второго тика** — `GET /v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200 — ✅ PASS
   - внутри коллекции: сначала 1. 01 — Новая операция для автоматического импорта
   - проверки: «HTTP 200 after controlled delay»
-- [ ] `PM-23-07` **07 — После второго тика операция всё ещё одна** — `GET /v1/transactions?month={{schedMonth}}&limit=200` → 200
+- [x] `PM-23-07` **07 — После второго тика операция всё ещё одна** — `GET /v1/transactions?month={{schedMonth}}&limit=200` → 200 — ✅ PASS
   - зависит от: коллекции 01
   - внутри коллекции: сначала 1. 01 — Новая операция для автоматического импорта; 4. 04 — Операция импортирована автоматически
   - проверки: «HTTP 200»; «Repeated scheduled sync is idempotent»; «Marker id is stable»
-- [ ] `PM-23-08` **08 — Смоделировать недоступность Same Bank (HTTP 500)** — `POST /test/faults` → 200
+- [x] `PM-23-08` **08 — Смоделировать недоступность Same Bank (HTTP 500)** — `POST /test/faults` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [ ] `PM-23-09` **09 — Новая операция во время сбоя** — `POST /test/users/{{externalUserId}}/transactions` → 200
+- [x] `PM-23-09` **09 — Новая операция во время сбоя** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - внутри коллекции: сначала 1. 01 — Новая операция для автоматического импорта
   - записывает в env: `schedTag2`
   - проверки: «HTTP 200»
-- [ ] `PM-23-10` **10 — Включить задержку для тика во время сбоя** — `POST /test/faults` → 200
+- [x] `PM-23-10` **10 — Включить задержку для тика во время сбоя** — `POST /test/faults` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [ ] `PM-23-11` **11 — Ожидание тика при недоступном Same Bank** — `GET /v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200
+- [x] `PM-23-11` **11 — Ожидание тика при недоступном Same Bank** — `GET /v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200 — ✅ PASS
   - внутри коллекции: сначала 1. 01 — Новая операция для автоматического импорта
   - проверки: «HTTP 200 after controlled delay»
-- [ ] `PM-23-12` **12 — Операция не импортирована при HTTP 500** — `GET /v1/transactions?month={{schedMonth}}&limit=200` → 200
+- [x] `PM-23-12` **12 — Операция не импортирована при HTTP 500** — `GET /v1/transactions?month={{schedMonth}}&limit=200` → 200 — ✅ PASS
   - зависит от: коллекции 01
   - внутри коллекции: сначала 9. 09 — Новая операция во время сбоя; 1. 01 — Новая операция для автоматического импорта
   - проверки: «HTTP 200»; «Scheduled sync did not import during Same Bank outage»
-- [ ] `PM-23-13` **13 — Снять сбой Same Bank** — `DELETE /test/faults` → 200
+- [x] `PM-23-13` **13 — Снять сбой Same Bank** — `DELETE /test/faults` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [ ] `PM-23-14` **14 — Включить задержку для восстановления** — `POST /test/faults` → 200
+- [x] `PM-23-14` **14 — Включить задержку для восстановления** — `POST /test/faults` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [ ] `PM-23-15` **15 — Ожидание тика восстановления** — `GET /v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200
+- [x] `PM-23-15` **15 — Ожидание тика восстановления** — `GET /v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200 — ✅ PASS
   - внутри коллекции: сначала 1. 01 — Новая операция для автоматического импорта
   - проверки: «HTTP 200 after controlled delay»
-- [ ] `PM-23-16` **16 — Синхронизация восстановилась после сбоя** — `GET /v1/transactions?month={{schedMonth}}&limit=200` → 200
+- [x] `PM-23-16` **16 — Синхронизация восстановилась после сбоя** — `GET /v1/transactions?month={{schedMonth}}&limit=200` → 200 — ✅ PASS
   - зависит от: коллекции 01
   - внутри коллекции: сначала 9. 09 — Новая операция во время сбоя; 1. 01 — Новая операция для автоматического импорта
   - записывает в env: `schedMarker2Id`
   - проверки: «HTTP 200»; «Scheduled sync recovered and imported the operation»; «First marker is still unique»
-- [ ] `PM-23-17` **17 — Результат импорта сохранён в транзакции** — `GET /v1/transactions/{{schedMarker2Id}}` → 200
+- [x] `PM-23-17` **17 — Результат импорта сохранён в транзакции** — `GET /v1/transactions/{{schedMarker2Id}}` → 200 — ✅ PASS
   - зависит от: коллекции 01
   - внутри коллекции: сначала 16. 16 — Синхронизация восстановилась после сбоя
   - проверки: «HTTP 200»; «Imported operation fields are persisted»
+- [x] `PM-23-18` **18 — POST /test/faults: неверный mode отклоняется (400)** — `POST /test/faults` → 400 — ✅ PASS
+  - проверки: «HTTP 400»
+- [x] `PM-23-19` **19 — POST /test/faults: без сервисного токена (401)** — `POST /test/faults` → 401 — ✅ PASS
+  - проверки: «HTTP 401»; «Missing service token is rejected»
+- [x] `PM-23-20` **20 — DELETE /test/faults: без сервисного токена (401)** — `DELETE /test/faults` → 401 — ✅ PASS
+  - проверки: «HTTP 401»; «Missing service token is rejected»
+- [x] `PM-23-21` **21 — DELETE /test/faults: повторная очистка (200)** — `DELETE /test/faults` → 200 — ✅ PASS
+  - проверки: «HTTP 200»
 
 ## 6. Пайплайн CI
 
@@ -1203,11 +1232,11 @@ Workflow `.github/workflows/postman-newman.yml` запускается на ка
 | .env | Скопирован .env.example, сгенерирован JWT_SECRET_BASE64 (>= 32 байта); POSTGRES_*, APP_BOOTSTRAP_*, SPRING_PROFILES_ACTIVE=local, SAME_BANK_SERVICE_TOKEN — из примера | docker compose config проходит без ошибок интерполяции | — |  |
 | Стек | `docker compose up -d --wait postgres same-bank backend` | postgres/same-bank/backend в состоянии healthy, порты 8080/8081 отвечают | логи контейнеров при падении |  |
 | SQL-набор | Оркестратор выполняет 00_prepare_dataset.sql и 01_verify_dataset.sql, забирает connectionId | SQL завершён, connectionId подставлен в Postman Environment | stdout SQL в логе шага |  |
-| Прогон | Коллекции запускаются строго по возрастанию числового префикса (00 → 16), состояние передаётся через exported environment | Все 17 коллекций отработали; token/goalId/budgetId доступны следующим шагам | raw/*.json, junit/*.xml |  |
+| Прогон | Коллекции запускаются строго по возрастанию числового префикса (00 → 23), состояние передаётся через exported environment | Все 24 коллекции отработали; token/goalId/budgetId доступны следующим шагам | raw/*.json, junit/*.xml |  |
 | Отчёт | Сгенерированы report.html, junit.xml, summary.md, result.json | Отчёт открывается локально, JUnit валиден, сводка добавлена в GitHub Step Summary | postman-newman-report (14 дней) |  |
 | Очистка | `docker compose down -v` выполняется всегда | Контейнеры и volume удалены, раннер чистый | — |  |
 
-> Прогон `run-2026-12-13_09-35-43` выполнен локально (`npm run qa`), а не через GitHub Actions, поэтому статусы CI-этапов не заполняются.
+> Прогон `ci-auto-local` выполнен локально (`npm run qa`), а не через GitHub Actions, поэтому статусы CI-этапов не заполняются.
 
 ## 7. Переменные Postman Environment
 
@@ -1258,14 +1287,14 @@ Workflow `.github/workflows/postman-newman.yml` запускается на ка
 | `notificationFixture100Id` | 00000000-0000-4000-8000-000000000182 | — |  | нет |
 | `notificationFixtureTransportId` | 00000000-0000-4000-8000-000000000183 | — |  | нет |
 | `pushFixtureNotificationId` | 00000000-0000-4000-8000-000000000191 | — |  | нет |
-| `pushMockBaseUrl` | http://localhost:9099 | — |  | нет |
-| `pushMockToken` | qa-push-token | — |  | нет |
+| `sameNotificationBaseUrl` | http://localhost:8082 | — |  | нет |
+| `sameNotificationToken` | dev-notification-token-123 | — |  | нет |
 | `pushTestEnabled` | false | — |  | нет |
 | `schedulerTestEnabled` | false | — |  | нет |
 
 ## 8. Журнал ручного прогона
 
-Заполнено автоматически из прогона `run-2026-12-13_09-35-43`. Для ручной приёмки можно править статусы и комментарии; повторная генерация с `--results` перезапишет таблицу.
+Заполнено автоматически из прогона `ci-auto-local`. Для ручной приёмки можно править статусы и комментарии; повторная генерация с `--results` перезапишет таблицу.
 
 | ID | Шаг | Ожидаемый код | Факт. код | Статус | Комментарий / дефект |
 |---|---|---|---|---|---|
@@ -1463,29 +1492,40 @@ Workflow `.github/workflows/postman-newman.yml` запускается на ка
 | PM-21-19 | 19 — История транзакции без JWT | 401 | 401 | PASS |  |
 | PM-21-20 | 20 — Несуществующая транзакция | 404 | 404 | PASS |  |
 | PM-21-21 | 21 — Некорректный UUID транзакции | 400 | 400 | PASS |  |
-| PM-22-01 | 01 — Заглушка Same Notification Service доступна | 200 |  |  |  |
-| PM-22-02 | 02 — Дождаться обработки очереди push | 200 |  |  |  |
-| PM-22-03 | 03 — Fixture-уведомление доставлено ровно один раз | 200 |  |  |  |
-| PM-22-04 | 04 — Повторный опрос не создаёт новую доставку | 200 |  |  |  |
-| PM-22-05 | 05 — Очередь не содержит дублей после ACCEPTED | 200 |  |  |  |
-| PM-22-06 | 06 — Уведомление доступно через публичный API | 200 |  |  |  |
-| PM-23-01 | 01 — Новая операция для автоматического импорта | 200 |  |  |  |
-| PM-23-02 | 02 — Включить задержку Same Bank для ожидания тика | 200 |  |  |  |
-| PM-23-03 | 03 — Ожидание 12 секунд (тик планировщика) | 200 |  |  |  |
-| PM-23-04 | 04 — Операция импортирована автоматически | 200 |  |  |  |
-| PM-23-05 | 05 — Включить задержку для второго тика | 200 |  |  |  |
-| PM-23-06 | 06 — Ожидание второго тика | 200 |  |  |  |
-| PM-23-07 | 07 — После второго тика операция всё ещё одна | 200 |  |  |  |
-| PM-23-08 | 08 — Смоделировать недоступность Same Bank (HTTP 500) | 200 |  |  |  |
-| PM-23-09 | 09 — Новая операция во время сбоя | 200 |  |  |  |
-| PM-23-10 | 10 — Включить задержку для тика во время сбоя | 200 |  |  |  |
-| PM-23-11 | 11 — Ожидание тика при недоступном Same Bank | 200 |  |  |  |
-| PM-23-12 | 12 — Операция не импортирована при HTTP 500 | 200 |  |  |  |
-| PM-23-13 | 13 — Снять сбой Same Bank | 200 |  |  |  |
-| PM-23-14 | 14 — Включить задержку для восстановления | 200 |  |  |  |
-| PM-23-15 | 15 — Ожидание тика восстановления | 200 |  |  |  |
-| PM-23-16 | 16 — Синхронизация восстановилась после сбоя | 200 |  |  |  |
-| PM-23-17 | 17 — Результат импорта сохранён в транзакции | 200 |  |  |  |
+| PM-22-01 | 01 — Same Notification Service доступен | 200 | 200 | PASS |  |
+| PM-22-02 | 02 — Валидный push принят (202 ACCEPTED) | 202 | 202 | PASS |  |
+| PM-22-03 | 03 — Повтор с тем же Idempotency-Key идемпотентен | 202 | 202 | PASS |  |
+| PM-22-04 | 04 — GET /test/delivered содержит принятую доставку | 200 | 200 | PASS |  |
+| PM-22-05 | 05 — POST push без Authorization возвращает 401 | 401 | 401 | PASS |  |
+| PM-22-06 | 06 — recipient fail возвращает 503 и Retry-After | 503 | 503 | PASS |  |
+| PM-22-07 | 07 — recipient reject возвращает 400 | 400 | 400 | PASS |  |
+| PM-22-08 | 08 — Неуспешные push не попали в /test/delivered | 200 | 200 | PASS |  |
+| PM-22-09 | 09 — Ожидание обработки очереди push (3 с) | 200 | 200 | PASS |  |
+| PM-22-10 | 10 — Backend доставил fixture-уведомление в Same Notification Service | 200 | 200 | PASS |  |
+| PM-22-11 | 11 — Ожидание второго опроса (2 с) | 200 | 200 | PASS |  |
+| PM-22-12 | 12 — Повторный опрос не создал новую доставку | 200 | 200 | PASS |  |
+| PM-22-13 | 13 — Уведомление доступно через публичный API | 200 | 200 | PASS |  |
+| PM-23-01 | 01 — Новая операция для автоматического импорта | 200 | 200 | PASS |  |
+| PM-23-02 | 02 — Включить задержку Same Bank для ожидания тика | 200 | 200 | PASS |  |
+| PM-23-03 | 03 — Ожидание 12 секунд (тик планировщика) | 200 | 200 | PASS |  |
+| PM-23-04 | 04 — Операция импортирована автоматически | 200 | 200 | PASS |  |
+| PM-23-05 | 05 — Включить задержку для второго тика | 200 | 200 | PASS |  |
+| PM-23-06 | 06 — Ожидание второго тика | 200 | 200 | PASS |  |
+| PM-23-07 | 07 — После второго тика операция всё ещё одна | 200 | 200 | PASS |  |
+| PM-23-08 | 08 — Смоделировать недоступность Same Bank (HTTP 500) | 200 | 200 | PASS |  |
+| PM-23-09 | 09 — Новая операция во время сбоя | 200 | 200 | PASS |  |
+| PM-23-10 | 10 — Включить задержку для тика во время сбоя | 200 | 200 | PASS |  |
+| PM-23-11 | 11 — Ожидание тика при недоступном Same Bank | 200 | 200 | PASS |  |
+| PM-23-12 | 12 — Операция не импортирована при HTTP 500 | 200 | 200 | PASS |  |
+| PM-23-13 | 13 — Снять сбой Same Bank | 200 | 200 | PASS |  |
+| PM-23-14 | 14 — Включить задержку для восстановления | 200 | 200 | PASS |  |
+| PM-23-15 | 15 — Ожидание тика восстановления | 200 | 200 | PASS |  |
+| PM-23-16 | 16 — Синхронизация восстановилась после сбоя | 200 | 200 | PASS |  |
+| PM-23-17 | 17 — Результат импорта сохранён в транзакции | 200 | 200 | PASS |  |
+| PM-23-18 | 18 — POST /test/faults: неверный mode отклоняется (400) | 400 | 400 | PASS |  |
+| PM-23-19 | 19 — POST /test/faults: без сервисного токена (401) | 401 | 401 | PASS |  |
+| PM-23-20 | 20 — DELETE /test/faults: без сервисного токена (401) | 401 | 401 | PASS |  |
+| PM-23-21 | 21 — DELETE /test/faults: повторная очистка (200) | 200 | 200 | PASS |  |
 
 ## 9. Журнал дефектов (шаблон)
 
@@ -1516,7 +1556,7 @@ Severity: `Blocker`, `Critical`, `Major`, `Minor`, `Trivial`.
 
 ## 11. Критерии приёмки прогона
 
-- Все коллекции выполнены в порядке номеров `00 → 16` без пропусков.
+- Все коллекции выполнены в порядке номеров `00 → 23` без пропусков.
 - Нет упавших проверок и запросов в `report.html` / `report.md` (кроме явно пропущенных).
 - `junit.xml` не содержит `failure`/`error`; артефакт отчёта приложен к запуску CI.
 - `connectionId`, `token`, `goalId`, `transactionId`, `budgetId` заполнены автоматически — руками не вводятся.
