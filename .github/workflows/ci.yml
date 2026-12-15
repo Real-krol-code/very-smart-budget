@@ -46,24 +46,22 @@ jobs:
       - name: Grant execute permission
         run: chmod +x gradlew
 
-      # все Java-тесты и объединённый JaCoCo-отчёт:
-      # backend check включает test, integrationTest и jacocoTestCoverageVerification
-      - name: Build and run tests
-        run: bash .github/scripts/gradle-retry.sh ./gradlew clean build --console=plain
+      # `build` → `check` → `jacocoTestCoverageVerification`, поэтому именно здесь
+      # один раз выполняются unit- и integration-тесты всех трёх модулей и
+      # проверяются блокирующие пороги покрытия. Отдельный запуск integrationTest
+      # намеренно отсутствует: иначе те же тесты выполнялись бы дважды.
+      # `--continue` нужен, чтобы отчёты остальных модулей формировались даже при
+      # падении тестов или проверки покрытия в одном из них.
+      - name: Build, run all tests and verify coverage
+        run: bash .github/scripts/gradle-retry.sh ./gradlew clean build --continue --console=plain
 
-      # интеграционные тесты backend против временного PostgreSQL в Docker
-      - name: Run integration tests (Testcontainers)
-        run: bash .github/scripts/gradle-retry.sh ./gradlew integrationTest --console=plain
-
-      # отчёт объединяет test.exec и integrationTest.exec; пороги backend проверяются
-      # в неблокирующем режиме (failOnViolation=false), same-notification — с блокировкой
-      - name: Generate JaCoCo report and check coverage thresholds
+      # Allure HTML не входит в build. JaCoCo-отчёт уже строится finalizer'ом
+      # после тестов, но шаг выполняется всегда, чтобы артефакты были доступны
+      # и при падении сборки. `-x test -x integrationTest` не даёт повторно
+      # запускать тесты: отчёты пересобираются из уже созданных результатов.
+      - name: Generate JaCoCo and Allure reports
         if: always()
-        run: bash .github/scripts/gradle-retry.sh ./gradlew jacocoTestReport jacocoTestCoverageVerification --console=plain
-
-      - name: Generate single-file Allure reports
-        if: always()
-        run: bash .github/scripts/gradle-retry.sh ./gradlew allureReport --console=plain
+        run: bash .github/scripts/gradle-retry.sh ./gradlew jacocoTestReport allureReport -x test -x integrationTest --continue --console=plain
 
       - name: Prepare Allure reports for download
         if: always()
@@ -75,9 +73,13 @@ jobs:
           if [ -f same-bank/build/reports/allure-report/allureReport/index.html ]; then
             cp same-bank/build/reports/allure-report/allureReport/index.html build/allure-artifacts/same-bank-allure.html
           fi
+          if [ -f same-notification/build/reports/allure-report/allureReport/index.html ]; then
+            cp same-notification/build/reports/allure-report/allureReport/index.html build/allure-artifacts/same-notification-allure.html
+          fi
           cat > build/allure-artifacts/README.txt <<'EOF'
           Allure reports (single-file HTML).
-          Open backend-allure.html or same-bank-allure.html in any browser — no server required.
+          Open backend-allure.html, same-bank-allure.html or same-notification-allure.html in any browser — no server required.
+          Raw Allure results for all modules are published next to this file (backend/build/allure-results, same-bank/build/allure-results, same-notification/build/allure-results).
           EOF
 
       - name: Upload JaCoCo reports
@@ -92,6 +94,8 @@ jobs:
             backend/build/reports/jacoco/test/jacocoTestReport.xml
             same-bank/build/reports/jacoco/test/html/
             same-bank/build/reports/jacoco/test/jacocoTestReport.xml
+            same-notification/build/reports/jacoco/test/html/
+            same-notification/build/reports/jacoco/test/jacocoTestReport.xml
 
       - name: Upload Allure reports
         if: always()
@@ -100,7 +104,11 @@ jobs:
           name: allure-reports
           if-no-files-found: warn
           retention-days: 14
-          path: build/allure-artifacts/
+          path: |
+            build/allure-artifacts/
+            backend/build/allure-results/
+            same-bank/build/allure-results/
+            same-notification/build/allure-results/
 
       - name: Upload Java test results
         if: always()
@@ -114,3 +122,18 @@ jobs:
             backend/build/test-results/
             same-bank/build/reports/tests/
             same-bank/build/test-results/
+            same-notification/build/reports/tests/
+            same-notification/build/test-results/
+
+      - name: Upload JUnit XML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-xml
+          if-no-files-found: warn
+          retention-days: 14
+          path: |
+            backend/build/test-results/test/*.xml
+            backend/build/test-results/integrationTest/*.xml
+            same-bank/build/test-results/test/*.xml
+            same-notification/build/test-results/test/*.xml

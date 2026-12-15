@@ -97,7 +97,7 @@
 
 | Инструмент | Версия | Зачем |
 | :--- | :--- | :--- |
-| JDK | **25** | Сборка и запуск backend / same-bank |
+| JDK | **25** | Сборка и запуск backend / same-bank / same-notification |
 | Docker Desktop + Compose v2 | актуальная | Стек, БД и интеграционные тесты (Testcontainers) |
 | Node.js | **≥ 20** | API-тесты Postman/newman |
 
@@ -199,25 +199,38 @@ docker compose -f docker-compose.db.yml up -d postgres
 ```bash
 ./gradlew test              # unit-тесты всех модулей (Windows: .\gradlew.bat test)
 ./gradlew integrationTest   # интеграционные на Testcontainers (нужен Docker)
-./gradlew coverage          # unit + integration + JaCoCo-отчёт
-./gradlew jacocoTestCoverageVerification  # проверка порогов (backend: LINE/BRANCH 100%, non-blocking)
-./gradlew allureReport      # единый HTML-отчёт Allure
+./gradlew coverage          # все тесты + JaCoCo-отчёт + проверка порогов
+./gradlew jacocoTestReport  # JaCoCo-отчёт (HTML + XML) по всем модулям
+./gradlew jacocoTestCoverageVerification  # пороги 80% по 5 счётчикам, блокирующая проверка
+./gradlew allureReport      # single-file HTML-отчёт Allure по всем модулям
+./gradlew clean build       # сборка + unit/integration + проверка покрытия (как локальный CI)
 ```
+
+Пороги JaCoCo едины для `backend`, `same-bank` и `same-notification`: **Instructions,
+Branches, Lines, Methods, Classes — не ниже 80%**, `failOnViolation = true`. Проверка
+входит в `check`, поэтому `clean build` падает при нарушении любого порога. `backend`
+считает покрытие по объединённым результатам `test` (unit) и `integrationTest`;
+`clean build` запускает оба набора один раз.
 
 | Отчёт | Путь |
 | :--- | :--- |
-| Тесты (HTML, unit) | `backend/build/reports/tests/test/index.html` |
-| Тесты (HTML, integration) | `backend/build/reports/tests/integrationTest/index.html` |
-| Покрытие JaCoCo | `backend/build/reports/jacoco/test/html/index.html` |
-| Allure | `backend/build/reports/allure-report/allureReport/index.html` |
+| JUnit XML (unit) | `<module>/build/test-results/test/*.xml` |
+| JUnit XML (integration backend) | `backend/build/test-results/integrationTest/*.xml` |
+| HTML-отчёт тестов | `<module>/build/reports/tests/test/index.html` (backend integration: `.../integrationTest/index.html`) |
+| JaCoCo HTML / XML | `<module>/build/reports/jacoco/test/html/index.html`, `<module>/build/reports/jacoco/test/jacocoTestReport.xml` |
+| Allure HTML (single-file) | `<module>/build/reports/allure-report/allureReport/index.html` |
+| Allure raw results | `<module>/build/allure-results/` |
 
-Актуально: backend — **173 unit + 63 integration** теста, покрытие **100 % line / 100 % branch**
-(1416/1416 строк, 514/514 ветвей); same-bank — **29 тестов**, 100 % line/branch;
-same-notification — **10 тестов**, 100 % line/branch. Всего **275** Java-тестов
-(212 unit/component + 63 integration). Проверка порогов `jacocoTestCoverageVerification`
-настроена на 100 % LINE/BRANCH, но не блокирует сборку (`failOnViolation = false`).
-В `same-notification` остаются пороги: инструкции/строки/классы — 30 %, ветви — 35 %,
-методы — 25 %.
+`<module>` — `backend`, `same-bank` или `same-notification`.
+
+Актуально после тестов: **275 Java-тестов** — backend **236** (173 unit + 63 integration),
+same-bank **29**, same-notification **10**; из них 212 unit/component и 63 integration.
+Фактическое покрытие после объединённых тестов: backend — 100% line (1416/1416),
+branch (514/514), instruction (7777/7777), method (336/336), class (111/111);
+same-bank — 100% line (132/132), branch (72/72), instruction (823/823), method (30/30),
+class (10/10); same-notification — 100% line (25/25), branch (12/12),
+instruction (156/156), method (9/9), class (5/5). Это фактические показатели, а не пороги:
+минимальные пороги — 80% по всем пяти счётчикам.
 
 ### API-тесты (Postman / newman)
 
@@ -229,7 +242,30 @@ npm run qa -- --reset      # если стек уже поднят
 ```
 
 Отчёт прогона: `postman/reports/run-<UTC-время>/report.html` (плюс `report.md`,
-`junit.xml`, `summary.md`). Коллекции выполняются строго по номерам `00 → 16`.
+`junit.xml`, `summary.md`). Коллекций **24**, они выполняются строго по номерам
+`00 → 23`; полный прогон — 228 запросов и 426 проверок. `npm run ci` и workflow
+`Postman E2E` передают `--push-test` и `--scheduler-test`, поэтому коллекции 18, 19,
+22 и 23 не пропускаются. Newman возвращает ненулевой код при упавших проверках;
+отчёты публикуются и в этом случае.
+
+### Артефакты GitHub Actions
+
+В запуске workflow `CI` откройте `Artifacts`:
+
+1. `jacoco-reports` — HTML/XML по всем трём модулям:
+   `backend/build/reports/jacoco/test/html/index.html`,
+   `same-bank/build/reports/jacoco/test/html/index.html`,
+   `same-notification/build/reports/jacoco/test/html/index.html`;
+2. `allure-reports` — `build/allure-artifacts/backend-allure.html`,
+   `same-bank-allure.html`, `same-notification-allure.html` и сырые
+   `build/allure-results` модулей;
+3. `junit-xml` — JUnit XML unit- и integration-тестов;
+4. `java-test-results` — HTML-отчёты тестов и полные каталоги `test-results`;
+5. `postman-newman-report` (workflow `Postman E2E`) — `report.html`, `report.md`,
+   `junit.xml`, `raw/`.
+
+Java-артефакты загружаются с `if: always()`, поэтому доступны даже при падении тестов
+или проверки покрытия.
 
 ## Структура репозитория
 
@@ -237,7 +273,8 @@ npm run qa -- --reset      # если стек уже поднят
 | :--- | :--- |
 | `backend/` | Spring Boot API: auth/JWT, категории и бюджеты, цели, транзакции, синхронизация с банком, миграции Flyway |
 | `same-bank/` | Эмулятор банковского API (порт 8081) |
-| `postman/` | 17 коллекций, SQL-набор данных, оркестратор `qa-run.mjs`, отчёты |
+| `same-notification/` | Same Notification Service: push-доставка и QA-состояние `/test/delivered` (порт 8082) |
+| `postman/` | 24 коллекции, SQL-набор данных, оркестратор `qa-run.mjs`, отчёты |
 | `docs/` | Справочник по проекту и контракты API |
 | `api-contract/` | Статический Swagger UI (порт 8090) |
 | `QA art/` | Стратегия тестирования, тест-кейсы, чек-лист |

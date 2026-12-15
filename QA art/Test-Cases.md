@@ -2,7 +2,7 @@
 
 > **Актуализировано:** 15.12.2026.
 > **Объект:** бэкенд Finance App, Same Bank (эмулятор) и Same Notification Service; ветка `feature/notif-test`.
-> **Основания:** требования SRC-01, доска аналитика (UC-01…UC-16), `docs/api/client-api.openapi.yaml` и `docs/api/contracts.md`, реализация `backend/src/main`, миграции V1–V12, Postman-коллекции (24 коллекции / 228 запросов / 426 проверок), Java-тесты (173 backend unit + 63 backend integration + 29 same-bank + 10 same-notification = 275), покрытие 100% line/branch по всем модулям.
+> **Основания:** требования SRC-01, доска аналитика (UC-01…UC-16), `docs/api/client-api.openapi.yaml` и `docs/api/contracts.md`, реализация `backend/src/main`, миграции V1–V12, Postman-коллекции (24 коллекции / 228 запросов / 426 проверок), Java-тесты (173 backend unit + 63 backend integration + 29 same-bank + 10 same-notification = 275), фактическое покрытие 100% по пяти счётчикам JaCoCo во всех модулях при единых блокирующих порогах 80%.
 > **Что изменилось:** реализованы дашборд, Notification API и push-worker, API истории, автоклассификация и Same Notification Service; добавлены коллекции 17–23, обновлена применимость кейсов (39 полностью, 11 частично, 6 заблокировано) и расхождения контракта (закрыты пункты 8–11).
 
 ## 1. Легенда и правила применения

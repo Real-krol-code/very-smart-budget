@@ -160,8 +160,11 @@ postman/
 | 23 | `23_sync_scheduler` | 21 | планировщик: автоматический импорт без ручного sync, идемпотентность на следующем тике, HTTP 500 внешнего API, восстановление, сохранение результата импорта; явные проверки `POST/DELETE /test/faults` (400/401/200). Только с `--scheduler-test` (qa-run сам включает `SYNC_CRON=*/10` на время коллекции) |
 
 Всего: **24 коллекции, 194 выполняемых запроса, 365 проверок** без коллекций 22/23.
+Полный прогон с `--push-test --scheduler-test` (как в CI и `npm run ci`) —
+**228 запросов и 426 проверок**.
 Коллекции 22 и 23 пропускаются без флагов `--push-test`/`--scheduler-test`
 (`pm.execution.skipRequest`); `npm run qa` и `npm run ci` включают их автоматически.
+Workflow `Postman E2E` также передаёт оба флага, поэтому 18, 19, 22 и 23 не пропускаются.
 qa-run сам готовит окружение для этих проверок: сбрасывает same-notification перед
 push-тестами и переключает backend на быстрый cron на время коллекции 23, возвращая
 исходное значение `SYNC_CRON` после прогона (см. разделы 8–9).
@@ -267,7 +270,8 @@ cd backend
 флаге бин `PushWorker` не создаётся и outbox не обрабатывается. QA-заглушка
 `postman/mocks/same-notification-mock.mjs` остаётся опциональной для локальных экспериментов.
 
-Полная проверка Backend и Same Bank (unit + integration + JaCoCo-отчёты):
+Полная проверка backend, same-bank и same-notification (unit + integration + JaCoCo-отчёты
++ блокирующая проверка порогов):
 
 ```powershell
 cd very-smart-budget
@@ -283,11 +287,12 @@ PostgreSQL через Testcontainers, поэтому переменные `BUDGE
 пользователей и временно меняют схему, поэтому не направляйте их на рабочую БД демо-стенда.
 
 Тест помечен `@Tag("integration")`, выполняется задачей `integrationTest` и не попадает
-в skipped при обычном `test`. Задача `coverage` строит JaCoCo-отчёты; проверка порогов
-`jacocoTestCoverageVerification` для backend настроена на 100% LINE/BRANCH с
-`failOnViolation = false` и не блокирует сборку при недостижении порога. Актуально:
-backend — 173 unit + 63 integration-теста, same-bank — 29 тестов, same-notification —
-10 тестов; покрытие 100% line/branch во всех модулях.
+в skipped при обычном `test`. Для всех трёх модулей действуют единые пороги JaCoCo —
+**instruction, branch, line, method, class не ниже 80%**, `failOnViolation = true`;
+проверка входит в `check` и блокирует сборку. Покрытие backend считается по объединённым
+`test.exec` + `integrationTest.exec`. Актуально: backend — 173 unit + 63 integration-теста,
+same-bank — 29 тестов, same-notification — 10 тестов (всего 275); фактическое покрытие
+100% по всем пяти счётчикам во всех модулях.
 
 ## 9. Планировщик (коллекция 23)
 
@@ -377,14 +382,14 @@ Backend в production.
 
 ## 13. Последний прогон
 
-- Дата: 2026-12-13
-- Ветка: `feature/goals-test`, commit `7cb26d3`
-- Команда: `node scripts/qa-run.mjs run --reset --db-mode docker`
-- Результат: **24 коллекции, 194 запроса, 365 проверок, 0 падений** (32.0 с)
-- Коллекции 22 и 23 в обычном профиле пропущены (0 запросов).
-- Отдельно: коллекция 22 — 6 запросов / 11 проверок, PASS; коллекция 23 — 17 запросов /
-  24 проверки, PASS; `PushWorkerTest` — 20 тестов, PASS.
-- Отчёт: `postman/reports/run-2026-12-13_09-35-43/report.html`.
+- Дата: 2026-12-15
+- Ветка: `feature/notif-test`
+- Команда: `node scripts/qa-run.mjs run --reset --push-test --scheduler-test --out reports/ci`
+- Результат: **24 коллекции, 228 запросов, 426 проверок, 0 падений**
+- Коллекции 18, 19 (уведомления), 22 (push) и 23 (планировщик) выполнены, пропусков нет.
+- Отчёт: `postman/reports/ci/report.html` (`report.md`, `junit.xml`, `summary.md`, `raw/`).
+- Проверка кода возврата: прогон с недоступным `baseUrl` завершился кодом `1`,
+  при этом `report.html` / `junit.xml` / `summary.md` всё равно сформированы.
 
 Найденных дефектов Backend при прогоне нет. Отмечены контрактные особенности, учтённые
 в тестах: 422 для недоступной категории возвращает `code=VALIDATION_FAILED` (а не

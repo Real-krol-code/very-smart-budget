@@ -45,7 +45,7 @@ cd postman; npm install; npm run qa -- --reset    # 5. API-тесты (стек 
 | `partition-maintainer` | `docker-compose.yml` | — | Контейнер, который раз в сутки вызывает `maintain_transaction_partitions()` |
 | `swagger` | `api-contract/` | 8090 | Статическая страница Swagger UI + OpenAPI-файл из `api-contract/openapi.yaml` |
 | `pgadmin` | `docker-compose.yml` (профиль `tools`) | 5050 | Необязательный веб-клиент к БД |
-| QA-стенд | `postman/` | — | 17 коллекций Postman/newman, SQL-набор данных, отчёты |
+| QA-стенд | `postman/` | — | 24 коллекции Postman/newman, SQL-набор данных, отчёты |
 
 Схема БД создаётся миграциями `backend/src/main/resources/db/migration` при старте
 backend (Flyway включён в `application.yml`, `spring.flyway.enabled: true`).
@@ -56,7 +56,7 @@ backend (Flyway включён в `application.yml`, `spring.flyway.enabled: tru
 
 | Инструмент | Версия | Зачем |
 |---|---|---|
-| JDK | **25** | `java { toolchain { languageVersion = 25 } }` в обоих модулях, образы `gradle:9-jdk25` / `eclipse-temurin:25-jre-alpine` |
+| JDK | **25** | `java { toolchain { languageVersion = 25 } }` во всех модулях, образы `gradle:9-jdk25` / `eclipse-temurin:25-jre-alpine` |
 | Gradle | **9.2.0** (wrapper) | `gradle/wrapper/gradle-wrapper.properties`; отдельно ставить не нужно |
 | Docker Desktop / Docker Engine + Compose v2 | — | `docker compose` для стека и Testcontainers для интеграционных тестов |
 | Node.js | **≥ 20** (CI — 22) | `postman/package.json` (`engines.node`), newman 6.2.3 |
@@ -84,7 +84,7 @@ node -v
 
 | Файл | Назначение |
 |---|---|
-| `settings.gradle` | Корневой Gradle-проект `very-smart-budget`, подключает модули `backend` и `same-bank` |
+| `settings.gradle` | Корневой Gradle-проект `very-smart-budget`, подключает модули `backend`, `same-bank` и `same-notification` |
 | `build.gradle` | Настройки корневого проекта (Java, Spring Boot plugin, зависимости для корневой сборки) |
 | `gradlew`, `gradlew.bat`, `gradle/wrapper/` | Gradle Wrapper 9.2.0 — единственный способ запускать сборку без установленного Gradle |
 | `.env.example` | Шаблон переменных окружения; **единственный** env-файл в git (`.env`, `.env.*` игнорируются) |
@@ -104,7 +104,7 @@ node -v
 
 | Файл | Назначение |
 |---|---|
-| `backend/build.gradle` | Java 25 toolchain, Spring Boot 4.1.3, зависимости (webmvc, jdbc, actuator, flyway, security, jjwt, springdoc), JaCoCo, Allure, задачи `integrationTest`, `coverage` и `jacocoTestCoverageVerification`; объединение `test.exec` + `integrationTest.exec`; неблокирующая проверка LINE/BRANCH 100% для backend |
+| `backend/build.gradle` | Java 25 toolchain, Spring Boot 4.1.3, зависимости (webmvc, jdbc, actuator, flyway, security, jjwt, springdoc), JaCoCo, Allure, задачи `integrationTest`, `coverage` и `jacocoTestCoverageVerification`; объединение `test.exec` + `integrationTest.exec`; блокирующая проверка 80% по instruction/branch/line/method/class |
 | `backend/settings.gradle` | Отдельный `rootProject.name = 'backend'` — нужен, чтобы `backend/Dockerfile` собирал модуль как самостоятельный проект |
 | `backend/Dockerfile` | Двухступенчатая сборка: `gradle:9-jdk25` → `eclipse-temurin:25-jre-alpine`, `EXPOSE 8080` |
 | `backend/.dockerignore` | Исключает `build/`, `.gradle/` и прочее из Docker-контекста |
@@ -199,6 +199,9 @@ node -v
 ### 3.5. `backend/src/test/java` — тесты
 
 Актуально: **29 unit-классов (173 теста)** и **13 integration-классов (63 теста)**.
+Итого по модулям: backend — **236** тестов (173 unit + 63 integration),
+same-bank — **29**, same-notification — **10**; всего **275** Java-тестов
+(212 unit/component + 63 integration).
 Все тестовые классы и методы размечены Allure-аннотациями
 (`@Epic`, `@Feature`, `@Story`, `@Severity`).
 
@@ -261,7 +264,7 @@ Unit-тесты запускаются задачей `test`, интеграци
 | `02_TEST_DATA_SETUP.md` | Ручная SQL-подготовка данных |
 | `03_AUTOMATION.md` | Описание автоматизации (SQL → newman → отчёты) и CI |
 | `FinanceApp_Local.postman_environment.json` | Базовое окружение (`baseUrl`, `login`, `password`, `token`, `connectionId`, …) |
-| `collections/00_…16_…` | 17 коллекций; порядок задаётся числовым префиксом, состояние (`token`, `goalId`, `budgetId`, `transactionId`) передаётся между коллекциями |
+| `collections/00_…23_…` | 24 коллекции; порядок задаётся числовым префиксом, состояние (`token`, `goalId`, `budgetId`, `transactionId`) передаётся между коллекциями |
 | `sql/00_prepare_dataset.sql` | Идемпотентная подготовка данных: bootstrap-пользователь, 2 категории, подключение `SAME_BANK` |
 | `sql/01_verify_dataset.sql` | Read-only проверка предусловий (падает, если набор не готов) |
 | `sql/02_reset_qa_data.sql` | Сброс QA-бюджетов и QA-целей для повторного прогона |
@@ -305,7 +308,7 @@ Unit-тесты запускаются задачей `test`, интеграци
 
 | Workflow | Когда | Что делает |
 |---|---|---|
-| `ci.yml` | `push`, PR в `main`/`develop`, вручную | JDK 25 → `./gradlew clean build` (unit/integration и неблокирующая проверка покрытия через `check`) → `integrationTest` (Testcontainers) → `jacocoTestReport` + `jacocoTestCoverageVerification` → `allureReport`; публикует артефакты JaCoCo/Allure/тестов |
+| `ci.yml` | `push`, PR в `main`/`develop`, вручную | JDK 25 → `./gradlew clean build --continue`: `test` + `integrationTest` (backend) всех трёх модулей выполняются по одному разу, `check` включает блокирующую `jacocoTestCoverageVerification` (80% по пяти счётчикам) → всегда `jacocoTestReport` + `allureReport` (без повторного запуска тестов) → публикует JaCoCo, Allure HTML/raw results, JUnit XML и HTML-отчёты тестов всех модулей |
 | `db-migration.yml` | PR/`push` при изменении миграций или `docker-compose.db.yml` | `flyway migrate` (дважды), `validate`, проверка обнаружения изменённой миграции, проверки ограничений БД, покрытие партициями |
 | `postman-newman.yml` | `push`, PR, вручную | Node 22 → `npm ci` → `npm run check:collections` → `.env` из `.env.example` с генерацией JWT → `docker compose up -d --build --wait` → `node scripts/qa-run.mjs run --reset` → публикация отчёта |
 
@@ -532,13 +535,14 @@ $env:APP_BOOTSTRAP_USER_PASSWORD="AdminPassword123!"
 
 ### 6.1. unit-тесты (без Docker)
 
-Задача `test` в root-проекте прогоняет unit-тесты обоих модулей; в `backend` она
+Задача `test` в root-проекте прогоняет unit-тесты всех трёх модулей; в `backend` она
 **исключает** тесты с тегом `integration` (они идут отдельной задачей).
 
 ```powershell
-.\gradlew.bat test                    # оба модуля
+.\gradlew.bat test                    # все три модуля
 .\gradlew.bat :backend:test           # только backend
 .\gradlew.bat :same-bank:test         # только same-bank
+.\gradlew.bat :same-notification:test # только same-notification
 ```
 
 Один класс / один метод:
@@ -570,8 +574,8 @@ $env:APP_BOOTSTRAP_USER_PASSWORD="AdminPassword123!"
 .\gradlew.bat coverage
 ```
 
-Задача `coverage` = `test` + `integrationTest` + `jacocoTestReport`.
-Отчёт объединяет `test.exec` и `integrationTest.exec`.
+Задача `coverage` запускает все тесты, строит отчёты и проверяет пороги. В `backend`
+отчёт объединяет `test.exec` и `integrationTest.exec`.
 
 Проверка порогов:
 
@@ -579,17 +583,23 @@ $env:APP_BOOTSTRAP_USER_PASSWORD="AdminPassword123!"
 .\gradlew.bat jacocoTestCoverageVerification
 ```
 
-Для backend настроены правила `LINE = 1.0` и `BRANCH = 1.0`, но
-`violationRules { failOnViolation = false }`: нарушения выводятся в лог, но сборка
-не падает. В `same-notification` пороги блокирующие (instruction 30%, branch 35%,
-line 30%, method 25%, class 30%); в `same-bank` порогов нет.
+Для всех трёх модулей действуют единые правила: **INSTRUCTION, BRANCH, LINE, METHOD,
+CLASS — не ниже 80%** (`minimum = 0.80`), `violationRules { failOnViolation = true }`.
+Нарушение любого порога останавливает сборку. Задача `check` каждого модуля зависит от
+`jacocoTestCoverageVerification`, поэтому `clean build` включает проверку покрытия.
 
 Актуально:
 
-- backend — **100% line (1416/1416)**, **100% branch (514/514)**, **100% instruction (7777/7777)** по объединённым unit + integration данным;
-- same-bank — **100% line (132/132)**, **100% branch (72/72)**, **100% instruction (823/823)**;
-- same-notification — **100% line (25/25)**, **100% branch (12/12)**, **100% instruction (156/156)**;
-- всего 275 Java-тестов (212 unit/component + 63 integration).
+- backend — **100%** instruction (7777/7777), branch (514/514), line (1416/1416),
+  method (336/336), class (111/111) по объединённым unit + integration данным;
+- same-bank — **100%** instruction (823/823), branch (72/72), line (132/132),
+  method (30/30), class (10/10);
+- same-notification — **100%** instruction (156/156), branch (12/12), line (25/25),
+  method (9/9), class (5/5);
+- всего 275 Java-тестов: backend 236 (173 unit + 63 integration), same-bank 29,
+  same-notification 10; из них 212 unit/component и 63 integration.
+
+Это фактические показатели по результатам тестов; минимальные пороги — **80%**.
 
 Отдельно:
 
@@ -608,22 +618,26 @@ line 30%, method 25%, class 30%); в `same-bank` порогов нет.
 
 - `backend/build/reports/allure-report/allureReport/index.html`
 - `same-bank/build/reports/allure-report/allureReport/index.html`
+- `same-notification/build/reports/allure-report/allureReport/index.html`
+
+Сырые результаты Allure находятся в `<module>/build/allure-results/`.
 
 ### 6.5. Полная сборка (как в CI)
 
 ```powershell
-.\gradlew.bat clean build          # сборка + тесты (check включает jacocoTestCoverageVerification)
-.\gradlew.bat integrationTest
+.\gradlew.bat clean build          # сборка + unit/integration + проверка покрытия
 .\gradlew.bat jacocoTestReport
 .\gradlew.bat allureReport
 ```
 
-В backend задача `check` зависит от `jacocoTestCoverageVerification`, поэтому `clean build`
-также запускает `test`, `integrationTest` и неблокирующую проверку покрытия.
+`clean build` запускает `test` и `integrationTest` всех модулей один раз: в `backend`
+`check` → `jacocoTestCoverageVerification` → `test` + `integrationTest`, в `same-bank`
+и `same-notification` — `check` → `jacocoTestCoverageVerification` → `test`.
+Повторный отдельный запуск `integrationTest` после `clean build` не нужен.
 
 ### 6.6. API-тесты Postman / newman
 
-Стек должен быть поднят (`postgres`, `same-bank`, `backend`) и bootstrap-пользователь
+Стек должен быть поднят (`postgres`, `same-bank`, `same-notification`, `backend`) и bootstrap-пользователь
 создан — кроме варианта `npm run ci`, который поднимает стек сам.
 
 ```powershell
@@ -647,7 +661,7 @@ node scripts/qa-run.mjs run --fail-fast
 node scripts/qa-run.mjs run --db-mode host --psql "C:\Program Files\PostgreSQL\16\bin\psql.exe"
 ```
 
-Коллекции запускаются строго по номерам `00 → 16`: каждая следующая использует
+Коллекции (24 штуки) запускаются строго по номерам `00 → 23`: каждая следующая использует
 переменные, записанные предыдущей. Полный список и зависимости — в
 [`postman/01_RUN_SYSTEM.md`](../postman/01_RUN_SYSTEM.md).
 
@@ -668,9 +682,9 @@ node scripts/qa-run.mjs run --db-mode host --psql "C:\Program Files\PostgreSQL\1
 |---|---|
 | JUnit XML (unit/integration) | `backend/build/test-results/test/*.xml`, `backend/build/test-results/integrationTest/*.xml`, `same-bank/build/test-results/test/*.xml`, `same-notification/build/test-results/test/*.xml` |
 | HTML-отчёт тестов | `backend/build/reports/tests/test/index.html`, `backend/build/reports/tests/integrationTest/index.html`, `same-bank/build/reports/tests/test/index.html`, `same-notification/build/reports/tests/test/index.html` |
-| JaCoCo HTML / XML | `backend/build/reports/jacoco/test/html/index.html`, `backend/build/reports/jacoco/test/jacocoTestReport.xml`, `same-bank/build/reports/jacoco/test/jacocoTestReport.xml`, `same-notification/build/reports/jacoco/test/jacocoTestReport.xml` |
-| Allure (single-file) | `backend/build/reports/allure-report/allureReport/index.html` |
-| Allure raw results | `backend/build/allure-results/` |
+| JaCoCo HTML / XML | `<module>/build/reports/jacoco/test/html/index.html`, `<module>/build/reports/jacoco/test/jacocoTestReport.xml` (`module` — backend, same-bank, same-notification) |
+| Allure (single-file) | `backend/build/reports/allure-report/allureReport/index.html`, `same-bank/build/reports/allure-report/allureReport/index.html`, `same-notification/build/reports/allure-report/allureReport/index.html` |
+| Allure raw results | `<module>/build/allure-results/` |
 | Newman-отчёт | `postman/reports/run-<UTC-время>/`: `report.html`, `report.md`, `junit.xml`, `summary.md`, `result.json`, `raw/` |
 
 `postman/node_modules/` и `postman/reports/` в git не попадают.
@@ -681,11 +695,24 @@ node scripts/qa-run.mjs run --db-mode host --psql "C:\Program Files\PostgreSQL\1
 
 | Workflow | Триггер | Ключевые шаги |
 |---|---|---|
-| `ci.yml` | любой `push`, PR в `main`/`develop` | JDK 25 → `./gradlew clean build` → `integrationTest` → `jacocoTestReport` + `jacocoTestCoverageVerification` → Allure → артефакты |
+| `ci.yml` | любой `push`, PR в `main`/`develop` | JDK 25 → `./gradlew clean build --continue` (все unit/integration-тесты по одному разу и блокирующая проверка покрытия во всех модулях) → при необходимости `jacocoTestReport` + `allureReport` без повторного запуска тестов → артефакты JaCoCo, Allure HTML/raw, JUnit XML и HTML-отчётов тестов |
 | `db-migration.yml` | изменения в `db/migration/**` или `docker-compose.db.yml` | `migrate` ×2, `validate`, проверка обнаружения изменённой миграции, проверки ограничений, партиции |
-| `postman-newman.yml` | `push`, PR, `workflow_dispatch` | Node 22 → `npm ci` → проверка коллекций → `.env` + JWT → `docker compose up --wait` → `qa-run.mjs run --reset` → отчёт |
+| `postman-newman.yml` | `push`, PR, `workflow_dispatch` | Node 22 → `npm ci` → проверка коллекций → `.env` + JWT → `docker compose up --wait` → `qa-run.mjs run --reset --push-test --scheduler-test` (все 24 коллекции 00 → 23) → отчёт |
 
 Локальный аналог полного CI — `npm run ci` в каталоге `postman`.
+
+Порядок просмотра артефактов в GitHub Actions (вкладка `Artifacts` запуска):
+
+1. `jacoco-reports` → `backend/…/html/index.html`, `same-bank/…/html/index.html`,
+   `same-notification/…/html/index.html` и XML-отчёты;
+2. `allure-reports` → `build/allure-artifacts/backend-allure.html`,
+   `same-bank-allure.html`, `same-notification-allure.html` и каталоги `allure-results`;
+3. `junit-xml` → JUnit XML unit- и integration-тестов;
+4. `java-test-results` → HTML-отчёты тестов;
+5. в workflow `Postman E2E` — `postman-newman-report` → `report.html` / `junit.xml`.
+
+Все Java-артефакты загружаются с `if: always()`, поэтому остаются доступными при
+падении тестов или проверки покрытия.
 
 ---
 

@@ -277,7 +277,7 @@ npm run ci           # .env → docker compose up --wait → SQL → newman → 
    Base64, `SPRING_PROFILES_ACTIVE=local`, пароль 12…72 байта) и падает с точным списком проблем;
 3. поднимает PostgreSQL и проверяет пароль: если volume БД создан раньше с другим
    `POSTGRES_PASSWORD`, пароль роли синхронизируется с `.env` (источник истины — `.env`), после чего
-   поднимаются `same-bank` и `backend`;
+   поднимаются `same-bank`, `same-notification` и `backend`;
 4. делает `run --reset`: SQL-набор, 24 коллекции по порядку, отчёты;
 5. печатает пути к `report.md` / `report.html` / `junit.xml`.
 
@@ -291,7 +291,7 @@ npm run ci           # .env → docker compose up --wait → SQL → newman → 
 | Шаг workflow | Локальная команда |
 |---|---|
 | Подготовка `.env` | `npm run ci` (скопирует `.env.example` и сгенерирует JWT), либо `Copy-Item .env.example .env` и замена `JWT_SECRET_BASE64` на `openssl rand -base64 32` |
-| Сборка и запуск стека | `docker compose up -d --build --wait --wait-timeout 420 postgres same-bank backend` |
+| Сборка и запуск стека | `docker compose up -d --build --wait --wait-timeout 420 postgres same-bank same-notification backend` |
 | Проверка Flyway | `docker compose exec -T postgres psql -U smart_budget -d smart_budget -c "SELECT installed_rank, version, success FROM flyway_schema_history ORDER BY installed_rank;"` |
 | SQL-набор + коллекции + отчёт | `cd postman && npm run qa -- --reset` |
 | Сводка и артефакты | `postman/reports/<run>/summary.md`, `report.md`, `junit.xml` |
