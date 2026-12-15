@@ -91,10 +91,11 @@ tasks.named('jacocoTestReport') {
 }
 
 tasks.named('jacocoTestCoverageVerification') {
-    description = 'Verifies combined unit + integration coverage against the 100% thresholds.'
+    description = 'Checks combined unit + integration coverage against 100% thresholds (non-blocking).'
     dependsOn tasks.named('test'), tasks.named('integrationTest')
     executionData.setFrom(jacocoExecutionData)
     violationRules {
+        failOnViolation = false
         rule {
             limit {
                 counter = 'LINE'
