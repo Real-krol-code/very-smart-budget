@@ -29,6 +29,7 @@ dependencies {
     runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.6'
 
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-webmvc-test'
 
     testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
     testImplementation 'org.testcontainers:testcontainers-postgresql'
@@ -60,6 +61,7 @@ tasks.named('test') {
     useJUnitPlatform {
         excludeTags 'integration'
     }
+    // Единый отчёт JaCoCo строится после тестов; finalizer срабатывает и при падении теста.
     finalizedBy tasks.named('jacocoTestReport')
 }
 
@@ -81,7 +83,7 @@ def jacocoExecutionData = files(
 )
 
 tasks.named('jacocoTestReport') {
-    executionData.from jacocoExecutionData
+    executionData.setFrom(jacocoExecutionData)
     reports {
         html.required = true
         xml.required = true
@@ -90,44 +92,50 @@ tasks.named('jacocoTestReport') {
 }
 
 tasks.named('jacocoTestCoverageVerification') {
-    dependsOn tasks.named('jacocoTestReport')
-    executionData.from jacocoExecutionData
+    description = 'Checks combined unit + integration coverage against 80% thresholds.'
+    dependsOn tasks.named('test'), tasks.named('integrationTest')
+    executionData.setFrom(jacocoExecutionData)
     violationRules {
+        // Нарушение любого порога должно останавливать сборку.
+        failOnViolation = true
         rule {
             element = 'BUNDLE'
             limit {
                 counter = 'INSTRUCTION'
                 value = 'COVEREDRATIO'
-                minimum = 0.30
+                minimum = 0.80
             }
             limit {
                 counter = 'BRANCH'
                 value = 'COVEREDRATIO'
-                minimum = 0.35
+                minimum = 0.80
             }
             limit {
                 counter = 'LINE'
                 value = 'COVEREDRATIO'
-                minimum = 0.30
+                minimum = 0.80
             }
             limit {
                 counter = 'METHOD'
                 value = 'COVEREDRATIO'
-                minimum = 0.25
+                minimum = 0.80
             }
             limit {
                 counter = 'CLASS'
                 value = 'COVEREDRATIO'
-                minimum = 0.30
+                minimum = 0.80
             }
         }
     }
 }
 
+tasks.named('check') {
+    dependsOn tasks.named('jacocoTestCoverageVerification')
+}
+
 tasks.register('coverage') {
     group = 'verification'
-    description = 'Runs unit and integration tests, then verifies JaCoCo coverage thresholds.'
-    dependsOn tasks.named('test'), tasks.named('integrationTest')
-    finalizedBy tasks.named('jacocoTestReport'),
-            tasks.named('jacocoTestCoverageVerification')
+    description = 'Runs unit and integration tests, builds the JaCoCo report and verifies coverage thresholds.'
+    dependsOn tasks.named('test'), tasks.named('integrationTest'),
+            tasks.named('jacocoTestReport'), tasks.named('jacocoTestCoverageVerification')
 }

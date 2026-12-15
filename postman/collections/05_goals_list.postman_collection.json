@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "2b067d35-b980-52c8-b8ca-7672ec679108",
     "name": "05 — GET /v1/goals",
-    "description": "Проверка списка целей, фильтра статуса и валидации курсора.\n\nТекущий контракт: неизвестное значение status не валидируется — фильтр просто не находит совпадений и возвращает пустую страницу (200). Если в API появится валидация статуса, вернуть ожидание 400.",
+    "description": "Проверка списка целей, фильтра статуса и валидации курсора.\n\nРасширение (запросы 05–13): три новые цели для проверки следующей страницы и отсутствия дублей между страницами; отдельная цель доводится до COMPLETED, после чего проверяется корректность фильтров ACTIVE и COMPLETED при наличии целей с разными статусами.\n\nТекущий контракт: неизвестное значение status не валидируется — фильтр просто не находит совпадений и возвращает пустую страницу (200). Если в API появится валидация статуса, вернуть ожидание 400.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -137,6 +137,385 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Создать цель для пагинации №1",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"QA pagination goal 1\",\n  \"targetAmount\": 500,\n  \"currency\": \"RUB\",\n  \"targetDate\": \"2031-01-01\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "const d = pm.response.json();",
+              "const ids = JSON.parse(pm.environment.get('listPaginationGoalIds') || '[]');",
+              "ids.push(d.id);",
+              "pm.environment.set('listPaginationGoalIds', JSON.stringify(ids));",
+              "pm.environment.set('listPaginationInitialized', 'true');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Создать цель для пагинации №2",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"QA pagination goal 2\",\n  \"targetAmount\": 500,\n  \"currency\": \"RUB\",\n  \"targetDate\": \"2031-01-01\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "const ids = JSON.parse(pm.environment.get('listPaginationGoalIds') || '[]');",
+              "ids.push(pm.response.json().id);",
+              "pm.environment.set('listPaginationGoalIds', JSON.stringify(ids));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 — Создать цель для пагинации №3",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"QA pagination goal 3\",\n  \"targetAmount\": 500,\n  \"currency\": \"RUB\",\n  \"targetDate\": \"2031-01-01\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "const ids = JSON.parse(pm.environment.get('listPaginationGoalIds') || '[]');",
+              "ids.push(pm.response.json().id);",
+              "pm.environment.set('listPaginationGoalIds', JSON.stringify(ids));",
+              "pm.environment.set('listCreatedAt', new Date().toISOString());"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 — Первая страница ACTIVE (limit=2)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals?status=ACTIVE&limit=2"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('First page respects limit and has a cursor', function () {",
+              "  pm.expect(d.items).to.be.an('array').with.length(2);",
+              "  pm.expect(d.nextCursor).to.be.a('string').and.not.empty;",
+              "});",
+              "pm.test('Page contains only ACTIVE goals', function () { d.items.forEach(g => pm.expect(g.status).to.eql('ACTIVE')); });",
+              "pm.environment.set('listCursor', d.nextCursor);",
+              "pm.environment.set('listPage1Ids', JSON.stringify(d.items.map(g => g.id)));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 — Следующая страница без дублей",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals?status=ACTIVE&limit=2&cursor={{listCursor}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const page1 = JSON.parse(pm.environment.get('listPage1Ids') || '[]');",
+              "pm.test('Second page is not empty', function () { pm.expect(d.items).to.be.an('array').and.not.empty; });",
+              "pm.test('No goal repeats between pages', function () { d.items.forEach(g => pm.expect(page1).not.to.include(g.id)); });",
+              "pm.test('Second page contains only ACTIVE goals', function () { d.items.forEach(g => pm.expect(g.status).to.eql('ACTIVE')); });",
+              "pm.test('Page size is not exceeded', function () { pm.expect(d.items.length).to.be.at.most(2); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 — Создать цель для проверки статуса COMPLETED",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"QA completed filter goal\",\n  \"targetAmount\": 10,\n  \"currency\": \"RUB\",\n  \"targetDate\": \"2030-12-31\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "pm.environment.set('listCompletedGoalId', pm.response.json().id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 — Завершить цель на 10 RUB",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{listCompleteKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{listCompletedGoalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amount\": 10,\n  \"note\": \"Завершение цели для фильтра\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('listCompleteKey', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "pm.test('Goal is COMPLETED', function () {",
+              "  const d = pm.response.json();",
+              "  pm.expect(d.goal.status).to.eql('COMPLETED');",
+              "  pm.expect(d.goal.achieved).to.eql(true);",
+              "  pm.expect(Number(d.goal.progressPercent)).to.eql(100);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 — Фильтр COMPLETED при разных статусах",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals?status=COMPLETED&limit=200"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('COMPLETED filter returns only completed goals', function () {",
+              "  pm.expect(d.items).to.be.an('array').and.not.empty;",
+              "  d.items.forEach(g => pm.expect(g.status).to.eql('COMPLETED'));",
+              "});",
+              "pm.test('Prepared goal is in COMPLETED page', function () {",
+              "  pm.expect(d.items.map(g => g.id)).to.include(pm.environment.get('listCompletedGoalId'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 — Фильтр ACTIVE исключает завершённую цель",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals?status=ACTIVE&limit=200"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('ACTIVE filter returns only active goals', function () {",
+              "  pm.expect(d.items).to.be.an('array').and.not.empty;",
+              "  d.items.forEach(g => pm.expect(g.status).to.eql('ACTIVE'));",
+              "});",
+              "pm.test('Completed goal is excluded from ACTIVE page', function () {",
+              "  pm.expect(d.items.map(g => g.id)).not.to.include(pm.environment.get('listCompletedGoalId'));",
+              "});"
             ]
           }
         }

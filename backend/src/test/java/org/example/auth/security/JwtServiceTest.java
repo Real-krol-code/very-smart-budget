@@ -116,6 +116,7 @@ class JwtServiceTest {
     @Test
     @Story("Валидация токена")
     @DisplayName("Токен, выпущенный другим издателем, отклоняется")
+    @Severity(SeverityLevel.CRITICAL)
     void rejectsTokenWithDifferentIssuer() {
         JwtService jwtService = new JwtService(SECRET, ISSUER, 900);
 
@@ -135,6 +136,7 @@ class JwtServiceTest {
     @Test
     @Story("Валидация токена")
     @DisplayName("Токен без срока действия отклоняется")
+    @Severity(SeverityLevel.CRITICAL)
     void rejectsTokenWithoutExpiration() {
         JwtService jwtService = new JwtService(SECRET, ISSUER, 900);
 
@@ -153,6 +155,7 @@ class JwtServiceTest {
     @Test
     @Story("Валидация токена")
     @DisplayName("Токен без субъекта отклоняется")
+    @Severity(SeverityLevel.CRITICAL)
     void rejectsTokenWithoutSubject() {
         JwtService jwtService = new JwtService(SECRET, ISSUER, 900);
 
@@ -176,6 +179,67 @@ class JwtServiceTest {
         assertThrows(
                 IllegalArgumentException.class,
                 () -> new JwtService(SECRET, ISSUER, 0)
+        );
+    }
+
+    @Test
+    @Story("Конфигурация токена")
+    @DisplayName("Пустой или отсутствующий issuer запрещён")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsBlankIssuer() {
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new JwtService(SECRET, " ", 900)
+        );
+        assertThrows(
+                IllegalArgumentException.class,
+                () -> new JwtService(SECRET, null, 900)
+        );
+    }
+
+    @Test
+    @Story("Валидация токена")
+    @DisplayName("Токен с алгоритмом, отличным от HS256, отклоняется")
+    @Severity(SeverityLevel.CRITICAL)
+    void rejectsTokenWithUnexpectedAlgorithm() {
+        String longSecret = Base64.getEncoder().encodeToString(
+                ("01234567890123456789012345678901"
+                        + "01234567890123456789012345678901")
+                        .getBytes(StandardCharsets.UTF_8)
+        );
+        SecretKey key = Keys.hmacShaKeyFor(Decoders.BASE64.decode(longSecret));
+        JwtService jwtService = new JwtService(longSecret, ISSUER, 900);
+        String token = Jwts.builder()
+                .issuer(ISSUER)
+                .subject(UUID.randomUUID().toString())
+                .issuedAt(Date.from(Instant.now()))
+                .expiration(Date.from(Instant.now().plusSeconds(900)))
+                .signWith(key, Jwts.SIG.HS512)
+                .compact();
+
+        assertThrows(
+                JwtException.class,
+                () -> jwtService.parseAccessToken(token)
+        );
+    }
+
+    @Test
+    @Story("Валидация токена")
+    @DisplayName("Неканоническая запись UUID в subject отклоняется")
+    @Severity(SeverityLevel.CRITICAL)
+    void rejectsNonCanonicalUuidSubject() {
+        JwtService jwtService = new JwtService(SECRET, ISSUER, 900);
+        String token = Jwts.builder()
+                .issuer(ISSUER)
+                .subject("1-2-3-4-5")
+                .issuedAt(Date.from(Instant.now()))
+                .expiration(Date.from(Instant.now().plusSeconds(900)))
+                .signWith(SIGNING_KEY, Jwts.SIG.HS256)
+                .compact();
+
+        assertThrows(
+                JwtException.class,
+                () -> jwtService.parseAccessToken(token)
         );
     }
 }

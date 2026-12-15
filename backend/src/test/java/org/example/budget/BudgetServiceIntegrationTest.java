@@ -16,11 +16,13 @@ import org.springframework.http.HttpStatus;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @Tag("integration")
 @Epic("Бюджетирование")
@@ -29,6 +31,9 @@ class BudgetServiceIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     private BudgetService budgetService;
+
+    @Autowired
+    private SpendingService spendingService;
 
     @Test
     @Story("Создание бюджета")
@@ -265,6 +270,43 @@ class BudgetServiceIntegrationTest extends PostgresIntegrationTest {
         );
         assertEquals(HttpStatus.NOT_FOUND, notFound.status());
         assertEquals("NOT_FOUND", notFound.code());
+    }
+
+    @Test
+    @Story("Валидация запроса")
+    @DisplayName("Idempotency-Key длиннее 128 символов отклоняется")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsOverlongIdempotencyKey() {
+        UUID userId = insertUser(uniqueEmail());
+        UUID category = insertExpenseCategory("Категория-" + UUID.randomUUID());
+        YearMonth month = currentMonth();
+
+        ApiException exception = assertThrows(
+                ApiException.class,
+                () -> budgetService.create(
+                        userId,
+                        new CreateBudgetRequest(
+                                month.toString(),
+                                100_000L,
+                                List.of(new Share(category, 10000))
+                        ),
+                        "x".repeat(129)
+                )
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.status());
+        assertEquals("INVALID_REQUEST", exception.code());
+        assertEquals("INVALID_IDEMPOTENCY_KEY", exception.details().getFirst().reason());
+    }
+
+    @Test
+    @Story("Чтение расходов")
+    @DisplayName("Пустой набор категорий не выполняет SQL-выборку")
+    @Severity(SeverityLevel.NORMAL)
+    void returnsEmptySnapshotsForEmptyCategorySet() {
+        UUID userId = insertUser(uniqueEmail());
+
+        assertTrue(spendingService.read(userId, currentMonth(), Set.of()).isEmpty());
     }
 
     private static YearMonth currentMonth() {

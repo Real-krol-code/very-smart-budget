@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "1b87221b-403a-524a-83cf-1c9a09b9eaad",
     "name": "08 — POST /v1/sync/bank-connections/{connectionId}",
-    "description": "Интеграционный сценарий backend ↔ Same Bank: успешный импорт, формат месяца, несуществующее подключение и повторный импорт. Сценарий 409 при параллельном запуске не включён в последовательный набор, так как требует одновременных запросов.\n\nТребуется активная строка bank_connections с external_account_id=ext-user-1 и external_user_id=ext-user-1. Same Bank должен быть доступен и использовать тот же SAME_BANK_SERVICE_TOKEN, что и backend.",
+    "description": "Интеграционный сценарий backend ↔ Same Bank: успешный импорт, формат месяца, несуществующее подключение и повторный импорт. Сценарий 409 при параллельном запуске не включён в последовательный набор, так как требует одновременных запросов.\n\nРасширение (запросы 05–13): ошибка внешнего API HTTP 500 через QA-инъекцию Same Bank (/test/faults), проверка сохранности уже импортированных данных, восстановление синхронизации после снятия сбоя, частичная ошибка на подключении ext-user-invalid (3 валидные + 4 невалидные операции) и повторный запуск без дублей. Таймаут Same Bank не воспроизводится через публичный HTTP API, потому что у RestClient backend нет настроенного read-timeout — сценарий вынесен в интеграционные тесты (см. postman/README.md).\n\nТребуется активная строка bank_connections с external_account_id=ext-user-1 и external_user_id=ext-user-1. Same Bank должен быть доступен и использовать тот же SAME_BANK_SERVICE_TOKEN, что и backend. invalidConnectionId создаётся postman/sql/03_prepare_scenarios.sql и подставляется qa-run.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -156,6 +156,338 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 200 after completed run\",function(){pm.response.to.have.status(200);});const d=pm.response.json();pm.test(\"A new completed run is returned\",function(){pm.expect(d.runId).to.be.a(\"string\");pm.expect(d.status).to.eql(\"SUCCESS\");pm.expect(d.runId).not.to.eql(pm.environment.get(\"syncRunId\"));});pm.test(\"Seed records are deduplicated\",function(){pm.expect(d.unchanged).to.be.at.least(120);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Зафиксировать состояние транзакции до сбоя",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{month}}&limit=1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('There is an imported transaction to guard', function () { pm.expect(d.items).to.be.an('array').and.not.empty; });",
+              "const t = d.items[0];",
+              "pm.environment.set('syncGuardTransactionId', t.id);",
+              "pm.environment.set('syncGuardVersion', String(t.version));",
+              "pm.environment.set('syncGuardCategoryId', t.categoryId || '');"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Включить QA-сбой Same Bank HTTP 500",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/faults",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"mode\": \"HTTP_500\",\n  \"count\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 — Синхронизация при HTTP 500 завершается FAILED",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/sync/bank-connections/{{connectionId}}?month={{month}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 with FAILED run', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('External API error is recorded as FAILED without inserts', function () {",
+              "  pm.expect(d.runId).to.be.a('string');",
+              "  pm.expect(d.status).to.eql('FAILED');",
+              "  pm.expect(d.fetched).to.eql(0);",
+              "  pm.expect(d.inserted).to.eql(0);",
+              "  pm.expect(d.failed).to.eql(0);",
+              "});",
+              "pm.environment.set('syncFailedRunId', d.runId);",
+              "pm.sendRequest({",
+              "  url: pm.environment.get('sameBankBaseUrl') + '/test/faults',",
+              "  method: 'DELETE',",
+              "  header: { 'X-Service-Token': pm.environment.get('sameBankToken') }",
+              "}, function () {});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 — Снять QA-сбой Same Bank",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/faults"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 — Ранее сохранённая транзакция не повреждена",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{syncGuardTransactionId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Version and category are unchanged after failed sync', function () {",
+              "  pm.expect(d.id).to.eql(pm.environment.get('syncGuardTransactionId'));",
+              "  pm.expect(d.version).to.eql(Number(pm.environment.get('syncGuardVersion')));",
+              "  pm.expect(d.categoryId || '').to.eql(pm.environment.get('syncGuardCategoryId'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 — Восстановление синхронизации после сбоя",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/sync/bank-connections/{{connectionId}}?month={{month}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Sync recovers and deduplicates demo operations', function () {",
+              "  pm.expect(d.status).to.eql('SUCCESS');",
+              "  pm.expect(d.fetched).to.be.at.least(120);",
+              "  pm.expect(d.inserted).to.eql(0);",
+              "  pm.expect(d.unchanged).to.be.at.least(120);",
+              "  pm.expect(d.failed).to.eql(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 — Частичная ошибка: подключение с невалидными операциями",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/sync/bank-connections/{{invalidConnectionId}}?month={{month}}"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.environment.get('invalidConnectionId')) { throw new Error('Нет invalidConnectionId: выполните postman/sql/03_prepare_scenarios.sql через qa-run.'); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Partial success: 3 valid processed, 4 invalid rejected', function () {",
+              "  pm.expect(d.status).to.eql('PARTIAL_SUCCESS');",
+              "  pm.expect(d.fetched).to.eql(7);",
+              "  pm.expect(d.invalid).to.eql(4);",
+              "  pm.expect(d.failed).to.eql(0);",
+              "  pm.expect(Number(d.inserted) + Number(d.unchanged)).to.eql(3);",
+              "});",
+              "pm.environment.set('partialRunId', d.runId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 — Данные после частичной ошибки не повреждены",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{syncGuardTransactionId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Guard transaction is still intact', function () {",
+              "  pm.expect(d.version).to.eql(Number(pm.environment.get('syncGuardVersion')));",
+              "  pm.expect(d.categoryId || '').to.eql(pm.environment.get('syncGuardCategoryId'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 — Повторная частичная синхронизация без дублей",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/sync/bank-connections/{{invalidConnectionId}}?month={{month}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Repeated partial sync does not duplicate valid records', function () {",
+              "  pm.expect(d.status).to.eql('PARTIAL_SUCCESS');",
+              "  pm.expect(d.fetched).to.eql(7);",
+              "  pm.expect(d.invalid).to.eql(4);",
+              "  pm.expect(d.unchanged).to.eql(3);",
+              "  pm.expect(d.inserted).to.eql(0);",
+              "  pm.expect(d.changedDuplicates).to.eql(0);",
+              "  pm.expect(d.runId).not.to.eql(pm.environment.get('partialRunId'));",
+              "});"
             ]
           }
         }

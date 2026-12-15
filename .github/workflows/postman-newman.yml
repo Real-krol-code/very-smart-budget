@@ -1,9 +1,9 @@
 name: Postman E2E (newman)
 
 # Полный системный прогон Postman-коллекций:
-#   1) поднимает стек (PostgreSQL + Same Bank + backend) в Docker Compose;
+#   1) поднимает стек (PostgreSQL + Same Bank + Same Notification Service + backend) в Docker Compose;
 #   2) автоматически готовит набор данных SQL (категории, bank_connections, connectionId);
-#   3) запускает коллекции newman строго в порядке номеров 00 → 16;
+#   3) запускает коллекции newman 00 → 23 (включая push и планировщик);
 #   4) публикует HTML/JUnit/Markdown-отчёт и артефакт прогона.
 
 on:
@@ -55,7 +55,7 @@ jobs:
           docker compose config --quiet
 
       - name: Build and start the stack
-        run: docker compose up -d --build --wait --wait-timeout 420 postgres same-bank backend
+        run: docker compose up -d --build --wait --wait-timeout 420 postgres same-bank same-notification backend
 
       - name: Show stack state
         run: docker compose ps
@@ -65,11 +65,12 @@ jobs:
           docker compose exec -T postgres sh -c \
             'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -c "SELECT installed_rank, version, success FROM flyway_schema_history ORDER BY installed_rank;"'
 
-      # SQL-набор данных, прогон коллекций по номерам и отчёт — одной командой.
-      # --reset делает прогон повторяемым (бюджет месяца и QA-цели).
+      # SQL-набор данных, прогон всех коллекций 00 → 23 и отчёт — одной командой.
+      # qa-run сам сбрасывает same-notification и на время коллекции 23 переключает
+      # backend на SYNC_CRON=*/10, возвращая исходный cron после прогона.
       - name: Run Postman E2E
         working-directory: postman
-        run: node scripts/qa-run.mjs run --reset --out reports/ci
+        run: node scripts/qa-run.mjs run --reset --push-test --scheduler-test --out reports/ci
 
       - name: Collect container logs
         if: failure()

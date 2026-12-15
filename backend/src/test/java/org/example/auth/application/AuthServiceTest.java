@@ -143,6 +143,7 @@ class AuthServiceTest {
     @Test
     @Story("Отказ во входе")
     @DisplayName("Удалённая учётная запись не может войти")
+    @Severity(SeverityLevel.NORMAL)
     void rejectsDeletedAccount() {
         UserAccount account = account(
                 "deleted@example.com",
@@ -167,6 +168,7 @@ class AuthServiceTest {
     @Test
     @Story("Отказ во входе")
     @DisplayName("Неизвестный логин возвращает ошибку учётных данных")
+    @Severity(SeverityLevel.NORMAL)
     void rejectsUnknownLogin() {
         when(userRepository.findByLogin("unknown@example.com"))
                 .thenReturn(Optional.empty());
@@ -201,6 +203,41 @@ class AuthServiceTest {
     }
 
     @Test
+    @Story("Валидация запроса")
+    @DisplayName("Отсутствующий запрос, логин или пароль отклоняются")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsMissingCredentials() {
+        assertThrows(InvalidCredentialsException.class, () -> authService.login(null));
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> authService.login(new LoginRequest(null, "password"))
+        );
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> authService.login(new LoginRequest("user@example.com", null))
+        );
+
+        verifyNoInteractions(userRepository, jwtService);
+    }
+
+    @Test
+    @Story("Валидация запроса")
+    @DisplayName("Пустой логин или пароль отклоняются")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsBlankCredentials() {
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> authService.login(new LoginRequest("  ", "password"))
+        );
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> authService.login(new LoginRequest("user@example.com", "  "))
+        );
+
+        verifyNoInteractions(userRepository, jwtService);
+    }
+
+    @Test
     @Story("Проверка токена доступа")
     @DisplayName("Действующий пользователь успешно аутентифицируется по токену")
     @Severity(SeverityLevel.CRITICAL)
@@ -219,6 +256,7 @@ class AuthServiceTest {
     @Test
     @Story("Проверка токена доступа")
     @DisplayName("Токен перестаёт действовать после блокировки учётной записи")
+    @Severity(SeverityLevel.CRITICAL)
     void rejectsTokenWhenAccountIsNoLongerActive() {
         when(jwtService.parseAccessToken("valid-token"))
                 .thenReturn(new Actor(userId));
