@@ -126,6 +126,50 @@ class BankControllerTest {
 
     @Test
     @Story("QA-инъекция сбоев")
+    @DisplayName("Прерванный DELAY возвращает 503 и восстанавливает флаг прерывания")
+    @Severity(SeverityLevel.NORMAL)
+    void interruptedDelayFaultReturnsServiceUnavailable() {
+        controller.setFault(new BankController.FaultRequest("DELAY", 10_000L, 1, "ext-user-1"));
+        Thread.currentThread().interrupt();
+        try {
+            ResponseStatusException exception = assertThrows(
+                    ResponseStatusException.class,
+                    () -> controller.transactions("ext-user-1", month.toString(), null, 10)
+            );
+
+            assertEquals(503, exception.getStatusCode().value());
+            assertEquals("injected delay interrupted", exception.getReason());
+            assertTrue(Thread.currentThread().isInterrupted());
+        } finally {
+            Thread.interrupted();
+        }
+    }
+
+    @Test
+    @Story("QA-инъекция сбоев")
+    @DisplayName("Fault с неизвестным режимом не прерывает выдачу страницы")
+    @Severity(SeverityLevel.NORMAL)
+    void unknownFaultModeIsIgnored() {
+        store.setFault("UNKNOWN", 0L, 1, "ext-user-1");
+
+        var page = controller.transactions("ext-user-1", month.toString(), null, 10);
+
+        assertEquals(10, page.items().size());
+    }
+
+    @Test
+    @Story("QA-инъекция сбоев")
+    @DisplayName("FaultRequest с count=null использует один запуск")
+    @Severity(SeverityLevel.NORMAL)
+    void nullFaultCountDefaultsToOne() {
+        controller.setFault(new BankController.FaultRequest("HTTP_500", null, null, "ext-user-1"));
+
+        assertEquals(500, status(() -> controller.transactions("ext-user-1", month.toString(), null, 10)));
+        assertEquals(10, controller.transactions("ext-user-1", month.toString(), null, 10).items().size());
+    }
+
+    @Test
+    @Story("QA-инъекция сбоев")
     @DisplayName("Некорректный запрос установки сбоя отклоняется")
     @Severity(SeverityLevel.NORMAL)
     void invalidOrMissingFaultRequestIsRejected() {
