@@ -1,0 +1,228 @@
+input,
+select {
+  display: block;
+  border-radius: 13px;
+  padding: 14px;
+  background: var(--surface);
+  width: 100%;
+  height: 51px;
+  font-size: 16px;
+  font-weight: 430;
+}
+input::placeholder {
+  color: #7a828f;
+}
+select {
+  padding-right: 24px;
+  cursor: pointer;
+  text-overflow: ellipsis;
+}
+input:focus,
+select:focus {
+  outline: 2px solid #5597eb;
+  background: white;
+}
+label {
+  display: block;
+  font-size: 15px;
+  font-weight: 550;
+}
+label input,
+label select,
+label .decimal,
+label .password {
+  margin-top: 7px;
+}
+.password,
+.decimal {
+  display: block;
+  position: relative;
+}
+.password button,
+.decimal span {
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+.password input,
+.decimal input {
+  padding-right: 46px;
+}
+.decimal span {
+  right: 15px;
+  pointer-events: none;
+}
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.stack > p,
+.stack h3 {
+  overflow-wrap: anywhere;
+}
+.sign-in {
+  display: grid;
+  grid-template-columns: 1fr 1.05fr;
+  background: white;
+  width: min(890px, 92vw);
+  margin: max(40px, calc(50svh - 247px)) auto 36px;
+  border-radius: 32px;
+  overflow: hidden;
+}
+.login-art {
+  background: var(--yellow);
+  padding: 38px 34px;
+}
+.login-art .brand img {
+  filter: grayscale(1) contrast(3) invert(1);
+}
+.login-art .wallet {
+  width: 100%;
+  display: block;
+  margin: 68px auto 28px;
+  transform: rotate(-6deg);
+  filter: drop-shadow(0 22px 15px #6a4b0026);
+}
+.sign-in form {
+  padding: 60px 50px;
+  justify-content: center;
+}
+.sign-in h1 {
+  margin-bottom: 10px;
+  font-size: 31px;
+}
+.sign-in .btn {
+  margin-top: 6px;
+  min-height: 53px;
+}
+body:has(dialog[open]) {
+  overflow: hidden;
+}
+dialog {
+  color: inherit;
+  padding: 0;
+  border: 0;
+  width: min(488px, 94vw);
+  max-height: 90dvh;
+  border-radius: 26px;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+dialog::backdrop {
+  background: #10192766;
+  backdrop-filter: blur(3px);
+}
+.sheet {
+  padding: 24px 28px 28px;
+}
+.sheet-title {
+  gap: 12px;
+  justify-content: space-between;
+  margin-bottom: 22px;
+}
+.sheet-title h2 {
+  flex: 1;
+}
+.sheet-title .icon {
+  width: 36px;
+  height: 36px;
+}
+.months {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.months .btn {
+  padding: 10px 4px;
+}
+.sticky-bottom {
+  background: white;
+  position: sticky;
+  bottom: -1px;
+  margin: 0 0 -12px;
+  padding: 15px 0;
+  border-top: 1px solid var(--line);
+}
+.sticky-bottom p {
+  margin: 8px 0;
+}
+.allocation,
+.limit {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+}
+.allocation {
+  padding: 6px 0;
+}
+.allocation > div:nth-child(2),
+.limit > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.allocation .decimal {
+  width: 108px;
+  flex: none;
+}
+.allocation input {
+  height: 44px;
+  padding-right: 34px;
+}
+.limit .muted {
+  font-size: 13px;
+  margin-top: 4px;
+}
+.limit .track {
+  height: 6px;
+  margin-top: 9px;
+}
+.limit b {
+  white-space: nowrap;
+}
+.details {
+  text-align: center;
+}
+.details .badge {
+  margin: 0 auto 14px;
+  width: 54px;
+  height: 54px;
+}
+.details strong {
+  display: block;
+  font-size: 32px;
+  margin: 8px auto;
+  letter-spacing: -0.04em;
+}
+dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 16px;
+}
+dt {
+  color: var(--muted);
+}
+dd {
+  text-align: right;
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 32px;
+  transform: translateX(-50%);
+  background: #202125;
+  color: white;
+  padding: 14px 24px;
+  border-radius: 16px;
+  max-width: 90vw;
+  width: max-content;
+  box-shadow: 0 6px 14px #0002;
+  z-index: 10;
+}
