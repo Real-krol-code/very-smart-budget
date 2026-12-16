@@ -1,5 +1,7 @@
 package org.example.support;
 
+import io.qameta.allure.Epic;
+import io.qameta.allure.Feature;
 import org.junit.jupiter.api.Tag;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,6 +26,8 @@ import java.util.UUID;
 @Tag("integration")
 @SpringBootTest
 @ActiveProfiles("test")
+@Epic("Инфраструктура тестирования")
+@Feature("PostgreSQL Testcontainers")
 public abstract class PostgresIntegrationTest {
 
     private static final DockerImageName POSTGRES_IMAGE =

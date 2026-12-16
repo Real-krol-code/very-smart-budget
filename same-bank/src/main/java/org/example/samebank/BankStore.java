@@ -22,6 +22,16 @@ import java.util.concurrent.ConcurrentHashMap;
 public class BankStore {
     private final Map<String, List<BankTransaction>> byUser = new ConcurrentHashMap<>();
 
+    /**
+     * QA-инъекция отказов для проверки обработки ошибок внешнего API.
+     * Не является частью банковского контракта: используется только тестовыми
+     * endpoint /test/faults и не влияет на поведение без установленного отказа.
+     */
+    public record Fault(String mode, long delayMillis, int remaining, String externalUserId) {}
+
+    private final Map<String, Fault> faults = new ConcurrentHashMap<>();
+    private static final String ALL_USERS = "*";
+
     public BankStore() { seedDemoData(); }
 
     public boolean hasUser(String userId) { return byUser.containsKey(userId); }
@@ -33,6 +43,32 @@ public class BankStore {
             copy.add(t);
             return copy;
         });
+    }
+
+    public synchronized void setFault(String mode, long delayMillis, int count, String externalUserId) {
+        String key = externalUserId == null ? ALL_USERS : externalUserId;
+        faults.put(key, new Fault(mode, delayMillis, Math.max(1, count), externalUserId));
+    }
+
+    public synchronized void clearFaults() {
+        faults.clear();
+    }
+
+    /** Возвращает активный отказ и уменьшает счётчик срабатываний. */
+    public synchronized Fault consumeFault(String externalUserId) {
+        String key = externalUserId != null && faults.containsKey(externalUserId)
+                ? externalUserId : ALL_USERS;
+        Fault current = faults.get(key);
+        if (current == null) {
+            return null;
+        }
+        if (current.remaining() <= 1) {
+            faults.remove(key);
+        } else {
+            faults.put(key, new Fault(current.mode(), current.delayMillis(),
+                    current.remaining() - 1, current.externalUserId()));
+        }
+        return current;
     }
 
     public Page page(String userId, YearMonth month, String cursor, int limit) {

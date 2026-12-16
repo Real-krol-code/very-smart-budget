@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "490f4a56-2ff5-5e62-af53-c078cf0669c6",
     "name": "11 — PUT /v1/transactions/{transactionId}/category",
-    "description": "Проверка смены категории и защиты от конкурентного обновления по version.\n\nКонтракт запроса: {categoryId, version} (без reason). Контракт ответа: {transaction, affectedCategories}, где transaction — операция с вложенной категорией (transaction.category.id) и новой версией.\n\nЗависимости: перед запуском выполнить GET /v1/categories и GET /v1/transactions/{transactionId}. Для корректного позитивного изменения нужно не менее двух активных EXPENSE-категорий и актуальная transactionVersion. Запрос 02 использует исходную версию, сохранённую до запроса 01.",
+    "description": "Проверка смены категории и защиты от конкурентного обновления по version.\n\nКонтракт запроса: {categoryId, version} (без reason). Контракт ответа: {transaction, affectedCategories}, где transaction — операция с вложенной категорией (transaction.category.id) и новой версией.\n\nРасширение (запросы 05–11): несуществующая категория (422 CATEGORY_UNAVAILABLE), повторное назначение той же категории (200 без изменения версии и без affectedCategories), смена на другую категорию с проверкой фактического пересчёта расходов по категориям через дашборд и появлением записи в истории изменений.\n\nЗависимости: перед запуском выполнить GET /v1/categories и GET /v1/transactions/{transactionId}. Для корректного позитивного изменения нужно не менее двух активных EXPENSE-категорий и актуальная transactionVersion. Запрос 02 использует исходную версию, сохранённую до запроса 01.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -56,7 +56,7 @@
               "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
               "const d=pm.response.json();const oldVersion=Number(pm.environment.get(\"transactionVersionBeforeChange\"));const tx=d.transaction;",
               "pm.test(\"Category assigned and version advanced\",function(){pm.expect(tx.category.id).to.eql(pm.environment.get(\"categoryId\"));pm.expect(tx.version).to.eql(oldVersion+1);pm.expect(d.affectedCategories).to.be.an(\"array\");pm.expect(d.affectedCategories.length).to.be.at.least(1);});",
-              "pm.environment.set(\"transactionVersion\",String(tx.version));pm.environment.set(\"transactionCategoryId\",tx.category?tx.category.id:\"\");"
+              "pm.environment.set(\"transactionVersion\",String(tx.version));pm.environment.set(\"transactionCategoryId\",tx.category?tx.category.id:\"\");pm.environment.set(\"assignAmountMinor\",String(tx.amountMinor));pm.environment.set(\"assignCurrentCategoryId\",tx.category?tx.category.id:\"\");"
             ]
           }
         }
@@ -180,6 +180,335 @@
             "type": "text/javascript",
             "exec": [
               "pm.test(\"HTTP 404\", function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Несуществующая категория",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{transactionId}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"00000000-0000-4000-8000-000000000777\",\n  \"version\": {{transactionVersion}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 422', function () { pm.response.to.have.status(422); });",
+              "const d = pm.response.json();",
+              "pm.test('Unavailable category violates business rule', function () {",
+              "  pm.expect(d.code).to.eql('VALIDATION_FAILED');",
+              "  pm.expect(d.details).to.be.an('array').and.not.empty;",
+              "  pm.expect(d.details.some(x => x.field === 'categoryId')).to.eql(true);",
+              "  pm.expect(d.details.some(x => x.reason === 'CATEGORY_UNAVAILABLE')).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Повторное назначение той же категории",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{transactionId}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{transactionCategoryId}}\",\n  \"version\": {{transactionVersion}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.environment.get('transactionCategoryId')) { throw new Error('У операции нет категории — выполните запрос 01.'); }",
+              "pm.environment.set('assignVersionBeforeSame', pm.environment.get('transactionVersion'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Same category is a no-op', function () {",
+              "  pm.expect(d.transaction.category.id).to.eql(pm.environment.get('transactionCategoryId'));",
+              "  pm.expect(d.transaction.version).to.eql(Number(pm.environment.get('assignVersionBeforeSame')));",
+              "  pm.expect(d.affectedCategories).to.eql([]);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 — Дашборд до смены категории",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/dashboard?month={{month}}"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.environment.get('month')) { pm.environment.set('month', new Date().toISOString().slice(0, 7)); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const map = {}; d.categories.forEach(c => map[c.categoryId] = Number(c.spentMinor));",
+              "pm.environment.set('assignBeforeMap', JSON.stringify(map));",
+              "pm.environment.set('assignBeforeTotal', String(d.totalSpentMinor));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 — Изменить категорию на другую",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{transactionId}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{assignTargetCategoryId}}\",\n  \"version\": {{transactionVersion}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const first = pm.environment.get('firstCategoryId');",
+              "const second = pm.environment.get('secondCategoryId');",
+              "if (!first || !second) { throw new Error('Выполните коллекцию 03 (GET /v1/categories) перед 11.'); }",
+              "const current = pm.environment.get('transactionCategoryId');",
+              "const target = current === first ? second : first;",
+              "pm.environment.set('assignOldCategoryId', current);",
+              "pm.environment.set('assignNewCategoryId', target);",
+              "pm.environment.set('assignTargetCategoryId', target);",
+              "pm.environment.set('assignVersionBefore', pm.environment.get('transactionVersion'));",
+              "pm.environment.set('assignChangeAt', new Date().toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Category changed to the other active category', function () {",
+              "  pm.expect(d.transaction.category.id).to.eql(pm.environment.get('assignNewCategoryId'));",
+              "  pm.expect(d.transaction.category.id).not.to.eql(pm.environment.get('assignOldCategoryId'));",
+              "  pm.expect(d.transaction.version).to.eql(Number(pm.environment.get('assignVersionBefore')) + 1);",
+              "});",
+              "pm.test('Affected categories include the new category', function () {",
+              "  pm.expect(d.affectedCategories.map(c => c.categoryId)).to.include(pm.environment.get('assignNewCategoryId'));",
+              "});",
+              "pm.environment.set('transactionVersion', String(d.transaction.version));",
+              "pm.environment.set('transactionCategoryId', d.transaction.category.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 — Расходы по категориям пересчитаны",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/dashboard?month={{month}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const before = JSON.parse(pm.environment.get('assignBeforeMap') || '{}');",
+              "const amount = Number(pm.environment.get('assignAmountMinor'));",
+              "const oldId = pm.environment.get('assignOldCategoryId');",
+              "const newId = pm.environment.get('assignNewCategoryId');",
+              "const after = {}; d.categories.forEach(c => after[c.categoryId] = Number(c.spentMinor));",
+              "pm.test('Old category spend decreased by transaction amount', function () {",
+              "  pm.expect(Number(after[oldId] || 0)).to.eql(Number(before[oldId] || 0) - amount);",
+              "});",
+              "pm.test('New category spend increased by transaction amount', function () {",
+              "  pm.expect(Number(after[newId] || 0)).to.eql(Number(before[newId] || 0) + amount);",
+              "});",
+              "pm.test('Total spend is unchanged', function () {",
+              "  pm.expect(Number(d.totalSpentMinor)).to.eql(Number(pm.environment.get('assignBeforeTotal')));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 — Появилась запись в истории изменений",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{transactionId}}/history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Newest history record corresponds to this change', function () {",
+              "  pm.expect(d.items).to.be.an('array').and.not.empty;",
+              "  pm.expect(d.items[0].type).to.eql('TRANSACTION_CATEGORY_CHANGED');",
+              "  pm.expect(Date.parse(d.items[0].changedAt)).to.be.at.least(Date.parse(pm.environment.get('assignChangeAt')) - 60000);",
+              "});",
+              "pm.environment.set('assignEventId', d.items[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 — Старая и новая категории в истории",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/history/{{assignEventId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('History records old and new categories', function () {",
+              "  pm.expect(d.transactionId).to.eql(pm.environment.get('transactionId'));",
+              "  pm.expect(d.previousCategory.id).to.eql(pm.environment.get('assignOldCategoryId'));",
+              "  pm.expect(d.newCategory.id).to.eql(pm.environment.get('assignNewCategoryId'));",
+              "  pm.expect(d.initiator.type).to.eql('USER');",
+              "});"
             ]
           }
         }

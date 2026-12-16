@@ -1,0 +1,776 @@
+{
+  "info": {
+    "_postman_id": "6d8f1b21-5a3c-5e7d-b2a4-9c0e1f3b4d21",
+    "name": "21 — GET /v1/transactions/{transactionId}/history",
+    "description": "Проверка истории изменения категорий (HistoryController + HistoryRepository): запись появляется только после ручной смены, фиксируются предыдущая и новая категории, дата изменения, инициатор, objectUrl; при отсутствии изменений история пуста; доступ ограничен владельцем.\n\nДанные: месяц {{historyMonth}} (2030-05), две операции qa-hist-1/qa-hist-2 создаются через Same Bank и синхронизируются коллекцией. История создаётся триггером change_transaction_category при PUT /v1/transactions/{id}/category.\n\nПроверяются оба endpoint: GET /v1/transactions/{transactionId}/history (список) и GET /v1/history/{eventId} (детали). Второй пользователь qa-other@example.com нужен для проверки изоляции.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Логин второго пользователя",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"login\": \"{{otherUserLogin}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('Second user token issued', function () { pm.expect(pm.response.json().accessToken).to.be.a('string').and.not.empty; });",
+              "pm.environment.set('otherUserToken', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Текущий пользователь",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('User id is present', function () { pm.expect(d.userId).to.be.a('string'); });",
+              "pm.environment.set('historyUserId', d.userId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Категории QA (по именам)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/categories"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const groceries = d.find(c => c.name === 'QA Groceries');",
+              "const transport = d.find(c => c.name === 'QA Transport');",
+              "pm.test('QA categories are available', function () { pm.expect(groceries).to.exist; pm.expect(transport).to.exist; });",
+              "pm.environment.set('historyGroceriesId', groceries.id);",
+              "pm.environment.set('historyTransportId', transport.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Same Bank: операция 1 без изменений",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-hist-1\",\n  \"amount\": 140.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA History Shop 1\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-hist-1\",\n  \"occurredAt\": \"2030-05-05T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Same Bank: операция 2 без изменений",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-hist-2\",\n  \"amount\": 60.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA History Shop 2\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-hist-2\",\n  \"occurredAt\": \"2030-05-06T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Синхронизировать операции 2030-05",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/sync/bank-connections/{{connectionId}}?month={{historyMonth}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Two operations imported', function () {",
+              "  pm.expect(d.status).to.eql('SUCCESS');",
+              "  pm.expect(d.inserted).to.eql(2);",
+              "  pm.expect(d.invalid).to.eql(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 — Найти операции и сохранить id/version",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{historyMonth}}&limit=200"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const one = d.items.find(t => t.description === 'qa-hist-1');",
+              "const two = d.items.find(t => t.description === 'qa-hist-2');",
+              "pm.test('Prepared operations are present and uncategorized', function () {",
+              "  [one, two].forEach(t => { pm.expect(t).to.exist; pm.expect(t.categoryId).to.eql(null); pm.expect(t.version).to.eql(1); });",
+              "});",
+              "pm.environment.set('historyTx1Id', one.id);",
+              "pm.environment.set('historyTx1Version', String(one.version));",
+              "pm.environment.set('historyTx2Id', two.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 — История операции 1 до изменений пуста",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{historyTx1Id}}/history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('No history before category changes', function () {",
+              "  pm.expect(d.items).to.be.an('array').that.is.empty;",
+              "  pm.expect(d.nextCursor).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 — Первая смена категории (QA Groceries)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{historyTx1Id}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{historyGroceriesId}}\",\n  \"version\": {{historyTx1Version}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('historyRunStartedAt', new Date().toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Category changed and version incremented', function () {",
+              "  pm.expect(d.transaction.category.id).to.eql(pm.environment.get('historyGroceriesId'));",
+              "  pm.expect(d.transaction.version).to.eql(Number(pm.environment.get('historyTx1Version')) + 1);",
+              "});",
+              "pm.environment.set('historyTx1Version', String(d.transaction.version));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 — После смены появилась запись истории",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{historyTx1Id}}/history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Exactly one history record exists', function () {",
+              "  pm.expect(d.items).to.be.an('array').with.length(1);",
+              "  pm.expect(d.items[0].type).to.eql('TRANSACTION_CATEGORY_CHANGED');",
+              "  pm.expect(d.items[0].id).to.be.a('string');",
+              "});",
+              "pm.test('changedAt is a valid date within the run', function () {",
+              "  const changedAt = Date.parse(d.items[0].changedAt);",
+              "  pm.expect(changedAt).to.be.a('number').and.not.eql(NaN);",
+              "  pm.expect(changedAt).to.be.at.least(Date.parse(pm.environment.get('historyRunStartedAt')));",
+              "  pm.expect(changedAt).to.be.at.most(Date.now() + 60000);",
+              "});",
+              "pm.environment.set('historyEvent1Id', d.items[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 — Детали первой записи: старая null, новая QA Groceries",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/history/{{historyEvent1Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('History detail contract and values', function () {",
+              "  ['id','type','changedAt','transactionId','objectUrl','previousCategory','newCategory','initiator'].forEach(k => pm.expect(d, k).to.have.property(k));",
+              "  pm.expect(d.id).to.eql(pm.environment.get('historyEvent1Id'));",
+              "  pm.expect(d.type).to.eql('TRANSACTION_CATEGORY_CHANGED');",
+              "  pm.expect(d.transactionId).to.eql(pm.environment.get('historyTx1Id'));",
+              "  pm.expect(d.previousCategory).to.eql(null);",
+              "  pm.expect(d.newCategory.id).to.eql(pm.environment.get('historyGroceriesId'));",
+              "  pm.expect(d.newCategory.name).to.eql('QA Groceries');",
+              "});",
+              "pm.test('Object URL and initiator are correct', function () {",
+              "  pm.expect(d.objectUrl).to.eql('/v1/transactions/' + pm.environment.get('historyTx1Id'));",
+              "  pm.expect(d.initiator.type).to.eql('USER');",
+              "  pm.expect(d.initiator.id).to.eql(pm.environment.get('historyUserId'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 — Вторая смена категории (QA Transport)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{historyTx1Id}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{historyTransportId}}\",\n  \"version\": {{historyTx1Version}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Second change applied', function () {",
+              "  pm.expect(d.transaction.category.id).to.eql(pm.environment.get('historyTransportId'));",
+              "  pm.expect(d.transaction.version).to.eql(Number(pm.environment.get('historyTx1Version')) + 1);",
+              "});",
+              "pm.environment.set('historyTx1Version', String(d.transaction.version));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 — История содержит две записи в обратном порядке",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{historyTx1Id}}/history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Two history records, newest first', function () {",
+              "  pm.expect(d.items).to.be.an('array').with.length(2);",
+              "  pm.expect(Date.parse(d.items[0].changedAt)).to.be.at.least(Date.parse(d.items[1].changedAt));",
+              "  pm.expect(d.items[1].id).to.eql(pm.environment.get('historyEvent1Id'));",
+              "});",
+              "pm.environment.set('historyEvent2Id', d.items[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 — Детали второй записи: старая QA Groceries, новая QA Transport",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/history/{{historyEvent2Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Previous and new categories are correct', function () {",
+              "  pm.expect(d.previousCategory.id).to.eql(pm.environment.get('historyGroceriesId'));",
+              "  pm.expect(d.previousCategory.name).to.eql('QA Groceries');",
+              "  pm.expect(d.newCategory.id).to.eql(pm.environment.get('historyTransportId'));",
+              "  pm.expect(d.newCategory.name).to.eql('QA Transport');",
+              "  pm.expect(Date.parse(d.changedAt)).to.be.at.least(Date.parse(pm.environment.get('historyRunStartedAt')));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 — Общий список истории содержит записи",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/history?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Global history includes both events', function () {",
+              "  const ids = d.items.map(e => e.id);",
+              "  pm.expect(ids).to.include(pm.environment.get('historyEvent1Id'));",
+              "  pm.expect(ids).to.include(pm.environment.get('historyEvent2Id'));",
+              "  d.items.forEach(e => pm.expect(e.type).to.eql('TRANSACTION_CATEGORY_CHANGED'));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 — История неизменённой операции пуста",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{historyTx2Id}}/history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Unchanged transaction has no history', function () {",
+              "  pm.expect(d.items).to.be.an('array').that.is.empty;",
+              "  pm.expect(d.nextCursor).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 — Чужая история транзакции недоступна",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{otherUserToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{historyTx1Id}}/history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404 for another user', function () { pm.response.to.have.status(404); });",
+              "pm.test('Not found error contract', function () { pm.expect(pm.response.json().code).to.eql('NOT_FOUND'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 — Чужое событие истории недоступно",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{otherUserToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/history/{{historyEvent1Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404 for another user', function () { pm.response.to.have.status(404); });",
+              "pm.test('Not found error contract', function () { pm.expect(pm.response.json().code).to.eql('NOT_FOUND'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 — История транзакции без JWT",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{historyTx1Id}}/history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', function () { pm.response.to.have.status(401); });",
+              "pm.test('Unauthorized error contract', function () { pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 — Несуществующая транзакция",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/00000000-0000-4000-8000-000000000888/history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });",
+              "pm.test('Not found error contract', function () { pm.expect(pm.response.json().code).to.eql('NOT_FOUND'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21 — Некорректный UUID транзакции",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/not-a-uuid/history"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sameBankBaseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}

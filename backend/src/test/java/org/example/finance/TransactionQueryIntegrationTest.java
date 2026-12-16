@@ -19,13 +19,16 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
+import java.util.Base64;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -43,6 +46,9 @@ class TransactionQueryIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     private CategoryAssignmentService assignment;
+
+    @Autowired
+    private TransactionRepository transactionRepository;
 
     @Test
     @Story("Идемпотентный импорт банковской операции")
@@ -250,6 +256,137 @@ class TransactionQueryIntegrationTest extends PostgresIntegrationTest {
         );
 
         assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, exception.getStatusCode());
+    }
+
+    @Test
+    @Story("Импорт банковской операции")
+    @DisplayName("Импорт отклоняется для отсутствующего подключения")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsMissingConnection() {
+        UUID userId = insertUser(uniqueEmail());
+        OffsetDateTime occurredAt = OffsetDateTime.now(ZoneOffset.UTC)
+                .minusDays(1)
+                .truncatedTo(ChronoUnit.SECONDS);
+
+        ResponseStatusException missing = assertThrows(
+                ResponseStatusException.class,
+                () -> importer.importOne(
+                        userId,
+                        UUID.randomUUID(),
+                        bankOperation("bank-op-missing", "5.00", occurredAt)
+                )
+        );
+        assertEquals(HttpStatus.NOT_FOUND, missing.getStatusCode());
+    }
+
+    @Test
+    @Story("Импорт банковской операции")
+    @DisplayName("Операция другого пользователя с тем же внешним идентификатором отклоняется")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsBankOperationOwnedByAnotherUser() {
+        UUID firstUser = insertUser(uniqueEmail());
+        UUID secondUser = insertUser(uniqueEmail());
+        String externalUserId = "external-" + UUID.randomUUID();
+        UUID firstConnection = insertBankConnection(firstUser, externalUserId);
+        UUID secondConnection = insertBankConnection(secondUser, externalUserId);
+        OffsetDateTime occurredAt = OffsetDateTime.now(ZoneOffset.UTC)
+                .minusDays(1)
+                .truncatedTo(ChronoUnit.SECONDS);
+        BankTransactionDto operation =
+                bankOperation("bank-op-" + UUID.randomUUID(), "10.00", occurredAt);
+
+        assertEquals(
+                TransactionImportService.Outcome.INSERTED,
+                importer.importOne(firstUser, firstConnection, operation)
+        );
+
+        ResponseStatusException conflict = assertThrows(
+                ResponseStatusException.class,
+                () -> importer.importOne(secondUser, secondConnection, operation)
+        );
+        assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
+    }
+
+    @Test
+    @Story("Постраничный просмотр транзакций")
+    @DisplayName("Некорректный курсор отклоняется с HTTP 400")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsMalformedCursor() {
+        UUID userId = insertUser(uniqueEmail());
+        String cursor = Base64.getUrlEncoder().withoutPadding()
+                .encodeToString("cursor-without-separator".getBytes(StandardCharsets.UTF_8));
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> query.list(
+                        userId,
+                        YearMonth.now(ZoneOffset.UTC),
+                        cursor,
+                        10,
+                        null,
+                        null
+                )
+        );
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        assertEquals("invalid cursor", exception.getReason());
+    }
+
+    @Test
+    @Story("Фильтрация транзакций")
+    @DisplayName("Фильтр по категории работает, а устаревшая версия не классифицируется")
+    @Severity(SeverityLevel.NORMAL)
+    void filtersByCategoryAndRejectsStaleClassificationUpdate() {
+        UUID userId = insertUser(uniqueEmail());
+        UUID connectionId = insertBankConnection(userId, "external-" + UUID.randomUUID());
+        UUID categoryId = insertExpenseCategory("Категория-" + UUID.randomUUID());
+        OffsetDateTime occurredAt = OffsetDateTime.now(ZoneOffset.UTC)
+                .minusDays(1)
+                .truncatedTo(ChronoUnit.SECONDS);
+        importer.importOne(
+                userId,
+                connectionId,
+                bankOperation("bank-op-category", "10.00", occurredAt)
+        );
+        TransactionView transaction = query.list(
+                userId,
+                YearMonth.from(occurredAt),
+                null,
+                10,
+                null,
+                null
+        ).items().getFirst();
+
+        assignment.manual(userId, transaction.id(), categoryId, transaction.version());
+
+        TransactionPage filtered = query.list(
+                userId,
+                YearMonth.from(occurredAt),
+                null,
+                10,
+                categoryId,
+                null
+        );
+        assertEquals(1, filtered.items().size());
+        assertEquals(categoryId, filtered.items().getFirst().categoryId());
+        assertEquals(
+                0,
+                query.list(
+                        userId,
+                        YearMonth.from(occurredAt),
+                        null,
+                        10,
+                        UUID.randomUUID(),
+                        null
+                ).items().size()
+        );
+
+        assertFalse(transactionRepository.classify(
+                userId,
+                transaction,
+                categoryId,
+                UUID.randomUUID()
+        ));
     }
 
     private static BankTransactionDto bankOperation(

@@ -1,6 +1,11 @@
 package org.example.finance;
 
 import com.sun.net.httpserver.HttpServer;
+import io.qameta.allure.Epic;
+import io.qameta.allure.Feature;
+import io.qameta.allure.Severity;
+import io.qameta.allure.SeverityLevel;
+import io.qameta.allure.Story;
 import org.example.FinanceApplication;
 import org.example.auth.security.JwtService;
 import org.example.budget.OperationClassifier;
@@ -8,12 +13,13 @@ import org.example.finance.BankDtos.BankTransactionDto;
 import org.example.notification.PushOutboxRepository;
 import org.example.notification.PushWorker;
 import org.junit.jupiter.api.*;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.utility.DockerImageName;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -37,9 +43,29 @@ import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-@EnabledIfEnvironmentVariable(named = "BUDGET_TEST_DB_URL",
-        matches = "jdbc:postgresql://(localhost|127[.]0[.]0[.]1):[0-9]+/budget_test_[a-z0-9_]+")
+@Tag("integration")
+@Epic("Бюджеты и операции")
+@Feature("Сквозные сценарии бюджета")
 class BudgetFlowIntegrationTest {
+    /**
+     * По умолчанию тест сам поднимает PostgreSQL в Testcontainers. Если на стенде
+     * (например, при демонстрации) уже есть БД, можно передать BUDGET_TEST_DB_URL/
+     * BUDGET_TEST_DB_USER/BUDGET_TEST_DB_PASSWORD — тогда контейнер не запускается.
+     */
+    private static final String EXTERNAL_URL = System.getenv("BUDGET_TEST_DB_URL");
+    private static final PostgreSQLContainer DATABASE = EXTERNAL_URL == null
+            ? new PostgreSQLContainer(DockerImageName.parse("postgres:16-alpine"))
+                    .withDatabaseName("budget_test")
+                    .withUsername("budget_test")
+                    .withPassword("budget_test_password")
+            : null;
+
+    static {
+        if (DATABASE != null) {
+            DATABASE.start();
+        }
+    }
+
     private static ConfigurableApplicationContext app;
     private static JdbcClient jdbc;
     private static final HttpClient http = HttpClient.newHttpClient();
@@ -59,10 +85,34 @@ class BudgetFlowIntegrationTest {
                 "--server.address=127.0.0.1", "--server.port=0", "--app.time-zone=UTC",
                 "--sync.cron=-", "--app.bootstrap.enabled=false", "--app.push.enabled=false",
                 "--app.jwt.secret-base64=" + Base64.getEncoder().encodeToString(key),
-                "--spring.datasource.url=" + System.getenv("BUDGET_TEST_DB_URL"),
-                "--spring.datasource.username=" + System.getenv("BUDGET_TEST_DB_USER"),
-                "--spring.datasource.password=" + System.getenv("BUDGET_TEST_DB_PASSWORD"));
+                "--spring.datasource.url=" + dbUrl(),
+                "--spring.datasource.username=" + dbUser(),
+                "--spring.datasource.password=" + dbPassword());
         jdbc = app.getBean(JdbcClient.class);
+    }
+
+    private static String dbUrl() {
+        return EXTERNAL_URL != null ? EXTERNAL_URL : DATABASE.getJdbcUrl();
+    }
+
+    private static String dbUser() {
+        return EXTERNAL_URL != null
+                ? requiredEnv("BUDGET_TEST_DB_USER")
+                : DATABASE.getUsername();
+    }
+
+    private static String dbPassword() {
+        return EXTERNAL_URL != null
+                ? requiredEnv("BUDGET_TEST_DB_PASSWORD")
+                : DATABASE.getPassword();
+    }
+
+    private static String requiredEnv(String name) {
+        String value = System.getenv(name);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException(name + " обязателен при заданном BUDGET_TEST_DB_URL");
+        }
+        return value;
     }
 
     @AfterAll
@@ -151,6 +201,9 @@ class BudgetFlowIntegrationTest {
     }
 
     @Test
+    @Story("Импорт и категоризация")
+    @DisplayName("Импорт, смена категории и снапшоты после удаления категорий")
+    @Severity(SeverityLevel.BLOCKER)
     void importMoveAndReadSnapshotsAfterDeletion() throws Exception {
         budget();
         rule(food, "MERCHANT_EQUALS", "Market", 50);
@@ -192,6 +245,9 @@ class BudgetFlowIntegrationTest {
     }
 
     @Test
+    @Story("Автоклассификация")
+    @DisplayName("Правила учитывают порядок, доступность категорий и ручные правки")
+    @Severity(SeverityLevel.CRITICAL)
     void rulesRespectOrderAvailabilityAndManualEdits() throws Exception {
         rule(food, "DESCRIPTION_CONTAINS", "  Dinner ", 1);
         rule(taxi, "MCC_EQUALS", "5812", 100);
@@ -226,6 +282,9 @@ class BudgetFlowIntegrationTest {
     }
 
     @Test
+    @Story("Дашборд")
+    @DisplayName("Дашборд учитывает только POSTED-расходы и пустые месяцы")
+    @Severity(SeverityLevel.CRITICAL)
     void dashboardCountsOnlyPostedExpensesAndHandlesEmptyMonths() throws Exception {
         request(null, "GET", "/dashboard", "", 401);
         request(user, "GET", "/dashboard?month=2026-13", "", 400);
@@ -261,6 +320,9 @@ class BudgetFlowIntegrationTest {
     }
 
     @Test
+    @Story("Лимитные уведомления")
+    @DisplayName("Изменение бюджета создаёт уведомление только по старшему порогу")
+    @Severity(SeverityLevel.CRITICAL)
     void budgetChangeTriggersOnlyHighestThresholdAndDoesNotDuplicate() throws Exception {
         rule(food, "MERCHANT_EQUALS", "shop", 1);
         var tx = add(operation(75, "shop", null, "purchase"));
@@ -291,6 +353,9 @@ class BudgetFlowIntegrationTest {
     }
 
     @Test
+    @Story("Транзакционность")
+    @DisplayName("Параллельные назначения и rollback атомарны")
+    @Severity(SeverityLevel.CRITICAL)
     void parallelAssignmentsAndRollbackAreAtomic() throws Exception {
         budget();
         var first = add(operation(50, null, null, "one"));
@@ -325,6 +390,9 @@ class BudgetFlowIntegrationTest {
 
 
     @Test
+    @Story("Конкурентность")
+    @DisplayName("Ручная категория побеждает при ожидании блокировки классификатором")
+    @Severity(SeverityLevel.NORMAL)
     void manualEditWinsWhileClassifierWaitsForRowLock() throws Exception {
         var tx = add(operation(100, "market", null, "expense"));
         rule(food, "MERCHANT_EQUALS", "market", 1);
@@ -356,6 +424,9 @@ class BudgetFlowIntegrationTest {
     }
 
     @Test
+    @Story("Push-доставка")
+    @DisplayName("Push повторяется с тем же payload, уведомление сохраняется без получателя")
+    @Severity(SeverityLevel.CRITICAL)
     void pushRetriesWithSamePayloadAndMissingRecipientKeepsNotification() throws Exception {
         budget();
         rule(food, "MERCHANT_EQUALS", "store", 1);
@@ -421,6 +492,9 @@ class BudgetFlowIntegrationTest {
 
 
     @Test
+    @Story("Отказоустойчивость")
+    @DisplayName("Ошибка сохранения уведомления не откатывает импорт операции")
+    @Severity(SeverityLevel.CRITICAL)
     void failureToSaveNotificationPreservesOnlyTheImportedOperation() throws Exception {
         budget();
         rule(food, "MERCHANT_EQUALS", "shop", 1);
@@ -444,6 +518,9 @@ class BudgetFlowIntegrationTest {
     }
 
     @Test
+    @Story("История категорий")
+    @DisplayName("Снапшоты истории сохраняются после удаления категорий")
+    @Severity(SeverityLevel.NORMAL)
     void categorySnapshotsSurviveDeletionOfBothCategories() throws Exception {
         var tx = add(operation(12, null, null, "one"));
         move(user, tx, food, 1, 200);
@@ -460,6 +537,9 @@ class BudgetFlowIntegrationTest {
 
 
     @Test
+    @Story("Идемпотентность бюджета")
+    @DisplayName("Повтор ключа возвращает исходный ответ, изменённый запрос отклоняется")
+    @Severity(SeverityLevel.CRITICAL)
     void budgetReplayKeepsOriginalResponseAndRejectsChangedRequest() throws Exception {
         var key = UUID.randomUUID().toString();
         String body = """
@@ -490,6 +570,9 @@ class BudgetFlowIntegrationTest {
     }
 
     @Test
+    @Story("Валидация бюджета")
+    @DisplayName("Некорректные запросы отклоняются до бизнес-правил")
+    @Severity(SeverityLevel.CRITICAL)
     void budgetRejectsMalformedRequestsBeforeRunningBusinessRules() throws Exception {
         var valid = """
                 {"month":"%s","plannedIncomeMinor":120,"allocations":[
@@ -518,6 +601,9 @@ class BudgetFlowIntegrationTest {
     }
 
     @Test
+    @Story("Валидация категории")
+    @DisplayName("Некорректные categoryId и version не меняют операцию")
+    @Severity(SeverityLevel.NORMAL)
     void invalidCategoryRequestsCannotModifyAnOperation() throws Exception {
         var tx = add(operation(12, null, null, "one"));
         String path = "/transactions/" + tx + "/category";

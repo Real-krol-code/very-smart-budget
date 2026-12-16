@@ -47,6 +47,7 @@ class UserRepositoryIntegrationTest extends PostgresIntegrationTest {
     @Test
     @Story("Поиск пользователя по логину")
     @DisplayName("Неизвестный логин возвращает пустой результат")
+    @Severity(SeverityLevel.NORMAL)
     void returnsEmptyForUnknownLogin() {
         assertTrue(userRepository.findByLogin(uniqueEmail()).isEmpty());
     }
@@ -90,6 +91,7 @@ class UserRepositoryIntegrationTest extends PostgresIntegrationTest {
     @Test
     @Story("Вход в систему")
     @DisplayName("updateLastLoginAt фиксирует время последнего входа")
+    @Severity(SeverityLevel.NORMAL)
     void updatesLastLoginAt() {
         var userId = insertUser(uniqueEmail());
 

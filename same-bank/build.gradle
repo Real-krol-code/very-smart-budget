@@ -43,6 +43,7 @@ jacoco {
 
 tasks.named('test') {
     useJUnitPlatform()
+    // Единый отчёт JaCoCo строится после тестов; finalizer срабатывает и при падении теста.
     finalizedBy tasks.named('jacocoTestReport')
 }
 
@@ -55,43 +56,50 @@ tasks.named('jacocoTestReport') {
 }
 
 tasks.named('jacocoTestCoverageVerification') {
-    dependsOn tasks.named('jacocoTestReport')
+    description = 'Checks coverage against 80% thresholds.'
+    dependsOn tasks.named('test')
     violationRules {
+        // Нарушение любого порога должно останавливать сборку.
+        failOnViolation = true
         rule {
             element = 'BUNDLE'
             limit {
                 counter = 'INSTRUCTION'
                 value = 'COVEREDRATIO'
-                minimum = 0.30
+                minimum = 0.80
             }
             limit {
                 counter = 'BRANCH'
                 value = 'COVEREDRATIO'
-                minimum = 0.35
+                minimum = 0.80
             }
             limit {
                 counter = 'LINE'
                 value = 'COVEREDRATIO'
-                minimum = 0.30
+                minimum = 0.80
             }
             limit {
                 counter = 'METHOD'
                 value = 'COVEREDRATIO'
-                minimum = 0.25
+                minimum = 0.80
             }
             limit {
                 counter = 'CLASS'
                 value = 'COVEREDRATIO'
-                minimum = 0.30
+                minimum = 0.80
             }
         }
     }
 }
 
+tasks.named('check') {
+    dependsOn tasks.named('jacocoTestCoverageVerification')
+}
+
 tasks.register('coverage') {
     group = 'verification'
-    description = 'Runs tests, then verifies JaCoCo coverage thresholds.'
-    dependsOn tasks.named('test')
-    finalizedBy tasks.named('jacocoTestReport'),
+    description = 'Runs tests, builds the JaCoCo report and verifies coverage thresholds.'
+    dependsOn tasks.named('test'),
+            tasks.named('jacocoTestReport'),
             tasks.named('jacocoTestCoverageVerification')
 }

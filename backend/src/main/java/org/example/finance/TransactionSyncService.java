@@ -133,15 +133,17 @@ public class TransactionSyncService {
                                 operation
                         );
 
-                        switch (outcome) {
-                            case INSERTED -> stats.inserted++;
-                            case CLASSIFICATION_FAILED -> {
-                                stats.inserted++;
-                                stats.classificationFailed++;
-                                errors.add(Map.of("externalId", operation.id(), "error", outcome.name()));
-                            }
-                            case UNCHANGED -> stats.unchanged++;
-                            case CHANGED_DUPLICATE -> stats.changedDuplicates++;
+                        Objects.requireNonNull(outcome);
+                        if (outcome == TransactionImportService.Outcome.INSERTED) {
+                            stats.inserted++;
+                        } else if (outcome == TransactionImportService.Outcome.CLASSIFICATION_FAILED) {
+                            stats.inserted++;
+                            stats.classificationFailed++;
+                            errors.add(Map.of("externalId", operation.id(), "error", outcome.name()));
+                        } else if (outcome == TransactionImportService.Outcome.UNCHANGED) {
+                            stats.unchanged++;
+                        } else {
+                            stats.changedDuplicates++;
                         }
                     } catch (Exception exception) {
                         stats.failed++;
