@@ -14,18 +14,23 @@ import java.util.UUID;
 public class TransactionSyncRepository {
     record Connection(UUID userId, String externalUserId) {}
 
+    record ActiveConnection(UUID id, UUID userId, String externalUserId) {}
+
     private final JdbcClient jdbc;
 
     public TransactionSyncRepository(JdbcClient jdbc) {
         this.jdbc = jdbc;
     }
 
-    List<UUID> activeConnectionIds() {
+    List<ActiveConnection> activeConnections() {
         return jdbc.sql("""
-                SELECT id FROM bank_connections
+                SELECT id, user_id, external_user_id FROM bank_connections
                 WHERE provider_code = 'SAME_BANK' AND connection_status = 'ACTIVE'
                   AND external_user_id IS NOT NULL
-                """).query(UUID.class).list();
+                """).query((rs, row) -> new ActiveConnection(
+                rs.getObject("id", UUID.class),
+                rs.getObject("user_id", UUID.class),
+                rs.getString("external_user_id"))).list();
     }
 
     Optional<Connection> activeConnection(UUID id, UUID owner) {

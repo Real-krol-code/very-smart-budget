@@ -63,13 +63,18 @@ public class GoalService {
         if (r.targetDate() == null) e.add(new FieldError("targetDate", "required"));
         else if (!r.targetDate().isAfter(LocalDate.now(ZoneOffset.UTC))) e.add(new FieldError("targetDate", "future"));
         if (!e.isEmpty()) throw new ValidationException(e);
+
         UUID id = UUID.randomUUID();
-        jdbc.sql("""
-                INSERT INTO savings_goals (id,user_id,name,description,target_amount,currency_code,target_date,saved_amount)
-                VALUES (:id,:u,:n,:d,:a,:c,:t,0)
-                """).param("id", id).param("u", userId).param("n", r.name().trim()).param("d", r.description())
-                .param("a", r.targetAmount()).param("c", r.currency()).param("t", r.targetDate()).update();
-        return progress(find(userId, id));
+        OffsetDateTime createdAt = jdbc.sql("""
+            INSERT INTO savings_goals (id,user_id,name,description,target_amount,currency_code,target_date,saved_amount)
+            VALUES (:id,:u,:n,:d,:a,:c,:t,0)
+            RETURNING created_at
+            """).param("id", id).param("u", userId).param("n", r.name().trim()).param("d", r.description())
+                .param("a", r.targetAmount()).param("c", r.currency()).param("t", r.targetDate())
+                .query((rs, n) -> rs.getObject(1, OffsetDateTime.class)).single();
+
+        return progress(new GoalRow(id, r.name().trim(), r.description(), r.targetAmount(),
+                r.currency(), r.targetDate(), "ACTIVE", createdAt, BigDecimal.ZERO));
     }
 
     @Transactional(readOnly = true)
@@ -121,7 +126,7 @@ public class GoalService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "goal not active: " + g.status());
         BigDecimal remaining = g.targetAmount().subtract(g.savedAmount());
         if (r.amount().compareTo(remaining) > 0)
-            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "exceeds remaining " + remaining);
+            throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_CONTENT, "exceeds remaining " + remaining);
 
         UUID cid = UUID.randomUUID();
         OffsetDateTime at = jdbc.sql("""
@@ -135,8 +140,10 @@ public class GoalService {
         jdbc.sql("UPDATE savings_goals SET saved_amount=:s, goal_status=:st, updated_at=CURRENT_TIMESTAMP WHERE id=:id")
                 .param("s", newSaved).param("st", newStatus).param("id", goalId).update();
 
+        GoalRow updated = new GoalRow(g.id(), g.name(), g.description(), g.targetAmount(),
+                g.currency(), g.targetDate(), newStatus, g.createdAt(), newSaved);
         ContributionResponse resp = new ContributionResponse(
-                new ContributionView(cid, r.amount(), r.note(), at), progress(find(userId, goalId)));
+                new ContributionView(cid, r.amount(), r.note(), at), progress(updated));
         jdbc.sql("""
                 INSERT INTO idempotency_records
                     (user_id,operation,resource_id,idempotency_key,request_hash,response_status,response_body,expires_at)

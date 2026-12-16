@@ -79,6 +79,12 @@ public class TransactionSyncService {
         return run(connectionId, connection, month, SyncType.SCHEDULED);
     }
 
+    Optional<SyncResult> syncScheduled(TransactionSyncRepository.ActiveConnection connection, YearMonth month) {
+        return run(connection.id(),
+                new Connection(connection.userId(), connection.externalUserId()),
+                month, SyncType.SCHEDULED);
+    }
+
     private static ResponseStatusException notFound() {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, "active bank connection not found");
     }

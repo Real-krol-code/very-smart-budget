@@ -5,10 +5,14 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Repository
 public class TransactionImportRepository {
@@ -20,6 +24,8 @@ public class TransactionImportRepository {
 
     private final JdbcClient jdbc;
     private final JsonMapper json;
+    // C1: партиция месяца создаётся один раз на JVM, а не на каждую операцию
+    private final Set<YearMonth> ensuredPartitions = ConcurrentHashMap.newKeySet();
 
     public TransactionImportRepository(JdbcClient jdbc, JsonMapper json) {
         this.jdbc = jdbc;
@@ -45,12 +51,7 @@ public class TransactionImportRepository {
     }
 
     boolean reserve(UUID transactionId, UUID userId, BankIdentity identity, BankTransactionDto operation) {
-        jdbc.sql("""
-                        SELECT ensure_transaction_partition(:occurredAt)
-                        """)
-                .param("occurredAt", operation.occurredAt())
-                .query((rs, rowNum) -> 1)
-                .list();
+        ensurePartitionOnce(operation);
 
         String payload = payload(operation);
 
@@ -89,6 +90,18 @@ public class TransactionImportRepository {
                 .update() == 1;
     }
 
+    private void ensurePartitionOnce(BankTransactionDto operation) {
+        YearMonth month = YearMonth.from(operation.occurredAt().atZoneSameInstant(ZoneOffset.UTC));
+        if (ensuredPartitions.contains(month)) {
+            return;
+        }
+        jdbc.sql("SELECT ensure_transaction_partition(:occurredAt)")
+                .param("occurredAt", operation.occurredAt())
+                .query((rs, rowNum) -> 1)
+                .list();
+        ensuredPartitions.add(month);
+    }
+
     Existing findExisting(BankIdentity identity, BankTransactionDto operation) {
         return jdbc.sql("""
                             SELECT user_id,
@@ -102,16 +115,16 @@ public class TransactionImportRepository {
                               AND external_user_id = :externalUser
                               AND external_transaction_id = :externalId
                             """)
-                    .param("occurredAt", operation.occurredAt())
-                    .param("payload", payload(operation))
-                    .param("source", identity.source())
-                    .param("externalUser", identity.externalUserId())
-                    .param("externalId", operation.id())
-                    .query((rs, rowNum) -> new Existing(
-                            rs.getObject("user_id", UUID.class),
-                            rs.getBoolean("unchanged")
-                    ))
-                    .single();
+                .param("occurredAt", operation.occurredAt())
+                .param("payload", payload(operation))
+                .param("source", identity.source())
+                .param("externalUser", identity.externalUserId())
+                .param("externalId", operation.id())
+                .query((rs, rowNum) -> new Existing(
+                        rs.getObject("user_id", UUID.class),
+                        rs.getBoolean("unchanged")
+                ))
+                .single();
     }
 
     void insert(UUID userId, UUID connectionId, UUID transactionId, BankTransactionDto operation, long version) {
