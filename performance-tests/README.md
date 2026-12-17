@@ -124,6 +124,10 @@ performance-tests/
   окружения или CSV-файла, JWT остаётся только в памяти сессии Gatling;
 - `PerfSettingsTest` (JUnit 6.0.3) проверяет пресеты, валидацию, CSV-парсер и
   защитные ограничения target/write без обращения к сети.
+- в корне репозитория добавлен отдельный
+  [`docker-compose.performance.yml`](../docker-compose.performance.yml) только с
+  PostgreSQL и backend (без фиксированных `container_name` и без внешних
+  сервисов), чтобы performance-стек мог работать одновременно с dev-стеком.
 
 ## 4. Реализованные сценарии
 
@@ -227,64 +231,72 @@ gate в конкретном эксперименте. Для smoke/normal по 
 
 ## 7. Запуск приложения для нагрузочного теста
 
-### Вариант A. Изолированный стек через Docker Compose
+### Вариант A. Изолированный performance-стек через Docker Compose
 
-В репозитории `docker-compose.yml` использует фиксированные `container_name`
-(`finance-app-backend`, `finance-app-db`, …). Поэтому **не поднимайте
-performance-стек рядом с обычным dev-стеком на том же Docker-хосте**: либо
-остановите dev-стек, либо используйте отдельную машину/VM. Для отдельного
-project name и volume используйте `-p finance-perf`.
+Не используйте для нагрузочного теста корневой `docker-compose.yml`: он
+предназначен для dev-стенда и задаёт фиксированные `container_name`
+(`finance-app-backend`, `finance-app-db`, …). Второй стек через этот файл
+конфликтует с уже запущенным dev-стеком.
+
+Для performance-тестов добавлен отдельный
+[`docker-compose.performance.yml`](../docker-compose.performance.yml). Он:
+
+- не задаёт `container_name`, поэтому Compose использует отдельный проект
+  `very-smart-budget-performance`, свои сеть и volume и **не конфликтует** с
+  запущенным `finance-app`;
+- поднимает только PostgreSQL 16 и backend: same-bank, same-notification и
+  swagger не нужны;
+- отключает push-worker и синхронизацию (`APP_PUSH_ENABLED=false`,
+  `SYNC_CRON` в далёком будущем), публикует порты только на `127.0.0.1`;
+- использует отдельную БД `smart_budget_perf` и пользователя `perf_user`.
+
+Обязательные переменные окружения для compose (не коммитьте значения):
+`PERF_DB_PASSWORD`, `PERF_JWT_SECRET`, `PERF_BOOTSTRAP_EMAIL`,
+`PERF_BOOTSTRAP_PASSWORD`. Необязательные: `PERF_DB_NAME` (по умолчанию
+`smart_budget_perf`), `PERF_DB_USER` (`perf_user`), `PERF_DB_PORT` (`55432`),
+`PERF_BACKEND_PORT` (`18080`). Корневой `.env` не требуется и не изменяется.
 
 Linux/macOS:
 
 ```bash
-cp .env.example .env
-export PERF_DB_NAME=smart_budget_perf
 export PERF_DB_PASSWORD="$(openssl rand -hex 12)"
 export PERF_JWT_SECRET="$(openssl rand -base64 32 | tr -d '\n')"
+export PERF_BOOTSTRAP_EMAIL="perf-read@example.test"
 export PERF_BOOTSTRAP_PASSWORD="$(openssl rand -hex 16)"
 
-sed -i.bak "s|^POSTGRES_DB=.*|POSTGRES_DB=${PERF_DB_NAME}|" .env
-sed -i.bak "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=${PERF_DB_PASSWORD}|" .env
-sed -i.bak "s|^JWT_SECRET_BASE64=.*|JWT_SECRET_BASE64=${PERF_JWT_SECRET}|" .env
-sed -i.bak "s|^APP_BOOTSTRAP_USER_EMAIL=.*|APP_BOOTSTRAP_USER_EMAIL=perf-read@example.test|" .env
-sed -i.bak "s|^APP_BOOTSTRAP_USER_PASSWORD=.*|APP_BOOTSTRAP_USER_PASSWORD=${PERF_BOOTSTRAP_PASSWORD}|" .env
-sed -i.bak "s|^SYNC_CRON=.*|SYNC_CRON=0 0 0 1 1 *|" .env
-rm -f .env.bak
-printf '\nAPP_PUSH_ENABLED=false\n' >> .env
-
-docker compose -p finance-perf up -d --build --wait --wait-timeout 420 \
-  postgres same-bank same-notification backend
-docker compose -p finance-perf ps
+docker compose -f docker-compose.performance.yml up -d --build --wait --wait-timeout 420
+docker compose -f docker-compose.performance.yml ps
 ```
 
-Windows PowerShell (аналогично, без `sed`):
+Windows PowerShell:
 
 ```powershell
-Copy-Item .env.example .env
 $env:PERF_DB_PASSWORD = -join ((1..24) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
+$env:PERF_BOOTSTRAP_EMAIL = "perf-read@example.test"
 $env:PERF_BOOTSTRAP_PASSWORD = -join ((1..32) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
 $bytes = New-Object byte[] 32
 [System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
 $env:PERF_JWT_SECRET = [Convert]::ToBase64String($bytes)
 
-$envFile = Get-Content .env -Raw
-$envFile = $envFile -replace '(?m)^POSTGRES_DB=.*$', 'POSTGRES_DB=smart_budget_perf'
-$envFile = $envFile -replace '(?m)^POSTGRES_PASSWORD=.*$', "POSTGRES_PASSWORD=$env:PERF_DB_PASSWORD"
-$envFile = $envFile -replace '(?m)^JWT_SECRET_BASE64=.*$', "JWT_SECRET_BASE64=$env:PERF_JWT_SECRET"
-$envFile = $envFile -replace '(?m)^APP_BOOTSTRAP_USER_EMAIL=.*$', 'APP_BOOTSTRAP_USER_EMAIL=perf-read@example.test'
-$envFile = $envFile -replace '(?m)^APP_BOOTSTRAP_USER_PASSWORD=.*$', "APP_BOOTSTRAP_USER_PASSWORD=$env:PERF_BOOTSTRAP_PASSWORD"
-$envFile = $envFile -replace '(?m)^SYNC_CRON=.*$', 'SYNC_CRON=0 0 0 1 1 *'
-Set-Content .env ($envFile + "`nAPP_PUSH_ENABLED=false") -Encoding ASCII
-
-docker compose -p finance-perf up -d --build --wait --wait-timeout 420 postgres same-bank same-notification backend
-docker compose -p finance-perf ps
+docker compose -f docker-compose.performance.yml up -d --build --wait --wait-timeout 420
+docker compose -f docker-compose.performance.yml ps
 ```
 
-Backend будет доступен на `http://127.0.0.1:8080` (`BACKEND_PORT`), health —
-`/actuator/health`. После прогона: `docker compose -p finance-perf down -v`.
-Это удалит **только** volume проекта `finance-perf`, но не volume другого
-project name. Не запускайте `down -v` на общем dev-стенде.
+Backend будет доступен на `http://127.0.0.1:18080` (`PERF_BACKEND_PORT`),
+health — `/actuator/health`. После прогона:
+`docker compose -f docker-compose.performance.yml down -v` — это удалит
+**только** volume и сеть performance-проекта; запущенный dev-стек останется
+нетронутым. Значение `$env:PERF_BOOTSTRAP_PASSWORD` (или
+`PERF_BOOTSTRAP_PASSWORD`) используйте как `PERF_PASSWORD` для read-аккаунта
+`perf-read@example.test`.
+
+Если ранее использовалась ранняя версия инструкции с `-p finance-perf` и
+возник конфликт имён с dev-контейнерами, удалите только остатки того проекта
+(он не связан с `finance-app`): `docker network rm finance-perf_finance-net`
+и `docker volume rm finance-perf_postgres_data` — либо
+`docker compose -p finance-perf down -v --remove-orphans`. Убедитесь, что в
+выводе `docker ps -a` нет контейнеров проекта `finance-perf`. После этого
+используйте команды выше с `docker-compose.performance.yml`.
 
 ### Вариант B. Уже есть выделенный тестовый стенд
 
@@ -302,8 +314,9 @@ Flyway создаст схему при первом старте.
 
 ## 8. Подготовка тестовых данных
 
-Ниже команды для compose-варианта (`-p finance-perf`). Если стек запущен
-иначе, выполните те же SQL-скрипты через свой `psql`.
+Ниже команды для performance-compose
+(`-f docker-compose.performance.yml`). Если стек запущен иначе, выполните те
+же SQL-скрипты через свой `psql`.
 
 ### 8.1 Read-only пользователь и фикстуры
 
@@ -316,7 +329,7 @@ Linux/macOS:
 ```bash
 export PERF_READ_EMAIL="perf-read@example.test"
 export PERF_MONTH="$(date -u +%Y-%m)"
-docker compose -p finance-perf exec -T postgres sh -c \
+docker compose -f docker-compose.performance.yml exec -T postgres sh -c \
   'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
    -v perf_email='"${PERF_READ_EMAIL}"' -v perf_month='"${PERF_MONTH}"' -f -' \
   < performance-tests/sql/seed-read-fixtures.sql
@@ -327,8 +340,8 @@ Windows PowerShell:
 ```powershell
 $env:PERF_READ_EMAIL = "perf-read@example.test"
 $env:PERF_MONTH = (Get-Date).ToUniversalTime().ToString("yyyy-MM")
-docker compose -p finance-perf cp performance-tests/sql/seed-read-fixtures.sql postgres:/tmp/seed-read-fixtures.sql
-docker compose -p finance-perf exec -T -e PERF_EMAIL=$env:PERF_READ_EMAIL -e PERF_MONTH=$env:PERF_MONTH postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v perf_email="$PERF_EMAIL" -v perf_month="$PERF_MONTH" -f /tmp/seed-read-fixtures.sql'
+docker compose -f docker-compose.performance.yml cp performance-tests/sql/seed-read-fixtures.sql postgres:/tmp/seed-read-fixtures.sql
+docker compose -f docker-compose.performance.yml exec -T -e PERF_EMAIL=$env:PERF_READ_EMAIL -e PERF_MONTH=$env:PERF_MONTH postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v perf_email="$PERF_EMAIL" -v perf_month="$PERF_MONTH" -f /tmp/seed-read-fixtures.sql'
 ```
 
 Скрипт идемпотентен: повторно пересоздаёт только свои операции с
@@ -351,7 +364,7 @@ Linux/macOS:
 
 ```bash
 export PERF_WRITE_PASSWORD="$(openssl rand -hex 16)"
-docker compose -p finance-perf exec -T -e PERF_WRITE_PASSWORD="${PERF_WRITE_PASSWORD}" postgres sh -c \
+docker compose -f docker-compose.performance.yml exec -T -e PERF_WRITE_PASSWORD="${PERF_WRITE_PASSWORD}" postgres sh -c \
   'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
    -v perf_email_prefix=perf-write -v perf_user_count=25 \
    -v perf_password="$PERF_WRITE_PASSWORD" -f -' \
@@ -371,8 +384,8 @@ Windows PowerShell:
 
 ```powershell
 $env:PERF_WRITE_PASSWORD = -join ((1..32) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
-docker compose -p finance-perf cp performance-tests/sql/provision-perf-users.sql postgres:/tmp/provision-perf-users.sql
-docker compose -p finance-perf exec -T -e PERF_WRITE_PASSWORD=$env:PERF_WRITE_PASSWORD postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v perf_email_prefix=perf-write -v perf_user_count=25 -v perf_password="$PERF_WRITE_PASSWORD" -f /tmp/provision-perf-users.sql'
+docker compose -f docker-compose.performance.yml cp performance-tests/sql/provision-perf-users.sql postgres:/tmp/provision-perf-users.sql
+docker compose -f docker-compose.performance.yml exec -T -e PERF_WRITE_PASSWORD=$env:PERF_WRITE_PASSWORD postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v perf_email_prefix=perf-write -v perf_user_count=25 -v perf_password="$PERF_WRITE_PASSWORD" -f /tmp/provision-perf-users.sql'
 $lines = @('login,password')
 1..25 | ForEach-Object { $lines += ('perf-write{0:D3}@example.test,{1}' -f $_, $env:PERF_WRITE_PASSWORD) }
 $env:PERF_USERS_FILE = Join-Path $env:TEMP 'vsb-perf-users.csv'
@@ -394,7 +407,7 @@ Set-Content -Path $env:PERF_USERS_FILE -Value $lines -Encoding ASCII
 Linux/macOS:
 
 ```bash
-docker compose -p finance-perf exec -T postgres sh -c \
+docker compose -f docker-compose.performance.yml exec -T postgres sh -c \
   'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
    -v perf_email_prefix=perf-write -f -' \
   < performance-tests/sql/cleanup-performance-data.sql
@@ -403,8 +416,8 @@ docker compose -p finance-perf exec -T postgres sh -c \
 Windows PowerShell:
 
 ```powershell
-docker compose -p finance-perf cp performance-tests/sql/cleanup-performance-data.sql postgres:/tmp/cleanup-performance-data.sql
-docker compose -p finance-perf exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v perf_email_prefix=perf-write -f /tmp/cleanup-performance-data.sql'
+docker compose -f docker-compose.performance.yml cp performance-tests/sql/cleanup-performance-data.sql postgres:/tmp/cleanup-performance-data.sql
+docker compose -f docker-compose.performance.yml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v perf_email_prefix=perf-write -f /tmp/cleanup-performance-data.sql'
 ```
 
 Очистку `perf-write` нужно выполнять перед повторным `BudgetSimulation` и после
@@ -604,7 +617,7 @@ Gatling показывает клиентскую сторону. Во врем�
 RPS.
 
 - **CPU/RAM backend и PostgreSQL**:
-  - Docker: `docker stats` (или `docker compose -p finance-perf stats`) для
+  - Docker: `docker stats` (или `docker compose -f docker-compose.performance.yml stats`) для
     контейнеров backend/postgres; лучше снимать временной ряд (Prometheus/
     cAdvisor или скрипт), а не один срез;
   - хост/VM: `top`/`htop`/Task Manager/Performance Monitor; для контейнеров

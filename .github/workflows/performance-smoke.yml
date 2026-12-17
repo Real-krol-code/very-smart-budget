@@ -1,7 +1,8 @@
 name: Performance Smoke (Gatling)
 
 # Отдельный, необязательный для PR quality gate. Поднимает изолированный
-# Docker Compose стек на эфемерном runner (отдельная БД smart_budget_perf),
+# Docker Compose стек docker-compose.performance.yml на эфемерном runner
+# (отдельная БД smart_budget_perf, только PostgreSQL и backend),
 # готовит read-only fixture и запускает только короткие read-only симуляции
 # профиля smoke. Stress/soak здесь не запускаются: они предназначены для
 # ручного запуска на выделенном окружении (см. performance-tests/README.md).
@@ -44,36 +45,26 @@ jobs:
       - name: Validate Gradle Wrapper
         uses: gradle/actions/wrapper-validation@v4
 
-      - name: Prepare isolated local .env and runtime credentials
+      - name: Prepare isolated runtime credentials
         shell: bash
         run: |
           set -euo pipefail
-          cp .env.example .env
 
           PERF_PASSWORD="$(openssl rand -hex 16)"
-          PERF_DB_PASSWORD="perf_smoke_$(openssl rand -hex 8)"
-          JWT="$(openssl rand -base64 32 | tr -d '\n')"
+          PERF_DB_PASSWORD="perf_smoke_$(openssl rand -hex 12)"
+          PERF_JWT_SECRET="$(openssl rand -base64 32 | tr -d '\n')"
           PERF_MONTH="$(date -u +%Y-%m)"
           echo "::add-mask::${PERF_PASSWORD}"
           echo "::add-mask::${PERF_DB_PASSWORD}"
-          echo "::add-mask::${JWT}"
-
-          # Dedicated database on a throwaway local runner; never a shared/prod DB.
-          sed -i "s|^POSTGRES_DB=.*|POSTGRES_DB=smart_budget_perf|" .env
-          sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=${PERF_DB_PASSWORD}|" .env
-          sed -i "s|^JWT_SECRET_BASE64=.*|JWT_SECRET_BASE64=${JWT}|" .env
-          sed -i "s|^BACKEND_PORT=.*|BACKEND_PORT=18080|" .env
-          sed -i "s|^SAME_BANK_PORT=.*|SAME_BANK_PORT=18081|" .env
-          sed -i "s|^APP_BOOTSTRAP_USER_EMAIL=.*|APP_BOOTSTRAP_USER_EMAIL=perf-smoke@example.test|" .env
-          sed -i "s|^APP_BOOTSTRAP_USER_PASSWORD=.*|APP_BOOTSTRAP_USER_PASSWORD=${PERF_PASSWORD}|" .env
-          sed -i "s|^SYNC_CRON=.*|SYNC_CRON=0 0 0 1 1 *|" .env
-          # No external push/sync integrations during a load test.
-          echo "APP_PUSH_ENABLED=false" >> .env
-          grep -q '^POSTGRES_DB=smart_budget_perf$' .env
-          grep -q '^APP_PUSH_ENABLED=false$' .env
-          docker compose config --quiet
+          echo "::add-mask::${PERF_JWT_SECRET}"
 
           {
+            echo "PERF_DB_PASSWORD=${PERF_DB_PASSWORD}"
+            echo "PERF_JWT_SECRET=${PERF_JWT_SECRET}"
+            echo "PERF_BOOTSTRAP_EMAIL=perf-smoke@example.test"
+            echo "PERF_BOOTSTRAP_PASSWORD=${PERF_PASSWORD}"
+            echo "PERF_BACKEND_PORT=18080"
+            echo "PERF_DB_PORT=55432"
             echo "PERF_PROFILE=smoke"
             echo "PERF_TARGET_ENV=local"
             echo "PERF_BASE_URL=http://127.0.0.1:18080"
@@ -90,15 +81,17 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Build and start isolated stack
-        run: docker compose up -d --build --wait --wait-timeout 420 postgres same-bank same-notification backend
+        run: |
+          docker compose -f docker-compose.performance.yml config --quiet
+          docker compose -f docker-compose.performance.yml up -d --build --wait --wait-timeout 420
 
       - name: Show stack state
-        run: docker compose ps
+        run: docker compose -f docker-compose.performance.yml ps
 
       - name: Seed read-only performance fixtures in dedicated DB
         run: |
           set -euo pipefail
-          docker compose exec -T postgres sh -c \
+          docker compose -f docker-compose.performance.yml exec -T postgres sh -c \
             'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v perf_email=perf-smoke@example.test -v perf_month='"${PERF_MONTH}"' -f -' \
             < performance-tests/sql/seed-read-fixtures.sql
 
@@ -119,7 +112,7 @@ jobs:
 
       - name: Collect stack logs on failure
         if: failure()
-        run: docker compose logs --no-color --tail=500 > performance-tests/build/docker-compose.log 2>&1 || true
+        run: docker compose -f docker-compose.performance.yml logs --no-color --tail=500 > performance-tests/build/docker-compose.log 2>&1 || true
 
       - name: Upload Gatling HTML reports
         if: always()
@@ -143,4 +136,4 @@ jobs:
 
       - name: Stop the stack and remove its volumes
         if: always()
-        run: docker compose down -v --remove-orphans
+        run: docker compose -f docker-compose.performance.yml down -v --remove-orphans
