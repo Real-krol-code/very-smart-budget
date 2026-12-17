@@ -1,0 +1,4 @@
+# Local credential pools for write simulations. Never commit real accounts.
+users*.csv
+*.local.csv
+*.local.env
