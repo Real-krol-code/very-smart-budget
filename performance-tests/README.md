@@ -25,49 +25,7 @@ PR. Нагрузочные прогоны запускаются отдельн�
 (`PERF_MAX_FAILED_PERCENT`), то есть контроль корректности, а не SLA. Baseline и
 предложение порогов — отдельный шаг после первых измерений (раздел 15).
 
-## 2. Аудит `develop` и расхождения контракта с кодом
-
-Перед реализацией изучены: `settings.gradle`, корневой `build.gradle`,
-`backend/build.gradle`, `docker-compose.yml`, `backend/src/main/resources/application.yml`,
-Java-контроллеры и DTO (`auth`, `budget`, `finance`, `notification`, `common`),
-`docs/api/client-api.openapi.yaml`, `docs/api/contracts.md`, Postman-коллекции и
-SQL-подготовка данных, конфигурация безопасности/JWT, миграции Flyway,
-`.github/workflows/`.
-
-Фактическая реализация контроллеров важнее OpenAPI. Ниже — расхождения,
-обнаруженные до написания тестов; симуляции используют **фактический код**.
-
-| Область | Документ/OpenAPI | Фактический код (`develop`) | Что использует Gatling |
-|---|---|---|---|
-| `POST /v1/auth/login` | `login`, `password` → `accessToken`, `tokenType`, `expiresInSeconds` | Совпадает; дополнительно `Cache-Control: no-store` | Фактический JSON, затем `Authorization: Bearer <accessToken>` |
-| `GET /v1/transactions` | Только `month`, `cursor`, `limit` (max 100); элемент похож на `Transaction` (`amountMinor`, `direction`, `category`) | Есть также `categoryId` и `type` (`INCOME/EXPENSE/TRANSFER`); `limit` 1..200; элемент — `TransactionView` (`amount`, `type`, `categoryId`, `categoryName`, `status`, `merchantName`, `classificationMethod`, …), страница `{items, nextCursor, limit}` | Только фактические параметры и поля |
-| `GET /v1/goals` | Массив `Goal` | `GoalPage {items, nextCursor}`, параметры `status`, `cursor`, `limit` 1..200 | `{items, nextCursor}` |
-| `POST /v1/goals` | Требует `Idempotency-Key`; поля `targetMinor`, `deadline` | Заголовок не читается и идемпотентность создания не реализована; тело `{name, description, targetAmount, currency, targetDate}`; `Idempotency-Key` не отправляем | Фактическое тело; цель создаётся один раз на VU |
-| `GET /v1/goals/{goalId}` | `targetMinor`, `savedMinor`, `deadline`, статусы `ACHIEVED/OVERDUE` и т.п. | `targetAmount`, `savedAmount`, `remainingAmount`, `progressPercent`, `targetDate`, `daysLeft`, `monthsLeft`, `recommendedMonthlyContribution`, `achieved`, `overdue`; статусы `ACTIVE/COMPLETED` | Фактические поля |
-| `POST /v1/goals/{goalId}/contributions` | `amountMinor` (integer), возможно `409`; создание цели тоже идемпотентно | `Idempotency-Key` обязателен; тело `{amount, note}` (`BigDecimal`); новый взнос — `201`, повтор того же ключа и тела — `200` с тем же телом; превышение остатка — `422`; создание цели не идемпотентно | `amount`/`note`, `201` при создании, `200` при повторе |
-| `POST /v1/budgets` | `Idempotency-Key` required, поля `month`, `plannedIncomeMinor`, `allocations[{categoryId, shareBasisPoints}]` | Заголовок объявлен `required = false` в контроллере, но сервис требует его (иначе `400`); повтор с тем же ключом/телом также возвращает `201` с тем же бюджетом | Всегда передаём ключ; оба ответа ожидаем `201` |
-| `PUT /v1/budgets/{budgetId}` | `version`, `plannedIncomeMinor`, `allocations` | Дополнительно: изменять можно только бюджет **текущего** месяца; несовпадение версии — `409 VERSION_CONFLICT` | Обновление только для `PERF_CURRENT_MONTH`; конкурентные PUT с одной версией |
-| `GET /v1/dashboard` | `month`; `Dashboard` с `topExpenses` как `Operation` | Совпадает; `budget` может быть `null`, `topExpenses`/`categories` могут быть пустыми | Фактические поля, разные месяцы |
-| `GET /v1/notifications` | `cursor`, `limit` 1..100; `NotificationPage` | Совпадает: `{items, nextCursor}`; элемент списка — `Summary {id, type, text, createdAt}` | Фактические параметры и поля |
-| `GET /v1/notifications/{id}` | `Notification` | Совпадает; `objectUrl` может быть `null` | Фактические поля |
-| Очистка/категории/бюджет по месяцу | API-удаления и создания категорий, списка бюджетов, получения бюджета по месяцу нет | В коде их тоже нет. Есть только `GET /v1/categories`, `GET /v1/budgets/{id}` (id берётся из дашборда или `PERF_BUDGET_ID`) | Данные готовятся SQL-скриптами; id бюджета определяется через дашборд |
-
-Дополнительные факты, важные для нагрузки:
-
-- JWT: HS256, `sub` = UUID пользователя; срок по умолчанию 900 секунд;
-  `/v1/auth/login` и `/actuator/health` — единственные публичные маршруты,
-  остальные требуют Bearer-токен. Пароль проверяется `BCryptPasswordEncoder(12)` —
-  логин намеренно CPU-затратен.
-- PostgreSQL: `spring.datasource.hikari.maximum-pool-size: 10`,
-  `connection-timeout: 5000` мс. Gatling-конфигурация эти значения **не меняет**.
-- Flyway включён; таблицы транзакций партиционированы по месяцу.
-- Bootstrap-пользователь создаётся только при `SPRING_PROFILES_ACTIVE=local` и
-  `APP_BOOTSTRAP_ENABLED=true`. Публичной регистрации нет.
-- Планировщик синхронизации (`SYNC_CRON`) и push-worker (`APP_PUSH_ENABLED`) по
-  умолчанию могут быть активны. Для performance-окружения их нужно отключить:
-  никаких реальных банковских/внешних интеграций во время теста.
-
-## 3. Архитектура модуля
+## 2. Архитектура модуля
 
 ```text
 performance-tests/
@@ -129,7 +87,7 @@ performance-tests/
   PostgreSQL и backend (без фиксированных `container_name` и без внешних
   сервисов), чтобы performance-стек мог работать одновременно с dev-стеком.
 
-## 4. Реализованные сценарии
+## 3. Реализованные сценарии
 
 Все названия запросов в HTML-отчёте начинаются с метода и маршрута, поэтому
 метрики каждого endpoint видны отдельно.
@@ -174,7 +132,7 @@ performance-tests/
 - автоматическая классификация, создание/изменение категорий (API их не имеет),
   удаление сущностей (API их не имеет).
 
-## 5. Модель нагрузки и профили
+## 4. Модель нагрузки и профили
 
 **Read-only симуляции** используют закрытую модель (`injectClosed`):
 
@@ -212,7 +170,7 @@ VU живёт до завершения своей сессии; при пост
 gate в конкретном эксперименте. Для smoke/normal по умолчанию 0 — любые
 неожидаемые 4xx/5xx/проверки считаются ошибкой корректности.
 
-## 6. Предварительные требования
+## 5. Предварительные требования
 
 - JDK 25 (проект собирается toolchain 25, Gradle Wrapper 9.2.0);
 - Docker Desktop/Docker Engine + Compose v2 — для варианта с контейнерами и
@@ -229,7 +187,7 @@ gate в конкретном эксперименте. Для smoke/normal по 
 - никогда не запускать stress/soak на production; встроенные guardrails
   (раздел 9) — дополнительная, а не единственная защита.
 
-## 7. Запуск приложения для нагрузочного теста
+## 6. Запуск приложения для нагрузочного теста
 
 ### Вариант A. Изолированный performance-стек через Docker Compose
 
@@ -312,13 +270,13 @@ health — `/actuator/health`. После прогона:
 `APP_PUSH_ENABLED=false`, `SYNC_CRON=0 0 0 1 1 *`, `SERVER_PORT=8080`.
 Flyway создаст схему при первом старте.
 
-## 8. Подготовка тестовых данных
+## 7. Подготовка тестовых данных
 
 Ниже команды для performance-compose
 (`-f docker-compose.performance.yml`). Если стек запущен иначе, выполните те
 же SQL-скрипты через свой `psql`.
 
-### 8.1 Read-only пользователь и фикстуры
+### 7.1 Read-only пользователь и фикстуры
 
 Пользователь `perf-read@example.test` создаётся bootstrap-механизмом backend
 из раздела 7. Затем создайте для него детерминированный набор: 2 категории,
@@ -351,7 +309,7 @@ docker compose -f docker-compose.performance.yml exec -T -e PERF_EMAIL=$env:PERF
 Если backend работает в другом часовом поясе (`app.time-zone`), для
 write-сценариев выставьте `PERF_CURRENT_MONTH` в его текущий месяц.
 
-### 8.2 Отдельные аккаунты для write-сценариев и нагрузки
+### 7.2 Отдельные аккаунты для write-сценариев и нагрузки
 
 `BudgetSimulation` и `GoalSimulation` требуют `PERF_ALLOW_WRITES=true`.
 При `PERF_USERS > 1` нужен CSV-файл с как минимум `PERF_USERS` **разными**
@@ -398,7 +356,7 @@ Set-Content -Path $env:PERF_USERS_FILE -Value $lines -Encoding ASCII
 `perf-write001@example.test` или bootstrap-пользователя, у которого ещё нет
 бюджета на текущий месяц).
 
-### 8.3 Очистка после write-прогонов
+### 7.3 Очистка после write-прогонов
 
 Удаляет бюджеты, цели (каскадно взносы), idempotency-записи, уведомления,
 операции и банковские подключения пользователей с указанным префиксом email;
@@ -425,7 +383,7 @@ write-прогонов. Read-fixtures живут под `perf-read`; если о
 повторите `seed-read-fixtures.sql`. При `PERF_USERS=1` можно использовать
 отдельный `perf-write001` и не смешивать с read-пользователем.
 
-## 9. Переменные окружения и защитные ограничения
+## 8. Переменные окружения и защитные ограничения
 
 | Переменная | По умолчанию | Назначение |
 |---|---|---|
@@ -466,7 +424,7 @@ write-прогонов. Read-fixtures живут под `perf-read`; если о
 production ответственность за отдельный тестовый стенд и firewall остаётся на
 операторе. Не запускайте тяжёлые профили с ноутбука, имеющего VPN в prod.
 
-## 10. Команды запуска симуляций
+## 9. Команды запуска симуляций
 
 Один раз задайте окружение в текущей оболочке. Пример для Linux/macOS:
 
@@ -531,7 +489,7 @@ $env:PERF_USERS = "1"
 ./gradlew :performance-tests:test
 ```
 
-## 11. Запуск профилей нагрузки
+## 10. Запуск профилей нагрузки
 
 Профиль выбирается переменной; числовые параметры из таблицы раздела 5 можно
 переопределять. Пример normal на Linux/macOS:
@@ -573,7 +531,7 @@ export PERF_HOLD_SECONDS=1800    # 30 минут; для реального soak
 — 100, `soak` — 10; `PERF_HOLD_SECONDS` не влияет. Не увеличивайте write-профили
 без очистки и понимания объёма записей.
 
-## 12. HTML-отчёты
+## 11. HTML-отчёты
 
 Gatling сохраняет отчёт в:
 
@@ -610,7 +568,7 @@ performance-tests/build/reports/gatling/<имя-симуляции>-<UTC-вре�
 воспроизводимых baseline-прогонов на репрезентативном окружении и с
 мониторингом.
 
-## 13. Мониторинг во время нагрузочных тестов
+## 12. Мониторинг во время нагрузочных тестов
 
 Gatling показывает клиентскую сторону. Во время прогона отдельно собирайте
 серверные метрики (CPU/RAM и БД) и сопоставляйте их по времени с ростом VU и
@@ -665,7 +623,7 @@ RPS.
   ошибки подключения и таймауты не равны ошибкам backend — сопоставляйте обе
   стороны.
 
-## 14. Ограничения тестирования
+## 13. Ограничения тестирования
 
 - Нагрузочный генератор и backend на одном хосте конкурируют за CPU/RAM;
   результаты smoke не являются capacity-оценкой. Для нормальных/stress/soak
@@ -699,7 +657,7 @@ RPS.
 - Отсутствуют утверждённые SLO; пороги p95/p99 и RPS не заданы. Любые
   «красивые» числа из единичного smoke-прогона — не capacity-гарантия.
 
-## 15. Порядок безопасного увеличения нагрузки
+## 14. Порядок безопасного увеличения нагрузки
 
 1. **Smoke**: 1 VU, профиль `smoke`, только read-симуляции или write с
    `PERF_ALLOW_WRITES=true` и одним отдельным аккаунтом. Убедиться: отчёт
@@ -726,7 +684,7 @@ RPS.
    железа/профиля; затем добавить их в процесс сравнения отчётов. До
    согласования latency-пороги не вводить.
 
-## 16. CI
+## 15. CI
 
 Добавлен отдельный workflow
 [`.github/workflows/performance-smoke.yml`](../.github/workflows/performance-smoke.yml).
@@ -750,20 +708,3 @@ RPS.
 Существующие `ci.yml`, `db-migration.yml`, `postman-newman.yml`, Postman-
 коллекции и backend-тесты не изменялись.
 
-## 17. Краткая шпаргалка
-
-```bash
-# Linux/macOS
-export PERF_PROFILE=smoke PERF_BASE_URL=http://127.0.0.1:8080 PERF_TARGET_ENV=local
-export PERF_LOGIN=perf-read@example.test PERF_PASSWORD="$PERF_READ_PASSWORD"
-./gradlew :performance-tests:test
-./gradlew :performance-tests:gatlingRun --simulation=org.example.performance.FullUserJourneySimulation
-```
-
-```powershell
-# Windows PowerShell
-$env:PERF_PROFILE = "smoke"; $env:PERF_BASE_URL = "http://127.0.0.1:8080"; $env:PERF_TARGET_ENV = "local"
-$env:PERF_LOGIN = "perf-read@example.test"; $env:PERF_PASSWORD = "<из хранилища секретов>"
-.\gradlew.bat :performance-tests:test
-.\gradlew.bat :performance-tests:gatlingRun --simulation=org.example.performance.FullUserJourneySimulation
-```
