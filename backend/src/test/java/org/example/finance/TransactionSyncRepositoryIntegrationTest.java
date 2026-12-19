@@ -39,7 +39,9 @@ class TransactionSyncRepositoryIntegrationTest extends PostgresIntegrationTest {
         UUID inactive = insertConnection(userId, "SAME_BANK", "ERROR", "external-" + UUID.randomUUID());
         UUID otherProvider = insertConnection(userId, "OTHER_BANK", "ACTIVE", "external-" + UUID.randomUUID());
 
-        List<UUID> ids = repository.activeConnectionIds();
+        List<UUID> ids = repository.activeConnections().stream()
+                .map(TransactionSyncRepository.ActiveConnection::id)
+                .toList();
 
         assertTrue(ids.contains(active));
         assertFalse(ids.contains(withoutExternalUser));
