@@ -85,6 +85,205 @@
 
 <br>
 
+## Документация
+
+| Документ | Содержание |
+| :--- | :--- |
+| [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md) | Полный справочник: какой файл за что отвечает, запуск, тесты, генерация `.env` |
+| [`docs/api/contracts.md`](docs/api/contracts.md) | Контракты API и границы модулей |
+
+
+## Требования
+
+| Инструмент | Версия | Зачем |
+| :--- | :--- | :--- |
+| JDK | **25** | Сборка и запуск backend / same-bank / same-notification |
+| Docker Desktop + Compose v2 | актуальная | Стек, БД и интеграционные тесты (Testcontainers) |
+| Node.js | **≥ 20** | API-тесты Postman/newman |
+
+Gradle устанавливать не нужно — используется wrapper 9.2.0 (`gradlew` / `gradlew.bat`).
+
+## Генерация `.env`
+
+`.env` лежит в корне и **не коммитится** (в git только `.env.example`).
+
+```bash
+cp .env.example .env      # Windows PowerShell: Copy-Item .env.example .env
+```
+
+Обязательно замените:
+
+- `JWT_SECRET_BASE64` — ключ подписи JWT, **минимум 32 случайных байта** после Base64-декодирования (HS256). Сгенерировать:
+
+  ```bash
+  openssl rand -base64 32
+  ```
+
+  ```powershell
+  $b = New-Object byte[] 32
+  $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+  $rng.GetBytes($b); [Convert]::ToBase64String($b)
+  ```
+
+- `POSTGRES_DB` / `POSTGRES_USER` / `POSTGRES_PASSWORD` и `PGADMIN_EMAIL` / `PGADMIN_PASSWORD` — свои значения.
+
+Пользователь для входа создаётся при старте только при `SPRING_PROFILES_ACTIVE=local`
+**и** `APP_BOOTSTRAP_ENABLED=true` (email/пароль — `APP_BOOTSTRAP_USER_EMAIL`,
+`APP_BOOTSTRAP_USER_PASSWORD`, минимум 12 символов и не более 72 байт).
+
+Полный список переменных и правил — [`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md#43-переменные-env).
+
+## Запуск
+
+### Весь стек
+
+```bash
+docker compose up -d --build
+docker compose ps          # postgres, same-bank, backend должны быть healthy
+```
+
+| Что | Адрес |
+| :--- | :--- |
+| API (backend) | http://localhost:8080 |
+| Health | http://localhost:8080/actuator/health |
+| Same Bank (эмулятор) | http://localhost:8081 |
+| Swagger (контракт) | http://localhost:8090 |
+| pgAdmin (профиль `tools`) | http://localhost:5050 |
+
+Логи: `docker compose logs -f backend`.
+
+Остановка: `docker compose down`. Полный сброс БД: `docker compose down -v`.
+
+### Только БД
+
+```bash
+docker compose up -d postgres        # без публикации порта на хост
+```
+
+Для подключения с хоста (DBeaver, `psql`) — отдельный compose-файл с портом `5433`:
+
+```bash
+docker compose -f docker-compose.db.yml up -d postgres
+```
+
+### Swagger
+
+```bash
+docker compose up -d --build swagger
+# http://localhost:8090/
+```
+
+> Swagger UI по умолчанию закрыт Spring Security (нужен JWT), поэтому для просмотра
+> контракта используйте статическую страницу на `:8090`.
+
+### Нативный запуск (IDE / Gradle)
+
+```bash
+docker compose -f docker-compose.db.yml up -d postgres
+```
+
+Задайте `DB_URL=jdbc:postgresql://localhost:5433/smart_budget`, `DB_USERNAME`,
+`DB_PASSWORD`, `JWT_SECRET_BASE64`, `SPRING_PROFILES_ACTIVE=local` и запустите:
+
+```bash
+./gradlew :same-bank:bootRun        # Windows: .\gradlew.bat :same-bank:bootRun
+./gradlew :backend:bootRun
+```
+
+Схему БД создаст Flyway при старте backend.
+
+## Тесты
+
+### Java: unit, интеграционные, покрытие, отчёты
+
+```bash
+./gradlew test              # unit-тесты всех модулей (Windows: .\gradlew.bat test)
+./gradlew integrationTest   # интеграционные на Testcontainers (нужен Docker)
+./gradlew coverage          # все тесты + JaCoCo-отчёт + проверка порогов
+./gradlew jacocoTestReport  # JaCoCo-отчёт (HTML + XML) по всем модулям
+./gradlew jacocoTestCoverageVerification  # пороги 80% по 5 счётчикам, блокирующая проверка
+./gradlew allureReport      # single-file HTML-отчёт Allure по всем модулям
+./gradlew clean build       # сборка + unit/integration + проверка покрытия (как локальный CI)
+```
+
+Пороги JaCoCo едины для `backend`, `same-bank` и `same-notification`: **Instructions,
+Branches, Lines, Methods, Classes — не ниже 80%**, `failOnViolation = true`. Проверка
+входит в `check`, поэтому `clean build` падает при нарушении любого порога. `backend`
+считает покрытие по объединённым результатам `test` (unit) и `integrationTest`;
+`clean build` запускает оба набора один раз.
+
+| Отчёт | Путь |
+| :--- | :--- |
+| JUnit XML (unit) | `<module>/build/test-results/test/*.xml` |
+| JUnit XML (integration backend) | `backend/build/test-results/integrationTest/*.xml` |
+| HTML-отчёт тестов | `<module>/build/reports/tests/test/index.html` (backend integration: `.../integrationTest/index.html`) |
+| JaCoCo HTML / XML | `<module>/build/reports/jacoco/test/html/index.html`, `<module>/build/reports/jacoco/test/jacocoTestReport.xml` |
+| Allure HTML (single-file) | `<module>/build/reports/allure-report/allureReport/index.html` |
+| Allure raw results | `<module>/build/allure-results/` |
+
+`<module>` — `backend`, `same-bank` или `same-notification`.
+
+Актуально после тестов: **275 Java-тестов** — backend **236** (173 unit + 63 integration),
+same-bank **29**, same-notification **10**; из них 212 unit/component и 63 integration.
+Фактическое покрытие после объединённых тестов: backend — 100% line (1416/1416),
+branch (514/514), instruction (7777/7777), method (336/336), class (111/111);
+same-bank — 100% line (132/132), branch (72/72), instruction (823/823), method (30/30),
+class (10/10); same-notification — 100% line (25/25), branch (12/12),
+instruction (156/156), method (9/9), class (5/5). Это фактические показатели, а не пороги:
+минимальные пороги — 80% по всем пяти счётчикам.
+
+### API-тесты (Postman / newman)
+
+```bash
+cd postman
+npm install
+npm run ci                 # .env + docker compose up + набор данных + коллекции + отчёт
+npm run qa -- --reset      # если стек уже поднят
+```
+
+Отчёт прогона: `postman/reports/run-<UTC-время>/report.html` (плюс `report.md`,
+`junit.xml`, `summary.md`). Коллекций **24**, они выполняются строго по номерам
+`00 → 23`; полный прогон — 228 запросов и 426 проверок. `npm run ci` и workflow
+`Postman E2E` передают `--push-test` и `--scheduler-test`, поэтому коллекции 18, 19,
+22 и 23 не пропускаются. Newman возвращает ненулевой код при упавших проверках;
+отчёты публикуются и в этом случае.
+
+### Артефакты GitHub Actions
+
+В запуске workflow `CI` откройте `Artifacts`:
+
+1. `jacoco-reports` — HTML/XML по всем трём модулям:
+   `backend/build/reports/jacoco/test/html/index.html`,
+   `same-bank/build/reports/jacoco/test/html/index.html`,
+   `same-notification/build/reports/jacoco/test/html/index.html`;
+2. `allure-reports` — `build/allure-artifacts/backend-allure.html`,
+   `same-bank-allure.html`, `same-notification-allure.html` и сырые
+   `build/allure-results` модулей;
+3. `junit-xml` — JUnit XML unit- и integration-тестов;
+4. `java-test-results` — HTML-отчёты тестов и полные каталоги `test-results`;
+5. `postman-newman-report` (workflow `Postman E2E`) — `report.html`, `report.md`,
+   `junit.xml`, `raw/`.
+
+Java-артефакты загружаются с `if: always()`, поэтому доступны даже при падении тестов
+или проверки покрытия.
+
+## Структура репозитория
+
+| Путь | Что там |
+| :--- | :--- |
+| `backend/` | Spring Boot API: auth/JWT, категории и бюджеты, цели, транзакции, синхронизация с банком, миграции Flyway |
+| `same-bank/` | Эмулятор банковского API (порт 8081) |
+| `same-notification/` | Same Notification Service: push-доставка и QA-состояние `/test/delivered` (порт 8082) |
+| `postman/` | 24 коллекции, SQL-набор данных, оркестратор `qa-run.mjs`, отчёты |
+| `docs/` | Справочник по проекту и контракты API |
+| `api-contract/` | Статический Swagger UI (порт 8090) |
+| `QA art/` | Стратегия тестирования, тест-кейсы, чек-лист |
+| `.github/workflows/` | CI: сборка и тесты, проверка миграций, Postman E2E |
+| `docker-compose.yml` / `docker-compose.db.yml` | Весь стек / только PostgreSQL для локальной разработки |
+
+Подробная карта файлов (какой класс и скрипт за что отвечает) —
+[`docs/PROJECT_GUIDE.md`](docs/PROJECT_GUIDE.md#3-какой-файл-за-что-отвечает).
+
 ## Наша команда
 
 | Роль | Участник |
@@ -100,10 +299,9 @@
 
 В команде настроен строгий процесс ветвления:
 
-- `main` — продакшн (обновляется раз в сутки/по готовности).
+- `main` — продакшн (обновляется по готовности).
 - `develop` — интеграция фич.
-- `qa` — ветка для тестирования.
-- `dev_Vlad` / `dev_Senya` — личные ветки разработчиков.
+- `fix_name` — новая ветка создаётся под задачу.
 
 <br>
 

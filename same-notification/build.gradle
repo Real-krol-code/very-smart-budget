@@ -1,0 +1,103 @@
+plugins {
+    id 'java'
+    id 'jacoco'
+    id 'io.qameta.allure' version '4.3.1'
+    id 'org.springframework.boot' version '4.1.3'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'org.example'
+version = '0.1.0'
+
+java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
+
+repositories { mavenCentral() }
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.0'
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'io.qameta.allure:allure-jupiter:2.35.5'
+}
+
+allure {
+    version.set('2.46.2')
+    adapter {
+        allureJavaVersion.set('2.35.5')
+        aspectjWeaver.set(false)
+        autoconfigureJavadocDescriptions.set(false)
+    }
+}
+
+tasks.named('allureReport') {
+    singleFile.set(true)
+    clean.set(true)
+}
+
+jacoco {
+    toolVersion = '0.8.14'
+}
+
+tasks.named('test') {
+    useJUnitPlatform()
+    // Единый отчёт JaCoCo строится после тестов; finalizer срабатывает и при падении теста.
+    finalizedBy tasks.named('jacocoTestReport')
+}
+
+tasks.named('jacocoTestReport') {
+    reports {
+        html.required = true
+        xml.required = true
+        csv.required = false
+    }
+}
+
+tasks.named('jacocoTestCoverageVerification') {
+    description = 'Checks coverage against 80% thresholds.'
+    dependsOn tasks.named('test')
+    violationRules {
+        // Нарушение любого порога должно останавливать сборку.
+        failOnViolation = true
+        rule {
+            element = 'BUNDLE'
+            limit {
+                counter = 'INSTRUCTION'
+                value = 'COVEREDRATIO'
+                minimum = 0.80
+            }
+            limit {
+                counter = 'BRANCH'
+                value = 'COVEREDRATIO'
+                minimum = 0.80
+            }
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 0.80
+            }
+            limit {
+                counter = 'METHOD'
+                value = 'COVEREDRATIO'
+                minimum = 0.80
+            }
+            limit {
+                counter = 'CLASS'
+                value = 'COVEREDRATIO'
+                minimum = 0.80
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('jacocoTestCoverageVerification')
+}
+
+tasks.register('coverage') {
+    group = 'verification'
+    description = 'Runs tests, builds the JaCoCo report and verifies coverage thresholds.'
+    dependsOn tasks.named('test'),
+            tasks.named('jacocoTestReport'),
+            tasks.named('jacocoTestCoverageVerification')
+}

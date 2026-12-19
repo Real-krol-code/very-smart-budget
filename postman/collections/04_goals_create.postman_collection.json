@@ -1,0 +1,195 @@
+{
+  "info": {
+    "_postman_id": "3de37dc6-f82b-555e-96bd-034d3b4dae94",
+    "name": "04 — POST /v1/goals",
+    "description": "Создание цели и проверки валидности полей. Положительный запрос первым сохраняет goalId в окружение.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Создать цель",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"QA накопительная цель\",\n  \"description\": \"Тестовая цель для Postman\",\n  \"targetAmount\": 100000,\n  \"currency\": \"RUB\",\n  \"targetDate\": \"2030-12-31\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201 Created\", function () { pm.response.to.have.status(201); });",
+              "const goal = pm.response.json();",
+              "pm.test(\"Goal response has required fields\", function () {",
+              "  pm.expect(goal).to.have.property(\"id\");",
+              "  pm.expect(goal.name).to.eql(\"QA накопительная цель\");",
+              "  pm.expect(goal.status).to.eql(\"ACTIVE\");",
+              "  pm.expect(Number(goal.targetAmount)).to.be.above(0);",
+              "  pm.expect(goal).to.have.property(\"savedAmount\");",
+              "  pm.expect(goal).to.have.property(\"remainingAmount\");",
+              "  pm.expect(goal).to.have.property(\"progressPercent\");",
+              "});",
+              "if (goal.id) pm.environment.set(\"goalId\", goal.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Нулевая сумма",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Invalid amount\",\n  \"targetAmount\": 0,\n  \"currency\": \"RUB\",\n  \"targetDate\": \"2030-12-31\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Некорректная валюта",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Invalid currency\",\n  \"targetAmount\": 1000,\n  \"currency\": \"RUB1\",\n  \"targetDate\": \"2030-12-31\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Прошедшая targetDate",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Past date\",\n  \"targetAmount\": 1000,\n  \"currency\": \"RUB\",\n  \"targetDate\": \"2020-01-01\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sameBankBaseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}
