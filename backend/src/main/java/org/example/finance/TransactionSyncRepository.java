@@ -33,6 +33,10 @@ public class TransactionSyncRepository {
                 rs.getString("external_user_id"))).list();
     }
 
+    List<UUID> activeConnectionIds() {
+        return activeConnections().stream().map(ActiveConnection::id).toList();
+    }
+
     Optional<Connection> activeConnection(UUID id, UUID owner) {
         String sql = """
                 SELECT user_id, external_user_id FROM bank_connections

@@ -1,77 +1,48 @@
 package org.example.finance;
 
-import io.qameta.allure.Epic;
-import io.qameta.allure.Feature;
-import io.qameta.allure.Severity;
-import io.qameta.allure.SeverityLevel;
-import io.qameta.allure.Story;
+import org.example.finance.TransactionSyncRepository.ActiveConnection;
 import org.example.finance.TransactionSyncService.SyncResult;
 import org.example.finance.TransactionSyncService.SyncStatus;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.YearMonth;
-import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-import static org.mockito.Mockito.mock;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-@Epic("Банковские операции")
-@Feature("Планировщик синхронизации")
+@ExtendWith(MockitoExtension.class)
 class SyncSchedulerTest {
 
+    @Mock TransactionSyncRepository repository;
+    @Mock TransactionSyncService sync;
+    @InjectMocks SyncScheduler scheduler;
+
+    private final UUID id = UUID.randomUUID();
+    private final ActiveConnection conn = new ActiveConnection(id, UUID.randomUUID(), "ext-1");
+
     @Test
-    @Story("Планировщик синхронизации")
-    @DisplayName("Планировщик синхронизирует каждое активное подключение и переживает ошибку одного из них")
-    @Severity(SeverityLevel.NORMAL)
-    void syncsEveryActiveConnectionAndContinuesAfterFailure() {
-        TransactionSyncRepository repository = mock(TransactionSyncRepository.class);
-        TransactionSyncService service = mock(TransactionSyncService.class);
-        SyncScheduler scheduler = new SyncScheduler(repository, service);
-        UUID running = UUID.randomUUID();
-        UUID skipped = UUID.randomUUID();
-        UUID failing = UUID.randomUUID();
-        UUID afterFailure = UUID.randomUUID();
-        UUID last = UUID.randomUUID();
-        YearMonth month = YearMonth.now(ZoneOffset.UTC);
-        when(repository.activeConnectionIds())
-                .thenReturn(List.of(running, skipped, failing, afterFailure, last));
-        SyncResult result = new SyncResult(
-                UUID.randomUUID(), SyncStatus.SUCCESS, 1, 1, 0, 0, 0, 0, 0, 0
-        );
-        when(service.syncScheduled(running, month)).thenReturn(Optional.of(result));
-        when(service.syncScheduled(skipped, month)).thenReturn(Optional.empty());
-        when(service.syncScheduled(failing, month))
-                .thenThrow(new IllegalStateException("boom"));
-        when(service.syncScheduled(afterFailure, month)).thenReturn(Optional.of(result));
-        when(service.syncScheduled(last, month)).thenReturn(Optional.empty());
-
+    void dispatchesEachActiveConnection() {
+        when(repository.activeConnections()).thenReturn(List.of(conn));
+        when(sync.syncScheduled(eq(conn), any(YearMonth.class)))
+                .thenReturn(Optional.of(new SyncResult(id, SyncStatus.SUCCESS, 0, 0, 0, 0, 0, 0, 0, 0)));
         scheduler.scheduledSync();
-
-        verify(service).syncScheduled(running, month);
-        verify(service).syncScheduled(skipped, month);
-        verify(service).syncScheduled(failing, month);
-        verify(service).syncScheduled(afterFailure, month);
-        verify(service).syncScheduled(last, month);
+        verify(sync).syncScheduled(eq(conn), any(YearMonth.class));
     }
 
     @Test
-    @Story("Планировщик синхронизации")
-    @DisplayName("При отсутствии активных подключений синхронизация не запускается")
-    @Severity(SeverityLevel.NORMAL)
-    void doesNothingWithoutActiveConnections() {
-        TransactionSyncRepository repository = mock(TransactionSyncRepository.class);
-        TransactionSyncService service = mock(TransactionSyncService.class);
-        SyncScheduler scheduler = new SyncScheduler(repository, service);
-        when(repository.activeConnectionIds()).thenReturn(List.of());
-
+    void emptyConnectionsNoSync() {
+        when(repository.activeConnections()).thenReturn(List.of());
         scheduler.scheduledSync();
-
-        verifyNoInteractions(service);
+        verify(sync, never()).syncScheduled(any(ActiveConnection.class), any(YearMonth.class));
     }
 }

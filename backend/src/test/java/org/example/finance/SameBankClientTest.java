@@ -98,7 +98,7 @@ class SameBankClientTest {
         assertEquals(1, page.items().size());
         assertEquals("ext-1", page.items().getFirst().id());
         assertNull(page.nextCursor());
-        assertEquals("/v1/users/user-1/transactions", lastUri.get().getPath());
+        assertEquals("/v1/clients/finance-backend/users/user-1/transactions", lastUri.get().getPath());
         String query = lastUri.get().getQuery();
         assertTrue(query.contains("month=2026-11"), query);
         assertTrue(query.contains("limit=50"), query);
@@ -183,7 +183,8 @@ class SameBankClientTest {
         return new SameBankClient(new SameBankProperties(
                 "http://127.0.0.1:" + port,
                 "service-token",
-                50
+                50,
+                "finance-backend"
         ));
     }
 }

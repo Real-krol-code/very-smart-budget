@@ -52,6 +52,7 @@ same-bank:
   base-url: ${SAME_BANK_BASE_URL:http://localhost:8081}
   service-token: ${SAME_BANK_SERVICE_TOKEN:dev-same-bank-token}
   page-size: ${SAME_BANK_PAGE_SIZE:50}
+  client-id: ${SAME_BANK_CLIENT_ID:finance-backend}
 
 sync:
   cron: "${SYNC_CRON:0 0 * * * *}"

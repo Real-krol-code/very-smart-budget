@@ -12,6 +12,7 @@ import java.time.YearMonth;
 public class SameBankClient {
     private final RestClient rest;
     private final int pageSize;
+    private final String clientId;
 
     public SameBankClient(SameBankProperties p) {
         this.rest = RestClient.builder()
@@ -19,16 +20,17 @@ public class SameBankClient {
                 .defaultHeader("X-Service-Token", p.serviceToken())
                 .build();
         this.pageSize = p.pageSize();
+        this.clientId = p.clientId();
     }
 
     public BankPage fetchPage(String externalUserId, YearMonth month, String cursor) {
         try {
             return rest.get().uri(b -> {
-                var u = b.path("/v1/users/{u}/transactions")
+                var u = b.path("/v1/clients/{c}/users/{u}/transactions")
                         .queryParam("month", month.toString())
                         .queryParam("limit", pageSize);
                 if (cursor != null) u.queryParam("cursor", cursor);
-                return u.build(externalUserId);
+                return u.build(clientId, externalUserId);
             }).retrieve().body(BankPage.class);
         } catch (RestClientResponseException e) {
             throw new BankApiException("HTTP " + e.getStatusCode() + ": " + e.getResponseBodyAsString());

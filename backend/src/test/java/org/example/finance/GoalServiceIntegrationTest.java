@@ -266,7 +266,7 @@ class GoalServiceIntegrationTest extends PostgresIntegrationTest {
                 )
         );
 
-        assertEquals(HttpStatus.UNPROCESSABLE_ENTITY, exception.getStatusCode());
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, exception.getStatusCode());
     }
 
     @Test
