@@ -78,6 +78,25 @@ class BankControllerTest {
     }
 
     @Test
+    @Story("Upsert операции")
+    @DisplayName("Первый клиентский upsert сохраняет демо-операции и изолирован от другого клиента")
+    @Severity(SeverityLevel.CRITICAL)
+    void upsertPreservesSeededOperationsInClientNamespace() {
+        controller.upsert("finance-backend", "ext-user-1", new BankModels.BankTransaction(
+                "client-extra", java.math.BigDecimal.TEN, "RUB", "EXPENSE", "Shop", "5411",
+                "client scoped", month.atDay(2).atTime(12, 0).atOffset(ZoneOffset.UTC), "POSTED"));
+
+        var own = controller.transactions("finance-backend", "ext-user-1", month.toString(), null, 200);
+        assertEquals(121, own.items().size());
+        assertTrue(own.items().stream().anyMatch(t -> "client-extra".equals(t.id())));
+        assertEquals(120, own.items().stream().filter(t -> t.id().startsWith("txn-")).count());
+
+        var otherClient = controller.transactions("demo-client", "ext-user-1", month.toString(), null, 200);
+        assertEquals(120, otherClient.items().size());
+        assertTrue(otherClient.items().stream().noneMatch(t -> "client-extra".equals(t.id())));
+    }
+
+    @Test
     @Story("QA-инъекция сбоев")
     @DisplayName("HTTP 500 срабатывает один раз и затем снимается")
     @Severity(SeverityLevel.CRITICAL)

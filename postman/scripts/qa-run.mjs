@@ -239,6 +239,8 @@ function buildConfig(args) {
       password: args.password ?? pick('QA_PASSWORD') ?? pick('APP_BOOTSTRAP_USER_PASSWORD'),
       sameBankToken:
         args['same-bank-token'] ?? pick('QA_SAME_BANK_TOKEN') ?? pick('SAME_BANK_SERVICE_TOKEN'),
+      sameBankClientId:
+        args['same-bank-client-id'] ?? pick('QA_SAME_BANK_CLIENT_ID') ?? pick('SAME_BANK_CLIENT_ID') ?? 'finance-backend',
       sameNotificationBaseUrl:
         args['same-notification-url'] ?? pick('QA_SAME_NOTIFICATION_URL'),
       sameNotificationToken:
@@ -839,6 +841,28 @@ function resetPushTransport(config) {
   }
 }
 
+function resetSameBankState(config) {
+  if (!composeServiceContainerId(config, 'same-bank')) {
+    log.warn(
+      'same-bank не найден среди контейнеров docker compose — ' +
+        'сброс in-memory состояния Same Bank пропущен',
+    );
+    return;
+  }
+  log.step('Docker Compose: сброс in-memory состояния Same Bank');
+  const result = runDocker(
+    composeArgs(config, [
+      'up', '-d', '--force-recreate', '--wait', '--wait-timeout', '180', 'same-bank',
+    ]),
+  );
+  if (result.error || result.status !== 0) {
+    fail(
+      'Не удалось пересоздать same-bank. ' +
+        'Проверьте: docker compose logs --tail=100 same-bank',
+    );
+  }
+}
+
 function shouldRunCollection(config, prefix) {
   const normalized = normalizePrefix(prefix);
   if (config.only && !config.only.includes(normalized)) return false;
@@ -1084,6 +1108,7 @@ function cmdTest(config, baseEnv, connectionId, invalidConnectionId) {
   setEnvValue(baseEnv, 'login', overrides.login);
   setEnvValue(baseEnv, 'password', overrides.password);
   setEnvValue(baseEnv, 'sameBankToken', overrides.sameBankToken);
+  setEnvValue(baseEnv, 'sameBankClientId', overrides.sameBankClientId);
   setEnvValue(baseEnv, 'sameNotificationToken', overrides.sameNotificationToken);
   setEnvValue(baseEnv, 'externalUserId', overrides.externalUserId);
   setEnvValue(baseEnv, 'connectionId', connectionId ?? overrides.connectionId);
@@ -1187,6 +1212,14 @@ function main() {
   }
 
   const baseEnv = loadBaseEnvironment(config);
+
+  // Same Bank хранит демо-операции и QA-upsert'ы в памяти. Без пересоздания
+  // контейнера между прогонами накопленные клиентские операции подменяют
+  // исходные 120 демо-операций, и счётчики/пагинация становятся зависимыми
+  // от предыдущего запуска. Полный run/ci всегда стартует с чистого банка.
+  if (config.command === 'run' || config.command === 'ci') {
+    resetSameBankState(config);
+  }
 
   if (
     config.pushTest &&

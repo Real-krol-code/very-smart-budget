@@ -10,6 +10,7 @@ import org.example.finance.BankDtos.BankTransactionDto;
 import org.example.finance.TransactionSyncService.SyncResult;
 import org.example.finance.TransactionSyncService.SyncStatus;
 import org.example.finance.TransactionSyncService.SyncType;
+import org.example.finance.TransactionSyncRepository.ActiveConnection;
 import org.example.finance.TransactionSyncRepository.Connection;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -197,6 +198,28 @@ class TransactionSyncServiceTest {
 
     @Test
     @Story("Синхронизация с Same Bank")
+    @DisplayName("Отклонённая операция при наличии добавленной даёт PARTIAL, а не FAILED")
+    @Severity(SeverityLevel.NORMAL)
+    void validAndRejectedOperationsGivePartial() {
+        BankTransactionDto second = withId("external-2");
+        when(client.fetchPage("external-user", MONTH, null))
+                .thenReturn(new BankPage(List.of(operation, second), null));
+        when(validator.validate(operation, MONTH)).thenReturn(List.of());
+        when(validator.validate(second, MONTH)).thenReturn(List.of("bad amount"));
+        when(importer.importOne(userId, connectionId, operation))
+                .thenReturn(TransactionImportService.Outcome.INSERTED);
+
+        SyncResult result = service.syncManual(userId, connectionId, MONTH).orElseThrow();
+
+        assertEquals(SyncStatus.PARTIAL, result.status());
+        assertEquals(2, result.received());
+        assertEquals(1, result.added());
+        assertEquals(1, result.rejected());
+        verify(repository, never()).markSynced(any(), any());
+    }
+
+    @Test
+    @Story("Синхронизация с Same Bank")
     @DisplayName("Если запуск синхронизации уже идёт, работа не выполняется")
     @Severity(SeverityLevel.NORMAL)
     void returnsEmptyWhenRunAlreadyExists() {
@@ -290,6 +313,26 @@ class TransactionSyncServiceTest {
 
         assertEquals(SyncStatus.COMPLETE, result.status());
         verify(repository).markSynced(connectionId, userId);
+    }
+
+    @Test
+    @Story("Синхронизация с Same Bank")
+    @DisplayName("Планировщик передаёт активное подключение без повторного запроса владельца")
+    @Severity(SeverityLevel.NORMAL)
+    void scheduledSyncAcceptsLoadedActiveConnection() {
+        ActiveConnection active = new ActiveConnection(connectionId, userId, "external-user");
+        when(repository.start(any(), eq(connectionId), eq(userId), eq(MONTH), eq(SyncType.SCHEDULED)))
+                .thenReturn(true);
+        when(client.fetchPage("external-user", MONTH, null))
+                .thenReturn(new BankPage(List.of(operation), null));
+        when(validator.validate(operation, MONTH)).thenReturn(List.of());
+        when(importer.importOne(userId, connectionId, operation))
+                .thenReturn(TransactionImportService.Outcome.INSERTED);
+
+        SyncResult result = service.syncScheduled(active, MONTH).orElseThrow();
+
+        assertEquals(SyncStatus.COMPLETE, result.status());
+        verify(repository, never()).activeConnection(any(), any());
     }
 
     private BankTransactionDto withId(String id) {

@@ -24,6 +24,10 @@ public final class PerfSteps {
     public static HttpRequestActionBuilder login() {
         return http("POST /v1/auth/login")
                 .post("/v1/auth/login")
+                // Each virtual user behaves like a separate client IP. Without
+                // this, the real per-IP login limiter would turn the load test
+                // into a 429 benchmark instead of measuring the application.
+                .header("X-Forwarded-For", session -> forwardedFor(session.userId()))
                 .body(StringBody(session -> JsonBody.go(loginBody(session))))
                 .asJson()
                 .check(status().is(200))
@@ -46,5 +50,10 @@ public final class PerfSteps {
         String login = session.getString("login");
         String password = session.getString("password");
         return "{\"login\":" + JsonBody.quote(login) + ",\"password\":" + JsonBody.quote(password) + "}";
+    }
+
+    static String forwardedFor(long userId) {
+        long value = userId + 1;
+        return "198.18." + ((value / 254) % 254 + 1) + "." + (value % 254 + 1);
     }
 }

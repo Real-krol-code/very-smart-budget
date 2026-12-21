@@ -29,21 +29,29 @@ import java.util.regex.Pattern;
 public final class PerfSettings {
 
     public enum Profile {
-        SMOKE, NORMAL, STRESS, SOAK;
+        SMOKE, NORMAL, STRESS, SOAK, LOAD1000, LOAD5000, LOAD10000;
 
         static Profile parse(String raw) {
-            try {
-                return valueOf(raw.trim().toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException exception) {
-                throw new IllegalArgumentException(
-                        "PERF_PROFILE must be one of smoke, normal, stress, soak; got: " + raw,
-                        exception
+            String value = raw == null ? "" : raw.trim().toLowerCase(Locale.ROOT);
+            return switch (value) {
+                case "smoke" -> SMOKE;
+                case "normal", "load25", "25" -> NORMAL;
+                case "stress", "load100", "100" -> STRESS;
+                case "load1000", "1000" -> LOAD1000;
+                case "load5000", "5000" -> LOAD5000;
+                case "load10000", "10000" -> LOAD10000;
+                case "soak" -> SOAK;
+                default -> throw new IllegalArgumentException(
+                        "PERF_PROFILE must be one of smoke, load25 (alias normal or 25), "
+                                + "load100 (alias stress or 100), load1000, load5000, "
+                                + "load10000, soak; got: " + raw
                 );
-            }
+            };
         }
 
         public boolean heavy() {
-            return this == STRESS || this == SOAK;
+            return this == STRESS || this == SOAK
+                    || this == LOAD1000 || this == LOAD5000 || this == LOAD10000;
         }
 
         String key() {
@@ -124,7 +132,7 @@ public final class PerfSettings {
     }
 
     public int transactionLimit() {
-        return intFromEnvOr("PERF_TRANSACTION_LIMIT", "50", 1, 200);
+        return intFromEnvOr("PERF_TRANSACTION_LIMIT", "50", 1, 100);
     }
 
     public int pageLimit() {
@@ -219,7 +227,9 @@ public final class PerfSettings {
         boolean hasPassword = password != null && !password.isBlank();
         if (file != null && (hasLogin || hasPassword)) {
             throw new IllegalArgumentException(
-                    "Configure either PERF_USERS_FILE or PERF_LOGIN/PERF_PASSWORD, not both"
+                    "Configure either PERF_USERS_FILE or PERF_LOGIN/PERF_PASSWORD, not both. "
+                            + "For a single-account read-only run unset PERF_USERS_FILE; "
+                            + "for a CSV account pool unset PERF_LOGIN and PERF_PASSWORD"
             );
         }
         List<Credential> loaded;
@@ -284,8 +294,8 @@ public final class PerfSettings {
         }
         if (profile.heavy() && !flag("PERF_CONFIRM_NON_PROD")) {
             throw new IllegalArgumentException(
-                    "Profiles stress and soak are heavy. Confirm a dedicated non-production target "
-                            + "with PERF_CONFIRM_NON_PROD=true"
+                    "Heavy profiles (load100/stress/load1000/load5000/load10000/soak) require confirmation. "
+                            + "Confirm a dedicated non-production target with PERF_CONFIRM_NON_PROD=true"
             );
         }
         if (writes && !flag("PERF_ALLOW_WRITES")) {

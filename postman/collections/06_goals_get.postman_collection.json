@@ -32,8 +32,9 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-              "const d=pm.response.json();pm.test(\"Requested goal returned\",function(){pm.expect(d.id).to.eql(pm.environment.get(\"goalId\"));pm.expect(d).to.have.property(\"progressPercent\");});"
+              "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
+              "const d=pm.response.json();",
+              "pm.test('Requested goal matches current GoalView',function(){pm.expect(d.id).to.eql(pm.environment.get('goalId')); ['targetMinor','savedMinor','remainingMinor','progressBasisPoints','remainingMonths','recommendedMonthlyMinor','status'].forEach(k=>pm.expect(d, k).to.have.property(k)); pm.expect(['ACTIVE','ACHIEVED','OVERDUE']).to.include(d.status);});"
             ]
           }
         }

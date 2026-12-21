@@ -219,6 +219,37 @@ class TransactionQueryIntegrationTest extends PostgresIntegrationTest {
         assertFalse(transactionRepository.classify(userId, view, categoryId, UUID.randomUUID()));
     }
 
+    @Test
+    @Story("Фильтрация репозитория операций")
+    @DisplayName("Репозиторий применяет фильтры категории и типа независимо и совместно")
+    @Severity(SeverityLevel.NORMAL)
+    void repositoryFiltersByCategoryAndType() {
+        UUID userId = insertUser(uniqueEmail());
+        UUID connectionId = insertBankConnection(userId, "external-" + UUID.randomUUID());
+        UUID categoryId = insertExpenseCategory("Фильтр-" + UUID.randomUUID());
+        OffsetDateTime occurredAt = OffsetDateTime.now(ZoneOffset.UTC).minusDays(1)
+                .truncatedTo(ChronoUnit.SECONDS);
+        importer.importOne(userId, connectionId,
+                bankOperation("bank-op-filter-" + UUID.randomUUID(), "10.00", occurredAt));
+        Operation transaction = query.list(userId, YearMonth.from(occurredAt), null, 10).items().getFirst();
+        assignment.manual(userId, transaction.id(), categoryId, transaction.version());
+        OffsetDateTime from = occurredAt.minusHours(1);
+        OffsetDateTime to = occurredAt.plusHours(1);
+
+        assertEquals(1, transactionRepository.list(
+                userId, from, to, null, null, null, null, 10).size());
+        assertEquals(1, transactionRepository.list(
+                userId, from, to, categoryId, null, null, null, 10).size());
+        assertEquals(0, transactionRepository.list(
+                userId, from, to, UUID.randomUUID(), null, null, null, 10).size());
+        assertEquals(1, transactionRepository.list(
+                userId, from, to, null, "EXPENSE", null, null, 10).size());
+        assertEquals(0, transactionRepository.list(
+                userId, from, to, null, "INCOME", null, null, 10).size());
+        assertEquals(1, transactionRepository.list(
+                userId, from, to, categoryId, "EXPENSE", null, null, 10).size());
+    }
+
     private static BankTransactionDto bankOperation(String externalId, String amount, OffsetDateTime occurredAt) {
         return new BankTransactionDto(externalId, new BigDecimal(amount), "RUB", "EXPENSE",
                 "Test shop", "5411", "integration test", occurredAt, "POSTED");

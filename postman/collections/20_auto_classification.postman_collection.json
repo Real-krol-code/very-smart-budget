@@ -58,7 +58,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-cls-001\",\n  \"amount\": 120.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Coffee\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-cls coffee\",\n  \"occurredAt\": \"2030-04-05T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -99,7 +99,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-cls-002\",\n  \"amount\": 80.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Fuel Station\",\n  \"mcc\": \"5812\",\n  \"description\": \"qa-cls fuel\",\n  \"occurredAt\": \"2030-04-06T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -140,7 +140,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-cls-003\",\n  \"amount\": 45.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Bookstore\",\n  \"mcc\": \"5942\",\n  \"description\": \"qa-book purchase\",\n  \"occurredAt\": \"2030-04-07T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -181,7 +181,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-cls-004\",\n  \"amount\": 30.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Unknown\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-cls unknown\",\n  \"occurredAt\": \"2030-04-08T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -222,7 +222,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-cls-005\",\n  \"amount\": 70.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Archived Shop\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-cls archived\",\n  \"occurredAt\": \"2030-04-09T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -263,7 +263,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-cls-bad-amount\",\n  \"amount\": -5.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Bad\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-cls bad amount\",\n  \"occurredAt\": \"2030-04-10T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -304,7 +304,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-cls-bad-currency\",\n  \"amount\": 10.00,\n  \"currency\": \"USD\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Bad\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-cls bad currency\",\n  \"occurredAt\": \"2030-04-11T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -352,11 +352,11 @@
               "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
               "const d = pm.response.json();",
               "pm.test('Five valid operations imported, two rejected by validator', function () {",
-              "  pm.expect(d.fetched).to.eql(7);",
-              "  pm.expect(d.inserted).to.eql(5);",
-              "  pm.expect(d.invalid).to.eql(2);",
-              "  pm.expect(d.failed).to.eql(0);",
-              "  pm.expect(d.status).to.eql('PARTIAL_SUCCESS');",
+              "  pm.expect(d.received).to.eql(7);",
+              "  pm.expect(d.added).to.eql(5);",
+              "  pm.expect(d.rejected).to.eql(2);",
+              "  pm.expect(d.unprocessed).to.eql(0);",
+              "  pm.expect(d.status).to.eql('PARTIAL');",
               "});",
               "pm.test('Unavailable category is reported as classification failure', function () { pm.expect(d.classificationFailed).to.eql(1); });"
             ]
@@ -378,7 +378,7 @@
             "value": "Bearer {{token}}"
           }
         ],
-        "url": "{{baseUrl}}/v1/transactions?month={{classificationMonth}}&limit=200"
+        "url": "{{baseUrl}}/v1/transactions?month={{classificationMonth}}&limit=100"
       },
       "event": [
         {
@@ -396,33 +396,31 @@
               "const five = byDescription('qa-cls archived');",
               "pm.test('Five valid operations are stored', function () { [one, two, three, four, five].forEach(t => pm.expect(t).to.exist); });",
               "pm.test('MERCHANT_EQUALS rule assigned QA Groceries', function () {",
-              "  pm.expect(one.categoryId).to.eql(pm.environment.get('classificationGroceriesId'));",
-              "  pm.expect(one.classificationMethod).to.eql('RULE');",
+              "  pm.expect(one.category.id).to.eql(pm.environment.get('classificationGroceriesId'));",
               "  pm.expect(one.version).to.eql(2);",
               "});",
               "pm.test('MCC_EQUALS rule assigned QA Transport', function () {",
-              "  pm.expect(two.categoryId).to.eql(pm.environment.get('classificationTransportId'));",
-              "  pm.expect(two.classificationMethod).to.eql('RULE');",
+              "  pm.expect(two.category.id).to.eql(pm.environment.get('classificationTransportId'));",
+              "  pm.expect(two.version).to.eql(2);",
               "});",
               "pm.test('DESCRIPTION_CONTAINS rule assigned QA Groceries', function () {",
-              "  pm.expect(three.categoryId).to.eql(pm.environment.get('classificationGroceriesId'));",
-              "  pm.expect(three.classificationMethod).to.eql('RULE');",
+              "  pm.expect(three.category.id).to.eql(pm.environment.get('classificationGroceriesId'));",
+              "  pm.expect(three.version).to.eql(2);",
               "});",
               "pm.test('No rule => uncategorized', function () {",
-              "  pm.expect(four.categoryId).to.eql(null);",
-              "  pm.expect(four.classificationMethod).to.eql('NONE');",
+              "  pm.expect(four.category).to.eql(null);",
               "  pm.expect(four.version).to.eql(1);",
               "});",
               "pm.test('Unavailable category => transaction stays uncategorized', function () {",
-              "  pm.expect(five.categoryId).to.eql(null);",
-              "  pm.expect(five.classificationMethod).to.eql('NONE');",
+              "  pm.expect(five.category).to.eql(null);",
+              "  pm.expect(five.version).to.eql(1);",
               "});",
               "pm.test('Invalid operations are not imported', function () {",
               "  pm.expect(d.items.filter(t => (t.description || '').indexOf('qa-cls bad') === 0)).to.be.empty;",
               "});",
               "pm.environment.set('classificationTx4Id', four.id);",
               "pm.environment.set('classificationTx4Version', String(four.version));",
-              "pm.environment.set('classificationTx4Amount', String(four.amount));"
+              "pm.environment.set('classificationTx4Amount', String(four.amountMinor));"
             ]
           }
         }
@@ -493,11 +491,11 @@
               "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
               "const d = pm.response.json();",
               "pm.test('Repeat sync imports nothing and does not classify again', function () {",
-              "  pm.expect(d.inserted).to.eql(0);",
-              "  pm.expect(d.unchanged).to.eql(5);",
+              "  pm.expect(d.added).to.eql(0);",
+              "  pm.expect(d.skipped).to.eql(5);",
               "  pm.expect(d.classificationFailed).to.eql(0);",
-              "  pm.expect(d.invalid).to.eql(2);",
-              "  pm.expect(d.status).to.eql('PARTIAL_SUCCESS');",
+              "  pm.expect(d.rejected).to.eql(2);",
+              "  pm.expect(d.status).to.eql('PARTIAL');",
               "});"
             ]
           }
@@ -569,7 +567,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-cls-004\",\n  \"amount\": 35.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Unknown\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-cls unknown changed\",\n  \"occurredAt\": \"2030-04-08T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -617,9 +615,10 @@
               "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
               "const d = pm.response.json();",
               "pm.test('Changed duplicate is reported, not re-imported', function () {",
-              "  pm.expect(d.inserted).to.eql(0);",
+              "  pm.expect(d.added).to.eql(0);",
               "  pm.expect(d.changedDuplicates).to.eql(1);",
-              "  pm.expect(d.updated).to.eql(0);",
+              "  pm.expect(d.skipped).to.eql(5);",
+              "  pm.expect(d.status).to.eql('PARTIAL');",
               "});"
             ]
           }
@@ -651,9 +650,8 @@
               "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
               "const d = pm.response.json();",
               "pm.test('Manual classification survives repeated processing', function () {",
-              "  pm.expect(d.categoryId).to.eql(pm.environment.get('classificationGroceriesId'));",
-              "  pm.expect(d.classificationMethod).to.eql('MANUAL');",
-              "  pm.expect(Number(d.amount)).to.eql(Number(pm.environment.get('classificationTx4Amount')));",
+              "  pm.expect(d.category.id).to.eql(pm.environment.get('classificationGroceriesId'));",
+              "  pm.expect(Number(d.amountMinor)).to.eql(Number(pm.environment.get('classificationTx4Amount')));",
               "  pm.expect(d.version).to.eql(Number(pm.environment.get('classificationTx4Version')));",
               "  pm.expect(d.description).to.eql('qa-cls unknown');",
               "});"

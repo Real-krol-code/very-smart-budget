@@ -46,22 +46,30 @@ jobs:
       - name: Grant execute permission
         run: chmod +x gradlew
 
-      # `build` → `check` → `jacocoTestCoverageVerification`, поэтому именно здесь
-      # один раз выполняются unit- и integration-тесты всех трёх модулей и
-      # проверяются блокирующие пороги покрытия. Отдельный запуск integrationTest
-      # намеренно отсутствует: иначе те же тесты выполнялись бы дважды.
+      # `build` → `check` → module `jacocoTestCoverageVerification` → aggregate
+      # `jacocoAggregateCoverageVerification`, поэтому именно здесь один раз
+      # выполняются unit- и integration-тесты всех трёх модулей и проверяются
+      # блокирующие пороги 100% по пяти счётчикам в каждом модуле и в aggregate.
+      # Отдельный запуск integrationTest намеренно отсутствует: иначе те же
+      # тесты выполнялись бы дважды.
       # `--continue` нужен, чтобы отчёты остальных модулей формировались даже при
       # падении тестов или проверки покрытия в одном из них.
       - name: Build, run all tests and verify coverage
         run: bash .github/scripts/gradle-retry.sh ./gradlew clean build --continue --console=plain
 
-      # Allure HTML не входит в build. JaCoCo-отчёт уже строится finalizer'ом
-      # после тестов, но шаг выполняется всегда, чтобы артефакты были доступны
-      # и при падении сборки. `-x test -x integrationTest` не даёт повторно
-      # запускать тесты: отчёты пересобираются из уже созданных результатов.
+      # Allure HTML не входит в build. Отдельные unit/integration и combined
+      # JaCoCo-отчёты строятся finalizer'ами, а aggregate-отчёты — отдельными
+      # задачами. Шаг выполняется всегда, чтобы артефакты были доступны и при
+      # падении сборки. `-x test -x integrationTest` не даёт повторно запускать
+      # тесты: отчёты пересобираются из уже созданных execution data.
       - name: Generate JaCoCo and Allure reports
         if: always()
-        run: bash .github/scripts/gradle-retry.sh ./gradlew jacocoTestReport allureReport -x test -x integrationTest --continue --console=plain
+        run: >-
+          bash .github/scripts/gradle-retry.sh ./gradlew
+          jacocoUnitTestReport jacocoIntegrationTestReport jacocoTestReport
+          jacocoAggregateUnitReport jacocoAggregateIntegrationReport
+          jacocoAggregateReport allureReport
+          -x test -x integrationTest --continue --console=plain
 
       - name: Prepare Allure reports for download
         if: always()
@@ -90,12 +98,14 @@ jobs:
           if-no-files-found: error
           retention-days: 14
           path: |
-            backend/build/reports/jacoco/test/html/
-            backend/build/reports/jacoco/test/jacocoTestReport.xml
-            same-bank/build/reports/jacoco/test/html/
-            same-bank/build/reports/jacoco/test/jacocoTestReport.xml
-            same-notification/build/reports/jacoco/test/html/
-            same-notification/build/reports/jacoco/test/jacocoTestReport.xml
+            build/reports/jacoco/aggregate/
+            backend/build/reports/jacoco/unit/
+            backend/build/reports/jacoco/integration/
+            backend/build/reports/jacoco/combined/
+            same-bank/build/reports/jacoco/unit/
+            same-bank/build/reports/jacoco/combined/
+            same-notification/build/reports/jacoco/unit/
+            same-notification/build/reports/jacoco/combined/
 
       - name: Upload Allure reports
         if: always()

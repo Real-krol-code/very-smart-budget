@@ -113,7 +113,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-dash-a\",\n  \"amount\": 100.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"Dash Market A\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-dash-a\",\n  \"occurredAt\": \"2030-01-05T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -154,7 +154,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-dash-b\",\n  \"amount\": 250.50,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"Dash Market B\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-dash-b\",\n  \"occurredAt\": \"2030-01-06T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -195,7 +195,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-dash-c\",\n  \"amount\": 1234.56,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"Dash Fuel C\",\n  \"mcc\": \"5541\",\n  \"description\": \"qa-dash-c\",\n  \"occurredAt\": \"2030-01-07T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -236,7 +236,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-dash-d\",\n  \"amount\": 999.99,\n  \"currency\": \"RUB\",\n  \"type\": \"INCOME\",\n  \"merchantName\": \"Dash Employer\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-dash-d\",\n  \"occurredAt\": \"2030-01-08T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -277,7 +277,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-dash-e\",\n  \"amount\": 75.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"Dash Pending\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-dash-e\",\n  \"occurredAt\": \"2030-01-09T10:00:00Z\",\n  \"status\": \"PENDING\"\n}",
@@ -335,15 +335,15 @@
               "const d = pm.response.json();",
               "pm.test('Sync completed successfully', function () {",
               "  pm.expect(d.runId).to.be.a('string');",
-              "  pm.expect(d.status).to.eql('SUCCESS');",
-              "  pm.expect(d.fetched).to.be.at.least(5);",
-              "  pm.expect(d.inserted).to.be.at.least(5);",
-              "  pm.expect(d.invalid).to.eql(0);",
-              "  pm.expect(d.failed).to.eql(0);",
+              "  pm.expect(d.status).to.eql('COMPLETE');",
+              "  pm.expect(d.received).to.be.at.least(5);",
+              "  pm.expect(d.added).to.be.at.least(5);",
+              "  pm.expect(d.rejected).to.eql(0);",
+              "  pm.expect(d.unprocessed).to.eql(0);",
               "  pm.expect(d.classificationFailed).to.eql(0);",
               "});",
               "pm.environment.set('dashboardSyncRunId', d.runId);",
-              "pm.environment.set('dashboardSyncInserted', String(d.inserted));"
+              "pm.environment.set('dashboardSyncInserted', String(d.added));"
             ]
           }
         }
@@ -363,7 +363,7 @@
             "value": "Bearer {{token}}"
           }
         ],
-        "url": "{{baseUrl}}/v1/transactions?month={{qaMonth}}&limit=200"
+        "url": "{{baseUrl}}/v1/transactions?month={{qaMonth}}&limit=100"
       },
       "event": [
         {
@@ -380,17 +380,17 @@
               "const c = mine.find(t => (t.description || '') === 'qa-dash-c');",
               "const inc = mine.find(t => (t.description || '') === 'qa-dash-d');",
               "const pend = mine.find(t => (t.description || '') === 'qa-dash-e');",
-              "pm.test('Seeded operations have expected DTO values', function () {",
-              "  pm.expect(Number(a.amount)).to.eql(100);",
-              "  pm.expect(Number(b.amount)).to.eql(250.5);",
-              "  pm.expect(Number(c.amount)).to.eql(1234.56);",
-              "  pm.expect(inc.type).to.eql('INCOME');",
-              "  pm.expect(pend.status).to.eql('PENDING');",
-              "  [a, b, c].forEach(t => { pm.expect(t.type).to.eql('EXPENSE'); pm.expect(t.status).to.eql('POSTED'); pm.expect(t.currency).to.eql('RUB'); });",
+              "pm.test('Seeded operations have expected current DTO values', function () {",
+              "  pm.expect(Number(a.amountMinor)).to.eql(10000);",
+              "  pm.expect(Number(b.amountMinor)).to.eql(25050);",
+              "  pm.expect(Number(c.amountMinor)).to.eql(123456);",
+              "  pm.expect(inc.direction).to.eql('CREDIT');",
+              "  [a, b, c, pend].forEach(t => { pm.expect(t.direction).to.eql('DEBIT'); pm.expect(t.currency).to.eql('RUB'); pm.expect(t.category).to.eql(null); });",
               "});",
               "pm.environment.set('dashboardExpenseAId', a.id);",
               "pm.environment.set('dashboardExpenseAVersion', String(a.version));",
-              "pm.environment.set('dashboardExpenseCId', c.id);"
+              "pm.environment.set('dashboardExpenseCId', c.id);",
+              "pm.environment.set('dashboardPendingId', pend.id);"
             ]
           }
         }
@@ -426,6 +426,7 @@
               "pm.test('uncategorizedSpentMinor increased by exactly 158506', function () { pm.expect(Number(d.uncategorizedSpentMinor)).to.eql(baseUncat + 158506); });",
               "pm.test('Income and PENDING expense are excluded', function () {",
               "  pm.expect(Number(d.totalSpentMinor)).not.to.eql(baseTotal + 158506 + 99999 + 7500);",
+              "  pm.expect(d.topExpenses.map(t => t.id)).not.to.include(pm.environment.get('dashboardPendingId'));",
               "});",
               "pm.test('Top expense is the seeded 1234.56 expense', function () {",
               "  pm.expect(d.topExpenses.length).to.be.at.least(1);",

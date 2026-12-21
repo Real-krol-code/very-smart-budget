@@ -213,6 +213,26 @@ class GoalServiceIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    @Story("Расчёт прогресса")
+    @DisplayName("Унаследованная цель без дедлайна остаётся активной и доступной для пополнения")
+    @Severity(SeverityLevel.NORMAL)
+    void handlesLegacyGoalWithoutDeadline() {
+        UUID userId = insertUser(uniqueEmail());
+        GoalView goal = goalService.create(userId, new GoalCreate("Без срока", 10000L, futureDate()), key());
+        jdbc.update("UPDATE savings_goals SET target_date = NULL WHERE id = ?", goal.id());
+
+        GoalView view = goalService.view(userId, goal.id());
+        assertEquals("ACTIVE", view.status());
+        assertEquals(0, view.remainingMonths());
+        assertEquals(10000L, view.recommendedMonthlyMinor());
+
+        var contribution = goalService.contribute(userId, goal.id(), key(),
+                new ContributionCreate(1000L));
+        assertEquals("ACTIVE", contribution.goal().status());
+        assertEquals(1000L, contribution.goal().savedMinor());
+    }
+
+    @Test
     @Story("Идемпотентность создания")
     @DisplayName("Повтор ключа создания возвращает ту же цель, другое тело 409")
     @Severity(SeverityLevel.NORMAL)
@@ -227,6 +247,29 @@ class GoalServiceIntegrationTest extends PostgresIntegrationTest {
         ApiException conflict = assertThrows(ApiException.class,
                 () -> goalService.create(userId, new GoalCreate("Цель", 200000L, futureDate()), k));
         assertEquals(HttpStatus.CONFLICT, conflict.status());
+    }
+
+    @Test
+    @Story("Идемпотентность создания")
+    @DisplayName("Просроченная запись ключа создания вызывает конфликт и не оставляет цель")
+    @Severity(SeverityLevel.NORMAL)
+    void expiredCreateIdempotencyRecordIsNotReplayed() {
+        UUID userId = insertUser(uniqueEmail());
+        String k = key();
+        jdbc.update("""
+                INSERT INTO idempotency_records
+                    (user_id, operation, resource_id, idempotency_key, request_hash,
+                     response_status, response_body, created_at, expires_at)
+                VALUES (?, 'goal.create', 'goals', ?, ?, 201, '{}'::jsonb,
+                        CURRENT_TIMESTAMP - INTERVAL '2 hours',
+                        CURRENT_TIMESTAMP - INTERVAL '1 hour')
+                """, userId, k, "0".repeat(64));
+
+        assertThrows(DataIntegrityViolationException.class,
+                () -> goalService.create(userId, new GoalCreate("Цель", 100000L, futureDate()), k));
+
+        assertEquals(0, jdbc.queryForObject(
+                "SELECT COUNT(*) FROM savings_goals WHERE user_id = ?", Integer.class, userId));
     }
 
     @Test

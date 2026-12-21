@@ -85,6 +85,31 @@ class AuthControllerTest {
 
     @Test
     @Story("HTTP API аутентификации")
+    @DisplayName("Лимит использует первый X-Forwarded-For, а пустой заголовок игнорирует")
+    @Severity(SeverityLevel.NORMAL)
+    void loginUsesForwardedAddressAndIgnoresBlankHeader() {
+        LoginRequest request = new LoginRequest("user@example.com", "password");
+        LoginResponse response = new LoginResponse("token", "Bearer", 900);
+        when(authModule.login(request)).thenReturn(response);
+        when(rateLimiter.tryAcquire(any())).thenReturn(true);
+
+        jakarta.servlet.http.HttpServletRequest forwarded =
+                mock(jakarta.servlet.http.HttpServletRequest.class);
+        when(forwarded.getHeader("X-Forwarded-For")).thenReturn(" 203.0.113.7, 10.0.0.1 ");
+        controller.login(request, forwarded);
+
+        jakarta.servlet.http.HttpServletRequest blank =
+                mock(jakarta.servlet.http.HttpServletRequest.class);
+        when(blank.getHeader("X-Forwarded-For")).thenReturn("   ");
+        when(blank.getRemoteAddr()).thenReturn("192.0.2.5");
+        controller.login(request, blank);
+
+        verify(rateLimiter).tryAcquire("203.0.113.7");
+        verify(rateLimiter).tryAcquire("192.0.2.5");
+    }
+
+    @Test
+    @Story("HTTP API аутентификации")
     @DisplayName("GET /v1/auth/me возвращает идентификатор текущего пользователя без кеширования")
     @Severity(SeverityLevel.CRITICAL)
     void currentUserReturnsActorId() {

@@ -24,7 +24,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-sched-{{schedTag1}}\",\n  \"amount\": 77.77,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Scheduler Shop 1\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-sched-{{schedTag1}}\",\n  \"occurredAt\": \"{{schedOccurredAt}}\",\n  \"status\": \"POSTED\"\n}",
@@ -44,7 +44,7 @@
               "if (pm.environment.get('schedulerTestEnabled') !== 'true') { pm.execution.skipRequest(); }",
               "const now = new Date();",
               "pm.environment.set('schedMonth', now.toISOString().slice(0, 7));",
-              "pm.environment.set('schedOccurredAt', now.toISOString().slice(0, 7) + '-02T12:00:00Z');",
+              "const lastDay = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0, 12, 0, 0)).toISOString(); pm.environment.set('schedOccurredAt', lastDay);",
               "pm.environment.set('schedTag1', pm.variables.replaceIn('{{$guid}}'));"
             ]
           }
@@ -124,7 +124,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1"
+        "url": "{{sameBankBaseUrl}}/v1/clients/{{sameBankClientId}}/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1"
       },
       "event": [
         {
@@ -162,7 +162,7 @@
             "value": "Bearer {{token}}"
           }
         ],
-        "url": "{{baseUrl}}/v1/transactions?month={{schedMonth}}&limit=200"
+        "url": "{{baseUrl}}/v1/transactions?month={{schedMonth}}&limit=100"
       },
       "event": [
         {
@@ -183,11 +183,10 @@
               "const d = pm.response.json();",
               "const marker = d.items.filter(t => t.description === 'qa-sched-' + pm.environment.get('schedTag1'));",
               "pm.test('Scheduler imported the new operation without manual sync', function () { pm.expect(marker).to.have.length(1); });",
-              "pm.test('Imported operation has source BANK and POSTED status', function () {",
-              "  pm.expect(marker[0].source).to.eql('BANK');",
-              "  pm.expect(marker[0].status).to.eql('POSTED');",
+              "pm.test('Imported operation exposes current DTO fields', function () {",
+              "  pm.expect(marker[0].direction).to.eql('DEBIT');",
               "  pm.expect(marker[0].currency).to.eql('RUB');",
-              "  pm.expect(Number(marker[0].amount)).to.eql(77.77);",
+              "  pm.expect(Number(marker[0].amountMinor)).to.eql(7777);",
               "});",
               "pm.environment.set('schedMarker1Id', marker[0].id);"
             ]
@@ -259,7 +258,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1"
+        "url": "{{sameBankBaseUrl}}/v1/clients/{{sameBankClientId}}/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1"
       },
       "event": [
         {
@@ -296,7 +295,7 @@
             "value": "Bearer {{token}}"
           }
         ],
-        "url": "{{baseUrl}}/v1/transactions?month={{schedMonth}}&limit=200"
+        "url": "{{baseUrl}}/v1/transactions?month={{schedMonth}}&limit=100"
       },
       "event": [
         {
@@ -391,7 +390,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-sched-{{schedTag2}}\",\n  \"amount\": 88.88,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Scheduler Shop 2\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-sched-{{schedTag2}}\",\n  \"occurredAt\": \"{{schedOccurredAt}}\",\n  \"status\": \"POSTED\"\n}",
@@ -488,7 +487,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1"
+        "url": "{{sameBankBaseUrl}}/v1/clients/{{sameBankClientId}}/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1"
       },
       "event": [
         {
@@ -525,7 +524,7 @@
             "value": "Bearer {{token}}"
           }
         ],
-        "url": "{{baseUrl}}/v1/transactions?month={{schedMonth}}&limit=200"
+        "url": "{{baseUrl}}/v1/transactions?month={{schedMonth}}&limit=100"
       },
       "event": [
         {
@@ -654,7 +653,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1"
+        "url": "{{sameBankBaseUrl}}/v1/clients/{{sameBankClientId}}/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1"
       },
       "event": [
         {
@@ -691,7 +690,7 @@
             "value": "Bearer {{token}}"
           }
         ],
-        "url": "{{baseUrl}}/v1/transactions?month={{schedMonth}}&limit=200"
+        "url": "{{baseUrl}}/v1/transactions?month={{schedMonth}}&limit=100"
       },
       "event": [
         {
@@ -757,12 +756,11 @@
               "const d = pm.response.json();",
               "pm.test('Imported operation fields are persisted', function () {",
               "  pm.expect(d.id).to.eql(pm.environment.get('schedMarker2Id'));",
-              "  pm.expect(Number(d.amount)).to.eql(88.88);",
+              "  pm.expect(Number(d.amountMinor)).to.eql(8888);",
               "  pm.expect(d.currency).to.eql('RUB');",
-              "  pm.expect(d.type).to.eql('EXPENSE');",
-              "  pm.expect(d.status).to.eql('POSTED');",
-              "  pm.expect(d.source).to.eql('BANK');",
-              "  pm.expect(d.merchantName).to.eql('QA Scheduler Shop 2');",
+              "  pm.expect(d.direction).to.eql('DEBIT');",
+              "  pm.expect(d.merchant).to.eql('QA Scheduler Shop 2');",
+              "  pm.expect(d.category).to.eql(null);",
               "});"
             ]
           }

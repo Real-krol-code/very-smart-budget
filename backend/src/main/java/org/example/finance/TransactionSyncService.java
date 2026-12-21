@@ -176,7 +176,9 @@ public class TransactionSyncService {
         int processed = stats.added + skipped;
 
         SyncStatus status;
-        if (!interrupted && stats.rejected == 0 && stats.unprocessed == 0) {
+        // An unprocessed record always sets interrupted above, so the extra
+        // unprocessed check here was redundant and created an unreachable branch.
+        if (!interrupted && stats.rejected == 0) {
             status = SyncStatus.COMPLETE;
         } else if (processed > 0) {
             status = SyncStatus.PARTIAL;

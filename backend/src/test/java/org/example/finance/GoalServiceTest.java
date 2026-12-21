@@ -75,11 +75,42 @@ class GoalServiceTest {
         assertEquals(HttpStatus.BAD_REQUEST, e.status());
     }
 
+    @Test @DisplayName("Idempotency-Key: null и длина > 128 отклоняются")
+    void invalidKeyValues() {
+        GoalCreate request = new GoalCreate("Ц", 1000L, future());
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ApiException.class,
+                () -> service.create(UUID.randomUUID(), request, null)).status());
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ApiException.class,
+                () -> service.create(UUID.randomUUID(), request, "k".repeat(129))).status());
+    }
+
+    @Test @DisplayName("Создание: null-тело и null-имя отклоняются как 400")
+    void nullCreateBodyAndName() {
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ApiException.class,
+                () -> service.create(UUID.randomUUID(), null, "key")).status());
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ApiException.class,
+                () -> service.create(UUID.randomUUID(), new GoalCreate(null, 1000L, future()), "key")).status());
+    }
+
     @Test @DisplayName("Пополнение: сумма null/0 -> 400")
     void badContribution() {
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ApiException.class,
                 () -> service.contribute(UUID.randomUUID(), UUID.randomUUID(), "key", new ContributionCreate(null))).status());
         assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ApiException.class,
                 () -> service.contribute(UUID.randomUUID(), UUID.randomUUID(), "key", new ContributionCreate(0L))).status());
+    }
+
+    @Test @DisplayName("Пополнение: null-тело -> 400, ключ обязателен")
+    void nullContributionBodyAndMissingKey() {
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ApiException.class,
+                () -> service.contribute(UUID.randomUUID(), UUID.randomUUID(), "key", null)).status());
+        assertEquals(HttpStatus.BAD_REQUEST, assertThrows(ApiException.class,
+                () -> service.contribute(UUID.randomUUID(), UUID.randomUUID(), null,
+                        new ContributionCreate(100L))).status());
+    }
+
+    @Test @DisplayName("Ошибка сериализации идемпотентного ответа оборачивается в IllegalStateException")
+    void wrapsJsonSerializationFailure() {
+        assertThrows(IllegalStateException.class, () -> service.writeJson(new Object()));
     }
 }

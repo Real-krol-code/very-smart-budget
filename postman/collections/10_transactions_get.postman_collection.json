@@ -32,9 +32,10 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
-              "const d=pm.response.json();pm.test(\"Transaction shape\",function(){pm.expect(d.id).to.eql(pm.environment.get(\"transactionId\"));pm.expect(d.version).to.be.a(\"number\");pm.expect(d).to.have.property(\"occurredAt\");pm.expect(d).to.have.property(\"amount\");});",
-              "pm.environment.set(\"transactionVersion\",String(d.version));pm.environment.set(\"transactionCategoryId\",d.categoryId || \"\");"
+              "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
+              "const d=pm.response.json();",
+              "pm.test('Transaction shape',function(){pm.expect(d.id).to.eql(pm.environment.get('transactionId'));pm.expect(d.version).to.be.a('number');pm.expect(d).to.have.property('occurredAt');pm.expect(d.amountMinor).to.be.a('number').and.at.least(1);pm.expect(d).to.have.property('direction');pm.expect(d).to.have.property('category');pm.expect(d).to.have.property('description');pm.expect(d).not.to.have.property('amount');});",
+              "pm.environment.set('transactionVersion',String(d.version));pm.environment.set('transactionCategoryId',d.category?d.category.id:'');"
             ]
           }
         }

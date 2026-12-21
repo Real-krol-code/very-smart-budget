@@ -41,7 +41,10 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});const d=pm.response.json();pm.test(\"Sync successful\",function(){pm.expect(d.runId).to.be.a(\"string\");pm.expect(d.status).to.eql(\"SUCCESS\");[\"fetched\",\"inserted\",\"updated\",\"unchanged\",\"changedDuplicates\",\"invalid\",\"failed\"].forEach(k=>pm.expect(d[k]).to.be.a(\"number\").and.at.least(0));});pm.environment.set(\"syncRunId\",d.runId);"
+              "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
+              "const d=pm.response.json();",
+              "pm.test(\"Sync successful\",function(){pm.expect(d.runId).to.be.a(\"string\");pm.expect(d.status).to.eql(\"COMPLETE\");[\"received\",\"added\",\"skipped\",\"rejected\",\"unprocessed\",\"changedDuplicates\",\"classificationFailed\"].forEach(k=>pm.expect(d[k]).to.be.a(\"number\").and.at.least(0));});",
+              "pm.environment.set(\"syncRunId\",d.runId);"
             ]
           }
         }
@@ -155,7 +158,10 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 200 after completed run\",function(){pm.response.to.have.status(200);});const d=pm.response.json();pm.test(\"A new completed run is returned\",function(){pm.expect(d.runId).to.be.a(\"string\");pm.expect(d.status).to.eql(\"SUCCESS\");pm.expect(d.runId).not.to.eql(pm.environment.get(\"syncRunId\"));});pm.test(\"Seed records are deduplicated\",function(){pm.expect(d.unchanged).to.be.at.least(120);});"
+              "pm.test(\"HTTP 200 after completed run\",function(){pm.response.to.have.status(200);});",
+              "const d=pm.response.json();",
+              "pm.test(\"A new completed run is returned\",function(){pm.expect(d.runId).to.be.a(\"string\");pm.expect(d.status).to.eql(\"COMPLETE\");pm.expect(d.runId).not.to.eql(pm.environment.get(\"syncRunId\"));});",
+              "pm.test(\"Seed records are deduplicated\",function(){pm.expect(d.received).to.be.at.least(120);pm.expect(d.added).to.eql(0);pm.expect(d.skipped).to.be.at.least(120);pm.expect(d.rejected).to.eql(0);});"
             ]
           }
         }
@@ -189,7 +195,7 @@
               "const t = d.items[0];",
               "pm.environment.set('syncGuardTransactionId', t.id);",
               "pm.environment.set('syncGuardVersion', String(t.version));",
-              "pm.environment.set('syncGuardCategoryId', t.categoryId || '');"
+              "pm.environment.set('syncGuardCategoryId', t.category ? t.category.id : '');"
             ]
           }
         }
@@ -263,16 +269,13 @@
               "pm.test('External API error is recorded as FAILED without inserts', function () {",
               "  pm.expect(d.runId).to.be.a('string');",
               "  pm.expect(d.status).to.eql('FAILED');",
-              "  pm.expect(d.fetched).to.eql(0);",
-              "  pm.expect(d.inserted).to.eql(0);",
-              "  pm.expect(d.failed).to.eql(0);",
+              "  pm.expect(d.received).to.eql(0);",
+              "  pm.expect(d.added).to.eql(0);",
+              "  pm.expect(d.rejected).to.eql(0);",
+              "  pm.expect(d.unprocessed).to.eql(0);",
               "});",
               "pm.environment.set('syncFailedRunId', d.runId);",
-              "pm.sendRequest({",
-              "  url: pm.environment.get('sameBankBaseUrl') + '/test/faults',",
-              "  method: 'DELETE',",
-              "  header: { 'X-Service-Token': pm.environment.get('sameBankToken') }",
-              "}, function () {});"
+              "pm.sendRequest({ url: pm.environment.get('sameBankBaseUrl') + '/test/faults', method: 'DELETE', header: { 'X-Service-Token': pm.environment.get('sameBankToken') } }, function () {});"
             ]
           }
         }
@@ -333,7 +336,7 @@
               "pm.test('Version and category are unchanged after failed sync', function () {",
               "  pm.expect(d.id).to.eql(pm.environment.get('syncGuardTransactionId'));",
               "  pm.expect(d.version).to.eql(Number(pm.environment.get('syncGuardVersion')));",
-              "  pm.expect(d.categoryId || '').to.eql(pm.environment.get('syncGuardCategoryId'));",
+              "  pm.expect(d.category ? d.category.id : '').to.eql(pm.environment.get('syncGuardCategoryId'));",
               "});"
             ]
           }
@@ -365,11 +368,12 @@
               "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
               "const d = pm.response.json();",
               "pm.test('Sync recovers and deduplicates demo operations', function () {",
-              "  pm.expect(d.status).to.eql('SUCCESS');",
-              "  pm.expect(d.fetched).to.be.at.least(120);",
-              "  pm.expect(d.inserted).to.eql(0);",
-              "  pm.expect(d.unchanged).to.be.at.least(120);",
-              "  pm.expect(d.failed).to.eql(0);",
+              "  pm.expect(d.status).to.eql('COMPLETE');",
+              "  pm.expect(d.received).to.be.at.least(120);",
+              "  pm.expect(d.added).to.eql(0);",
+              "  pm.expect(d.skipped).to.be.at.least(120);",
+              "  pm.expect(d.rejected).to.eql(0);",
+              "  pm.expect(d.unprocessed).to.eql(0);",
               "});"
             ]
           }
@@ -410,11 +414,11 @@
               "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
               "const d = pm.response.json();",
               "pm.test('Partial success: 3 valid processed, 4 invalid rejected', function () {",
-              "  pm.expect(d.status).to.eql('PARTIAL_SUCCESS');",
-              "  pm.expect(d.fetched).to.eql(7);",
-              "  pm.expect(d.invalid).to.eql(4);",
-              "  pm.expect(d.failed).to.eql(0);",
-              "  pm.expect(Number(d.inserted) + Number(d.unchanged)).to.eql(3);",
+              "  pm.expect(d.status).to.eql('PARTIAL');",
+              "  pm.expect(d.received).to.eql(7);",
+              "  pm.expect(d.rejected).to.eql(4);",
+              "  pm.expect(d.unprocessed).to.eql(0);",
+              "  pm.expect(Number(d.added) + Number(d.skipped)).to.eql(3);",
               "});",
               "pm.environment.set('partialRunId', d.runId);"
             ]
@@ -448,7 +452,7 @@
               "const d = pm.response.json();",
               "pm.test('Guard transaction is still intact', function () {",
               "  pm.expect(d.version).to.eql(Number(pm.environment.get('syncGuardVersion')));",
-              "  pm.expect(d.categoryId || '').to.eql(pm.environment.get('syncGuardCategoryId'));",
+              "  pm.expect(d.category ? d.category.id : '').to.eql(pm.environment.get('syncGuardCategoryId'));",
               "});"
             ]
           }
@@ -480,11 +484,11 @@
               "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
               "const d = pm.response.json();",
               "pm.test('Repeated partial sync does not duplicate valid records', function () {",
-              "  pm.expect(d.status).to.eql('PARTIAL_SUCCESS');",
-              "  pm.expect(d.fetched).to.eql(7);",
-              "  pm.expect(d.invalid).to.eql(4);",
-              "  pm.expect(d.unchanged).to.eql(3);",
-              "  pm.expect(d.inserted).to.eql(0);",
+              "  pm.expect(d.status).to.eql('PARTIAL');",
+              "  pm.expect(d.received).to.eql(7);",
+              "  pm.expect(d.rejected).to.eql(4);",
+              "  pm.expect(d.skipped).to.eql(3);",
+              "  pm.expect(d.added).to.eql(0);",
               "  pm.expect(d.changedDuplicates).to.eql(0);",
               "  pm.expect(d.runId).not.to.eql(pm.environment.get('partialRunId'));",
               "});"

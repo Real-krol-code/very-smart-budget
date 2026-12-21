@@ -47,6 +47,7 @@ class TransactionSyncRepositoryIntegrationTest extends PostgresIntegrationTest {
         assertFalse(ids.contains(withoutExternalUser));
         assertFalse(ids.contains(inactive));
         assertFalse(ids.contains(otherProvider));
+        assertTrue(repository.activeConnectionIds().contains(active));
     }
 
     @Test

@@ -68,7 +68,9 @@ class BankController {
 
     @PostMapping("/test/clients/{clientId}/users/{externalUserId}/transactions")
     void upsert(@PathVariable String clientId, @PathVariable String externalUserId, @RequestBody BankTransaction t) {
-        store.upsert(clientId + ":" + externalUserId, t);
+        String scoped = clientId + ":" + externalUserId;
+        store.seedScopedUser(scoped, externalUserId);
+        store.upsert(scoped, t);
     }
 
     /** QA-only управление сбоями (HTTP 500 / задержка). Защищён X-Service-Token. */

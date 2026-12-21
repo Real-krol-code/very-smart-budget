@@ -256,11 +256,11 @@ function sqlChecklist() {
     {
       id: 'SQL-01',
       title: 'Flyway-миграции применены',
-        purpose: 'Схема БД соответствует ветке (V1–V12), иначе API-тесты бессмысленны.',
+        purpose: 'Схема БД соответствует ветке (V1–V13), иначе API-тесты бессмысленны.',
       statement: `SELECT installed_rank, version, description, success
 FROM flyway_schema_history
 ORDER BY installed_rank;`,
-        verify: 'Все миграции V1…V12 имеют success = true.',
+        verify: 'Все миграции V1…V13 имеют success = true.',
       blocking: 'да',
     },
     {

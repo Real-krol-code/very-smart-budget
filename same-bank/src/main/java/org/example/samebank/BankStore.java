@@ -36,6 +36,17 @@ public class BankStore {
 
     public boolean hasUser(String userId) { return byUser.containsKey(userId); }
 
+    /**
+     * A client-scoped QA write must not hide the legacy demo baseline for that
+     * external user. The first write copies the unscoped seed into the client
+     * namespace; later writes keep using that namespace and stay isolated from
+     * other clients.
+     */
+    void seedScopedUser(String scopedUserId, String externalUserId) {
+        byUser.computeIfAbsent(scopedUserId, key ->
+                new ArrayList<>(byUser.getOrDefault(externalUserId, List.of())));
+    }
+
     public void upsert(String userId, BankTransaction t) {
         byUser.compute(userId, (k, list) -> {
             var copy = list == null ? new ArrayList<BankTransaction>() : new ArrayList<>(list);

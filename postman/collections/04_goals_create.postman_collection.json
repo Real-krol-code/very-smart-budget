@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "3de37dc6-f82b-555e-96bd-034d3b4dae94",
     "name": "04 — POST /v1/goals",
-    "description": "Создание цели и проверки валидности полей. Положительный запрос первым сохраняет goalId в окружение.",
+    "description": "Создание цели по текущему GoalCreate (name/targetMinor/deadline), обязательный Idempotency-Key, валидация схемы и бизнес-правила, повтор и конфликт ключа.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -22,12 +22,16 @@
           {
             "key": "Authorization",
             "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{goalCreateKey}}"
           }
         ],
         "url": "{{baseUrl}}/v1/goals",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"name\": \"QA накопительная цель\",\n  \"description\": \"Тестовая цель для Postman\",\n  \"targetAmount\": 100000,\n  \"currency\": \"RUB\",\n  \"targetDate\": \"2030-12-31\"\n}",
+          "raw": "{\n  \"name\": \"QA накопительная цель\",\n  \"targetMinor\": 100000,\n  \"deadline\": \"2030-12-31\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -37,29 +41,179 @@
       },
       "event": [
         {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('goalCreateKey', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 201 Created\", function () { pm.response.to.have.status(201); });",
+              "pm.test('HTTP 201 Created', function () { pm.response.to.have.status(201); });",
               "const goal = pm.response.json();",
-              "pm.test(\"Goal response has required fields\", function () {",
-              "  pm.expect(goal).to.have.property(\"id\");",
-              "  pm.expect(goal.name).to.eql(\"QA накопительная цель\");",
-              "  pm.expect(goal.status).to.eql(\"ACTIVE\");",
-              "  pm.expect(Number(goal.targetAmount)).to.be.above(0);",
-              "  pm.expect(goal).to.have.property(\"savedAmount\");",
-              "  pm.expect(goal).to.have.property(\"remainingAmount\");",
-              "  pm.expect(goal).to.have.property(\"progressPercent\");",
+              "pm.test('Goal response matches current GoalView', function () {",
+              "  ['id','name','currency','targetMinor','savedMinor','remainingMinor','progressBasisPoints','deadline','remainingMonths','recommendedMonthlyMinor','status'].forEach(k => pm.expect(goal, k).to.have.property(k));",
+              "  pm.expect(goal.id).to.be.a('string').and.not.empty;",
+              "  pm.expect(goal.name).to.eql('QA накопительная цель');",
+              "  pm.expect(goal.currency).to.eql('RUB');",
+              "  pm.expect(goal.targetMinor).to.eql(100000);",
+              "  pm.expect(goal.savedMinor).to.eql(0);",
+              "  pm.expect(goal.remainingMinor).to.eql(100000);",
+              "  pm.expect(goal.progressBasisPoints).to.eql(0);",
+              "  pm.expect(goal.deadline).to.eql('2030-12-31');",
+              "  pm.expect(goal.status).to.eql('ACTIVE');",
               "});",
-              "if (goal.id) pm.environment.set(\"goalId\", goal.id);"
+              "if (goal.id) pm.environment.set('goalId', goal.id);"
             ]
           }
         }
       ]
     },
     {
-      "name": "02 — Нулевая сумма",
+      "name": "02 — Нулевая targetMinor",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Invalid amount\",\n  \"targetMinor\": 0,\n  \"deadline\": \"2030-12-31\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+              "pm.test('Schema error identifies targetMinor', function () { const d=pm.response.json(); pm.expect(d.code).to.eql('INVALID_REQUEST'); pm.expect(d.details.some(x => x.field === 'targetMinor')).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Пропущен deadline",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"No deadline\",\n  \"targetMinor\": 1000\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+              "pm.test('INVALID_REQUEST', function () { pm.expect(pm.response.json().code).to.eql('INVALID_REQUEST'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Прошедший deadline",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Past date\",\n  \"targetMinor\": 1000,\n  \"deadline\": \"2020-01-01\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 422', function () { pm.response.to.have.status(422); });",
+              "pm.test('DEADLINE_IN_PAST', function () { const d=pm.response.json(); pm.expect(d.code).to.eql('VALIDATION_FAILED'); pm.expect(d.details.some(x => x.reason === 'DEADLINE_IN_PAST')).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Без Idempotency-Key",
       "request": {
         "method": "POST",
         "header": [
@@ -79,7 +233,7 @@
         "url": "{{baseUrl}}/v1/goals",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"name\": \"Invalid amount\",\n  \"targetAmount\": 0,\n  \"currency\": \"RUB\",\n  \"targetDate\": \"2030-12-31\"\n}",
+          "raw": "{\n  \"name\": \"No key\",\n  \"targetMinor\": 1000,\n  \"deadline\": \"2030-12-31\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -93,14 +247,14 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });"
             ]
           }
         }
       ]
     },
     {
-      "name": "03 — Некорректная валюта",
+      "name": "06 — Повтор с тем же ключом",
       "request": {
         "method": "POST",
         "header": [
@@ -115,12 +269,16 @@
           {
             "key": "Authorization",
             "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{goalCreateKey}}"
           }
         ],
         "url": "{{baseUrl}}/v1/goals",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"name\": \"Invalid currency\",\n  \"targetAmount\": 1000,\n  \"currency\": \"RUB1\",\n  \"targetDate\": \"2030-12-31\"\n}",
+          "raw": "{\n  \"name\": \"QA накопительная цель\",\n  \"targetMinor\": 100000,\n  \"deadline\": \"2030-12-31\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -134,14 +292,15 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+              "pm.test('HTTP 201 on replay', function () { pm.response.to.have.status(201); });",
+              "pm.test('Replay returns the original goal id', function () { pm.expect(pm.response.json().id).to.eql(pm.environment.get('goalId')); });"
             ]
           }
         }
       ]
     },
     {
-      "name": "04 — Прошедшая targetDate",
+      "name": "07 — Тот же ключ с другим телом",
       "request": {
         "method": "POST",
         "header": [
@@ -156,12 +315,16 @@
           {
             "key": "Authorization",
             "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{goalCreateKey}}"
           }
         ],
         "url": "{{baseUrl}}/v1/goals",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"name\": \"Past date\",\n  \"targetAmount\": 1000,\n  \"currency\": \"RUB\",\n  \"targetDate\": \"2020-01-01\"\n}",
+          "raw": "{\n  \"name\": \"QA накопительная цель\",\n  \"targetMinor\": 200000,\n  \"deadline\": \"2030-12-31\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -175,7 +338,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+              "pm.test('HTTP 409', function () { pm.response.to.have.status(409); });",
+              "pm.test('CONFLICT', function () { pm.expect(pm.response.json().code).to.eql('CONFLICT'); });"
             ]
           }
         }

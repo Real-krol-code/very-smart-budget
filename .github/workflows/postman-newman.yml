@@ -46,6 +46,10 @@ jobs:
         working-directory: postman
         run: npm run check:collections
 
+      - name: Check Postman environment configuration
+        working-directory: postman
+        run: npm run check:environment
+
       - name: Prepare .env from .env.example
         run: |
           cp .env.example .env
@@ -55,7 +59,9 @@ jobs:
           docker compose config --quiet
 
       - name: Build and start the stack
-        run: docker compose up -d --build --wait --wait-timeout 420 postgres same-bank same-notification backend
+        run: |
+          docker compose build --pull postgres same-bank same-notification backend
+          docker compose up -d --wait --wait-timeout 420 postgres same-bank same-notification backend
 
       - name: Show stack state
         run: docker compose ps

@@ -47,4 +47,14 @@ class ServiceTokenFilterTest {
     @Test void openPathsNeedNoToken() throws Exception {
         assertEquals(200, status("/actuator/health", null));
     }
+
+    @Test void swaggerAndDocsPathsNeedNoToken() throws Exception {
+        assertEquals(200, status("/swagger-ui/index.html", null));
+        assertEquals(200, status("/v3/api-docs", null));
+        assertEquals(200, status("/actuator/info", null));
+    }
+
+    @Test void authenticatedNonClientPathPasses() throws Exception {
+        assertEquals(200, status("/v1/public", "tok-backend"));
+    }
 }

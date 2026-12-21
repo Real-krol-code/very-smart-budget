@@ -196,8 +196,8 @@ JWT имеет время жизни из `JWT_EXPIRATION_SECONDS`. Если т�
 | 12 | `12 — POST /v1/budgets` | две категории; сохраняет `budgetId`, `budgetVersion` |
 | 13 | `13 — GET /v1/budgets/{budgetId}` | `budgetId` |
 | 14 | `14 — PUT /v1/budgets/{budgetId}` | `budgetId`, `budgetVersion` |
-| 15 | `15 — GET Same Bank /v1/users/{externalUserId}/transactions` | Same Bank доступен |
-| 16 | `16 — POST Same Bank /test/users/{externalUserId}/transactions` | Same Bank доступен |
+| 15 | `15 — GET Same Bank /v1/clients/{clientId}/users/{externalUserId}/transactions` | Same Bank доступен, `sameBankClientId` задан |
+| 16 | `16 — POST Same Bank /test/clients/{clientId}/users/{externalUserId}/transactions` | Same Bank доступен, `sameBankClientId` задан |
 | 17 | `17 — GET /v1/dashboard` | выделенный месяц `2030-01` из `03_prepare_scenarios.sql` |
 | 18 | `18 — GET /v1/notifications` | фикстуры уведомлений `2030-02`, второй пользователь |
 | 19 | `19 — Уведомления при достижении лимитов бюджета` | бюджет и операции `2030-03` |
@@ -206,8 +206,8 @@ JWT имеет время жизни из `JWT_EXPIRATION_SECONDS`. Если т�
 | 22 | `22 — Same Notification Service (push)` | `same-notification` в compose, `--push-test` (qa-run сам сбрасывает сервис) |
 | 23 | `23 — Планировщик синхронизации` | `--scheduler-test` (qa-run сам включает `SYNC_CRON=*/10` на время коллекции 23) |
 
-Коллекция 07 завершает цель и переводит её в `COMPLETED`. Перед повторным прогоном создайте новую цель
-(повторно выполните 04) и используйте новый `goalId`.
+Коллекция 07 завершает цель и переводит её в `ACHIEVED`. Перед повторным прогоном создайте новую цель
+(повторно выполните 04) и используйте новый `goalId`; проще запускать полный `qa-run run --reset`.
 
 Коллекция 12 создаёт бюджет на текущий месяц. Повторный запуск требует удалить предыдущий QA-бюджет
 через SQL из `02_TEST_DATA_SETUP.md` (или выполнить автоматический сброс, см. ниже).

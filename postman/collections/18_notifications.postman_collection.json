@@ -18,6 +18,10 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "X-Forwarded-For",
+            "value": "qa-{{$guid}}"
           }
         ],
         "url": "{{baseUrl}}/v1/auth/login",

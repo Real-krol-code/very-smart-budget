@@ -1,490 +1,100 @@
-# Стратегия тестирования приложения Finance App
+# Стратегия тестирования very-smart-budget
 
-> **Актуализировано:** 15.12.2026.
-> **Объект:** бэкенд Finance App, Same Bank (эмулятор) и Same Notification Service; ветка `feature/notif-test`.
-> **Статус документа:** рабочая стратегия текущего этапа MVP; учитывает реализованные модули уведомлений, дашборда, истории и классификации.
+> **Актуализировано:** 21.12.2026, ветка `develop` (рабочее дерево после QA-актуализации).
+> **Объект:** три исполняемых Java-модуля — `backend`, `same-bank`, `same-notification` — и отдельный нагрузочный модуль `performance-tests`.
 
-## 0. Снимок состояния на 15.12.2026
+## 1. Источники истины
 
-| Параметр | Факт | Подтверждение |
+| Область | Источник | Примечание |
 |---|---|---|
-| Реализованные модули | Auth (JWT), Budget + категории (чтение категорий), Goal (создание/список/чтение/пополнение), Transaction (импорт, чтение, ручная категоризация), Sync (ручной запуск + планировщик), Dashboard, Notification API + пороги + `PushWorker`, History API, автоклассификация | `backend/src/main/java` |
-| Внешние сервисы | Same Bank (эмулятор + QA-инъекция сбоев `/test/faults`), Same Notification Service (`POST /v1/push-notifications`, `GET /test/delivered`) | `same-bank/`, `same-notification/`, `postman/` |
-| Не реализовано / вне MVP | CRUD категорий, копирование бюджета, изменение/удаление цели, CRUD правил классификации, `audit_events`/`import_runs` в коде, rate limiting для логина | Сравнение OpenAPI и контроллеров |
-| Java-тесты | **275**: 173 backend unit + 63 backend integration (Testcontainers) + 29 same-bank + 10 same-notification; 0 падений (15.12.2026) | `backend/build/test-results`, `same-bank/build/test-results`, `same-notification/build/test-results` |
-| Покрытие JaCoCo | backend: instruction **100%** (7777/7777), branch **100%** (514/514), line **100%** (1416/1416), method **100%** (336/336), class **100%** (111/111); same-bank: instruction **100%** (823/823), branch **100%** (72/72), line **100%** (132/132), method **100%** (30/30), class **100%** (10/10); same-notification: instruction **100%** (156/156), branch **100%** (12/12), line **100%** (25/25), method **100%** (9/9), class **100%** (5/5); итого по трём модулям **100%** по всем пяти счётчикам. Backend считается по объединённым `test.exec` + `integrationTest.exec` | `build/reports/jacoco/test/jacocoTestReport.xml` |
-| Пороги покрытия | Единые блокирующие пороги для всех трёх модулей: instruction, branch, line, method, class — **не ниже 80%**, `failOnViolation = true`; `check` зависит от `jacocoTestCoverageVerification`, поэтому `clean build` падает при нарушении. Backend: `jacocoTestReport` объединяет `test.exec` и `integrationTest.exec`; CI (`clean build`) запускает unit- и integration-тесты по одному разу | `backend/build.gradle`, `same-bank/build.gradle`, `same-notification/build.gradle` |
-| Postman | **24** коллекции, **228** запросов, **426** проверок, 0 падений при полном прогоне `run --reset --push-test --scheduler-test` (15.12.2026) | `postman/reports/ci`, `QA art/Postman_Checklist.md` |
-| БД | Flyway **V1–V12**, 12 успешных миграций, 20 прикладных таблиц; партиции + DEFAULT; `notification_recipients`, `saved_amount` целей | `FlywayMigrationIntegrationTest`, psql 15.12.2026 |
-| CI | 3 workflow: `CI` (unit/integration/JaCoCo/Allure), `DB migration check`, `Postman E2E (newman)`; Postman-прогон теперь включает все 24 коллекции | `.github/workflows` |
-| Контракт | OpenAPI 3.1, `contracts.md`; Same Bank и Same Notification Service имеют отдельные спецификации | `docs/api` |
-| Расхождения контракта и кода | **18** пунктов: 4 закрыты (8–11), 2 частично (5, 6), 10 открыты (1–4, 7, 12–14, 17, 18), 2 — не расхождения (15, 16) | `QA art/Contract-Code-Discrepancies.md` |
-| QA-кейсы | 56 кейсов: 39 ✅, 11 🟡, 6 ⛔ | `QA art/Test-Cases.md` |
+| Client API | [api-contract/openapi.yaml](../api-contract/openapi.yaml) | Основная спецификация. `docs/api` **вне зоны текущей работы и не изменялась по указанию пользователя**; находящиеся там старые копии могут расходиться с кодом |
+| Внутренние правила и повторы | [docs/api/contracts.md](../docs/api/contracts.md) | Обновлён вместе с контрактом Client API |
+| Same Bank | `same-bank/src/main` | Фактические маршруты `/v1/clients/{clientId}/...`, `X-Service-Token`, `amount/type/merchantName`; подтверждение — Java-тесты и PM-15/16/23. `docs/api` не изменялась |
+| Same Notification Service | `same-notification/src/main` | Фактические 202/400/401/503, необязательный Idempotency-Key, `/test/delivered`; подтверждение — тесты и PM-22. `docs/api` не изменялась |
+| Реализация | `backend/src/main`, `same-bank/src/main`, `same-notification/src/main` | Контроллеры, DTO, сервисы, репозитории, Flyway V1–V13 |
+| Автотесты | `backend/src/test`, `same-bank/src/test`, `same-notification/src/test`, `performance-tests/src/test` | JUnit 5/6, Testcontainers, MockMvc, Mockito, Allure |
 
-**Что учтено при актуализации:** реализация Notification API/worker и Same Notification Service, дашборда, API истории и классификатора; 24 Postman-коллекции и автоматическое управление окружением qa-run (сброс same-notification, переключение `SYNC_CRON` для коллекции 23); миграции V11–V12; расширение Java-тестов до 275 (173 unit backend + 63 integration backend + 29 same-bank + 10 same-notification), фактическое покрытие 100% по всем пяти счётчикам во всех трёх модулях, единые блокирующие пороги 80% и публикация отчётов same-notification в CI, Allure-аннотации во всех тестах.
+**Основной OpenAPI — `api-contract/openapi.yaml`.** Он раздаётся контейнером `api-contract` и проверен фактическим кодом/тестами. Каталог `docs/api` по прямому указанию пользователя не входит в зону работы и оставлен без изменений; его устаревшие копии не должны использоваться как источник истины.
 
----
+## 2. Фактический объём и результаты на 21.12.2026
 
-## 1. Введение и цели тестирования
-
-### 1.1. Продукт
-
-«Finance App» — система управления личным бюджетом. Пользователь задаёт доход и распределение по категориям, импортирует операции из имитируемого банка, классифицирует их, видит «факт vs план» на дашборде, получает уведомления при 80% и 100% лимита и ведёт цели накопления с рекомендуемым взносом. Push-доставка выполняется через отдельный Same Notification Service; банк и сервис уведомлений представлены в репозитории как Spring Boot-приложения для локального и CI-стенда.
-
-### 1.2. Цель тестирования
-
-Подтвердить, что бэкенд корректно и воспроизводимо выполняет финансовые операции: не теряет, не дублирует и не искажает денежные данные, корректно считает лимиты и пороги, соблюдает идемпотентность и оптимистическую блокировку, изолирует данные пользователей и соответствует согласованному контракту. Отдельная цель текущего этапа — **зафиксировать и локализовать оставшиеся расхождения контракта и реализации** до приёмки.
-
-### 1.3. Источники
-
-| ID | Артефакт | Что использовано |
-|---|---|---|
-| SRC-01 | «Умный бюджет-540844656.doc» | Функциональный объём, критерии приёмки |
-| SRC-02 | Доска системного дизайна | Компонентная схема: API Layer, Auth, Transaction, Processor, Goal, Notification, PostgreSQL, JWT, Spring Boot, монолит + Same Notification Service |
-| SRC-03 | Доска системного аналитика | US-01…US-12; UC-01…UC-16 в текущей редакции контракта |
-| SRC-04 | `QA art/Test-Cases.md` | **56** кейсов (BUD, DSH, ALR, TRGT, CLS) с актуализированной применимостью |
-| SRC-05 | `docs/api/contracts.md`, `client-api.openapi.yaml`, `same-bank.openapi.yaml`, `same-notification.openapi.yaml` | Целевой контракт: схемы, коды, правила обработки и повтора |
-| SRC-06 | `postman/` | **24** коллекции, **228** запросов, **426** проверок, SQL-наборы данных, оркестратор newman, QA-заглушка push |
-| SRC-07 | `backend/src/main`, `same-bank/src/main`, `same-notification/src/main` | Фактическая реализация, контроллеры, сервисы, QA-endpoint'ы |
-| SRC-08 | `backend/src/main/resources/db/migration` | Миграции V1–V12, ограничения, партиции, триггеры |
-| SRC-09 | `backend/src/test`, `same-bank/src/test`, `same-notification/src/test`, `build.gradle` | **275** Java-тестов, JaCoCo, Testcontainers, Allure, Mockito |
-| SRC-10 | `.github/workflows` | `CI`, `DB migration check`, `Postman E2E (newman)` |
-
-### 1.4. Границы тестирования
-
-Объект — бэкенд и два вспомогательных сервиса: REST API, доменная логика, PostgreSQL, планировщик, интеграции с Same Bank и Same Notification Service, контракт и тестовые данные. Фронтенд и мобильные приложения — потребители API; их реализация не тестируется.
-
-**В области**
-
-| Объект | Статус на 15.12.2026 | Что проверяем |
-|---|---|---|
-| REST API | Реализованы все прикладные маршруты Client API + health | Коды, схемы, валидации, ошибки, авторизация |
-| Auth Module | Реализовано | JWT, срок жизни, 401/403, изоляция владельцев |
-| Budget + Categories | Частично: чтение категорий, создание/чтение/изменение бюджета | Распределение, округление, версии, идемпотентность, лимиты |
-| Transaction Module | Реализовано: импорт, чтение, ручная категория, автоклассификация | Идемпотентность, дедупликация, история изменений |
-| Sync | Реализовано: ручной запуск + планировщик | Расписание, повтор, частичные ошибки, восстановление |
-| Goal Module | Частично: создание, список, чтение, взнос | Валидация, прогресс, рекомендуемый взнос, завершение |
-| Notification Module | Реализовано: пороги, API центра, outbox, `PushWorker` | Пороги 80/100, уникальность, доставка/ретраи, центр уведомлений |
-| Dashboard / History / Classification | Реализовано | Агрегаты, топ расходов, история снимков, правила классификации |
-| Same Notification Service | Реализовано | `POST /v1/push-notifications`, `GET /test/delivered`, health, идемпотентность, 401/503/400 |
-| PostgreSQL | V1–V12 | Ограничения, точность, партиции, миграции, обслуживание партиций |
-| OpenAPI и Postman | 24 коллекции, 228 запросов / 426 проверок; 18 расхождений контракта | Регресс, контрактные проверки |
-| Демо-данные | 120 операций Same Bank + SQL-подготовка QA-месяцев 2030-01…2030-07 | Воспроизводимость |
-
-**Вне области**
-
-| Объект | Причина |
+| Показатель | Результат |
 |---|---|
-| UI, вёрстка, навигация | По условию задачи — только бэкенд |
-| Мобильные клиенты и отображение push | Зона мобильной команды |
-| Нагрузочное и performance-тестирование | Исключено условием |
-| Реальные банковские интеграции и платежи | Имитируются Same Bank |
-| Продуктивная инфраструктура, HA, бэкапы | Демонстрационный контур |
-| Юридические и регуляторные требования | Реальные карточные данные не используются |
+| Backend unit (без тега `integration`) | **179 тестов**, 0 падений |
+| Backend integration (Testcontainers PostgreSQL 16, тег `integration`) | **74 теста**, 0 падений |
+| Same Bank unit/API | **36 тестов**, 0 падений |
+| Same Notification unit/API | **10 тестов**, 0 падений |
+| Итого покрываемые Java-модули | **299 тестов**, 0 падений |
+| Performance module unit | **11 тестов**, 0 падений; Gatling-сценарии компилируются |
+| JaCoCo Combined backend | 7772/7772 instructions, 504/504 branches, 1449/1449 lines, 351/351 methods, 108/108 classes — **100%** |
+| JaCoCo Combined same-bank | 944/944, 90/90, 156/156, 35/35, 11/11 — **100%** |
+| JaCoCo Combined same-notification | 156/156, 12/12, 25/25, 9/9, 5/5 — **100%** |
+| Aggregate Combined | 8872/8872 instructions, 606/606 branches, 1630/1630 lines, 395/395 methods, 124/124 classes — **100%** |
+| JaCoCo thresholds | 100% по пяти счётчикам в каждом модуле и aggregate, `failOnViolation=true`, входит в `check`/`build` |
+| Postman/Newman | **24 коллекции, 234 запроса, 446 проверок**, полный прогон `run --reset --push-test --scheduler-test` — 0 падений |
+| Flyway | V1–V13, PostgreSQL 16; интеграционный тест миграций и реальный стек Compose |
+| OpenAPI | Redocly lint `api-contract/openapi.yaml`: valid, 0 errors; `docs/api` не изменялся/не является зоной работы |
+| CI | `ci.yml` (Java/Allure/JaCoCo/агрегат), `postman-newman.yml` (структура+env+Compose+Flyway+Newman+логи), `db-migration.yml`, отдельный `performance-smoke.yml` только smoke |
 
----
+## 3. Пирамида и уровни
 
-## 2. Анализ системы и архитектуры
-
-### 2.1. Архитектура
-
-Монолит Spring Boot (Java 25, Gradle multi-project) с PostgreSQL и Flyway. Слой API — REST; данные — JDBC; аутентификация — JWT (Bearer). Same Bank — отдельное Spring Boot-приложение (эмулятор) с QA-endpoint'ами инъекции сбоев. Same Notification Service — отдельное Spring Boot-приложение в docker compose, принимающее push-запросы от `PushWorker` и хранящее доставки in-memory (`GET /test/delivered` — QA-наблюдение).
-
-Фактическая архитектура: Notification Module включает API уведомлений, outbox и `PushWorker`; Processor Module включает бюджеты, пороги, дашборд и классификатор; Transaction Module включает историю категорий; Goal Module — создание/чтение/пополнение целей.
-
-### 2.2. Компоненты и их назначение
-
-| Компонент | Назначение | Статус | Что проверяем |
+| Уровень | Что проверяет | Где | Запуск |
 |---|---|---|---|
-| API Layer | Маршрутизация, приём запросов | Реализован | Коды, схемы, формат ошибок |
-| Auth Module | JWT, вход, профиль | Реализован | Токен, 401/403, изоляция |
-| Transaction Module | Импорт, дедупликация, чтение, ручная категория, история | Реализован | Идемпотентность, версии, снимки категорий |
-| Processor Module | Бюджет, распределение, пороги, дашборд, классификация | Реализован | Распределение, лимиты, `evaluate`, правила классификации |
-| Goal Module | Цели, взносы, прогресс | Частично | Валидация, формула, завершение; нет update/delete |
-| Notification Module | Центр уведомлений, outbox, доставка | Реализован | Уникальность порогов, API, retry/FAILED |
-| History Module | История изменения категорий | Реализован | Список/детали событий, изоляция, снимки |
-| PostgreSQL | Хранение, ACID | Реализован | Ограничения, точность, партиции |
-| Планировщик | Синхронизация по `sync.cron` | Реализован | Запуск, пропуск, частичные ошибки, восстановление; в QA-прогоне cron переключается автоматически |
-| Same-Bank Client | HTTP-клиент источника | Реализован | Ошибки, пагинация, таймауты (только интеграционные) |
-| Same Notification Service | Push-доставка | Реализован | Приём push, идемпотентность, ошибки, QA-наблюдение |
-| Same-Bank QA endpoint'ы | Инъекция HTTP 500/задержки | Реализованы | Воспроизведение отказов банка в API-тестах |
+| Unit/component | Формулы и ветви, DTO-преобразования, валидация, JWT, rate limiter, контроллеры/фильтры на моках, репозитории с моками | `*Test` | `./gradlew test` |
+| Integration | Реальная PostgreSQL 16 через Testcontainers: Flyway V1–V13, CRUD, ограничения, блокировки, гонки, идемпотентность, SQL-запросы, история, лимиты | `*IntegrationTest`, тег `integration` | `./gradlew :backend:integrationTest` |
+| System/E2E API | Сквозные сценарии через HTTP Compose: auth, бюджет, цели, импорт/синхронизация, классификация, уведомления, push, scheduler, Same Bank upsert/faults | 24 Postman-коллекции через Newman | `node scripts/qa-run.mjs run --reset --push-test --scheduler-test` |
+| Smoke | Быстрый критический путь: health, login/me, категории, создание/чтение цели, синхронизация, бюджет, дашборд, уведомления | первые 9 коллекций (`npm run qa:smoke`) | `postman`: `npm run qa:smoke` |
+| Regression | Полный набор бизнес-правил и границ: 04–23 включая негативные, идемпотентность, конкурентность, scheduler, push | `npm run qa:regression` = полный прогон | `postman`: `npm run qa:regression` |
+| Performance | Реальные HTTP-маршруты, read-only closed model и ограниченные write-сценарии | `performance-tests` (Gatling 3.17, Java 25) | `:performance-tests:gatlingRun`, не входит в PR `build` |
+| Contract | YAML parse/lint основного `api-contract/openapi.yaml`, соответствие реальным контроллерам/DTO; статическая проверка Postman scripts/env | Redocly + `check-collections`/`check-environment` | локально/CI |
 
-### 2.3. Взаимодействие компонентов (фактическое)
+## 4. Smoke vs Regression
 
-1. Планировщик по `sync.cron` выбирает активные подключения `SAME_BANK` и запускает синхронизацию текущего месяца; параллельный запуск того же месяца блокируется уникальным индексом.
-2. Transaction Module запрашивает страницы операций у Same Bank, валидирует (сумма, валюта, тип, статус, MCC, месяц) и дедуплицирует по `(source, external_user_id, external_transaction_id)`.
-3. Новые операции сохраняются, затем запускается автоклассификация (`OperationClassifier`); изменённая операция не перезаписывается и учитывается как `CHANGED_DUPLICATE`.
-4. При автоматической и ручной категоризации, а также при создании/изменении бюджета Processor пересчитывает использование лимитов и вызывает `BudgetLimitService.evaluate`.
-5. `evaluate` создаёт уведомление (порог 80/100) и запись `notification_outbox`; `PushWorker` отправляет push в Same Notification Service, обрабатывая `202 ACCEPTED`, ретраи `429/5xx/network`, `INVALID_ACK` и отсутствие получателя.
-6. Ручная категоризация обновляет транзакцию по версии и пишет `transaction_category_history` со снимками категорий; через `GET /v1/history` и `GET /v1/transactions/{id}/history` история доступна клиенту.
-7. `GET /v1/dashboard` агрегирует бюджет, общие расходы, сумму без категории, категории и топ-10 расходов; `GET /v1/notifications` отдаёт центр уведомлений с курсорной пагинацией.
-8. Центр уведомлений, история и дашборд используют `EventCursor` с TTL и лимитом 1..100; транзакции и цели используют собственный cursor-формат с лимитом 1..200.
+**Smoke** (`npm run qa:smoke`) намеренно короткий и не заменяет регресс: `00 health → 01 login (включая 429) → 02 me → 03 categories → 04 goals create → 08 sync → 12 budgets create → 17 dashboard → 18 notifications`. Он проверяет доступность приложения, JWT, основные чтения и критические команды.
 
-### 2.4. Внешние интеграции и зависимости
+**Regression** (`npm run qa:regression`) — полный прогон 24 коллекций с `--reset --push-test --scheduler-test`: все позитивные/негативные сценарии, границы, идемпотентность, version-conflict, импорт, классификация, лимиты 80/100, история, Same Bank upsert/faults/delay, push retries и scheduler. Assertions не ослаблены: проверяются точные статусы, поля, суммы и причины ошибок.
 
-| Интеграция | Характер | Готовность для тестирования |
+## 5. Ключевые проверяемые бизнес-правила
+
+- **Деньги:** все суммы Client API в minor units (копейки); распределение бюджета в целых basis points (сумма 10000), лимиты и прогресс — floor; финансовые вычисления покрыты unit/integration.
+- **Goals:** `GoalCreate{name,targetMinor,deadline}`, обязательный `Idempotency-Key`; список — массив; статусы `ACTIVE/ACHIEVED/OVERDUE`; дедлайн «сегодня» разрешён; остаток/прогресс/рекомендуемый платёж по календарным месяцам; пополнение только активной цели, сверх остатка — 422, конфликт ключа — 409; повтор — 201 с тем же телом ответа; конкурентные пополнения/создание проверены реальными блокировками.
+- **Transactions:** `Operation` = `amountMinor`, `direction` (`DEBIT/CREDIT`), `category` объект/null, `merchant/mcc` опциональны, `version`; `limit` 1..100, подписанный `EventCursor` с TTL и 410; фильтры `type/categoryId` удалены из публичного контракта.
+- **Sync:** статусы `COMPLETE/PARTIAL/FAILED`; счётчики `received/added/skipped/rejected/unprocessed/changedDuplicates/classificationFailed`; дедупликация, изменённые дубли, повторный курсор, частичная ошибка, scheduler.
+- **Budgets/Categories/Dashboard/Notifications/History/Classifier:** распределение, optimistic locking, 80/100, push retries, история снимков, приоритеты правил, отсутствие дублей.
+- **Auth:** JWT, 401/403, login rate limit 5/60с на клиентский ключ (`X-Forwarded-For`/IP), 429 + `Retry-After`; сброс/истечение окна проверены unit и integration.
+- **Same Bank:** реальные маршруты `/v1/clients/{clientId}/users/{externalUserId}/transactions`, `X-Service-Token`, scoping клиентов; исправлено затенение демо-набора при первом клиентском upsert — копия 120 демо-операций сохраняется в namespace клиента, upsert идемпотентен и изолирован от другого клиента.
+- **Same Notification:** 202/400 REJECTED/401/503 UNAVAILABLE + Retry-After, необязательный Idempotency-Key, журнал `/test/delivered`, отсутствие дублей.
+
+## 6. JaCoCo: три отчёта
+
+| Уровень | Задача | Артефакты |
 |---|---|---|
-| Same Bank | HTTP/JSON, выгрузка по месяцу, cursor-пагинация | Демо-сервис с 120 операциями, `ext-user-empty`, `ext-user-invalid`; QA-endpoint'ы `/test/faults` (HTTP 500 / задержка) и `/test/users/{id}/transactions` |
-| Same Notification Service | HTTP/JSON, `POST /v1/push-notifications`, Bearer-токен, `Idempotency-Key` | Сервис в docker compose; `GET /test/delivered` — QA-наблюдение; дополнительно есть QA-заглушка `postman/mocks/same-notification-mock.mjs` |
-| PostgreSQL | СУБД | Testcontainers в интеграционных тестах, Docker Compose в CI |
-| Планировщик | Внутренний компонент | `sync.cron`; в CI/qa-run для коллекции 23 backend пересоздаётся с `SYNC_CRON=*/10 * * * * *`, после прогона возвращается исходный cron |
-
-### 2.5. Критические точки качества
-
-- Граница импорта: повторный и конкурентный запуск, частично совпадающие выгрузки, изменённая операция, частичные ошибки.
-- Расчёт распределения: сумма долей 10 000 bp, округление до копейки, остаток, детерминированность при равных остатках.
-- **Точность долей:** целые bp не позволяют задать ровно 33,33% — требование «три равные категории» невыразимо.
-- Переход через границу периода и часового пояса: транзакции — UTC, бюджет — `app.time-zone` (по умолчанию UTC), цели — UTC.
-- Изменение лимита после уже созданного алерта; повторное пересечение порога; подавление дублей через уникальный ключ.
-- **Порог при импорте и перекатегоризации:** `evaluate` теперь вызывается через `spending.finish`.
-- Отказ push-провайдера: `PushWorker` различает `202 ACCEPTED`, `429/5xx`, сетевые ошибки, `INVALID_ACK`, `NO_RECIPIENT`; ретраи 1/4 с и лимит попыток.
-- **Остаточные контрактные расхождения (18 пунктов, 12 требуют работы)**: формат целей/транзакций, статусы импорта, лимит/курсор, аудит, 429 логина и формат ошибок.
-- Покрытие всех трёх модулей — 100% instruction/branch/line/method/class (backend — по объединённым unit + integration данным); для всех модулей включены блокирующие пороги 80% по всем пяти счётчикам.
-
-### 2.6. Основные потоки данных (фактические)
-
-- **Импорт:** банк → валидация → дедупликация → сохранение → `transaction_sync_runs` (статус и счётчики) → автоклассификация → пересчёт лимитов.
-- **Перекатегоризация:** пользователь → проверка владельца и версии → обновление категории → история → пересчёт лимитов → уведомления при пересечении порогов.
-- **Алерт:** создание/изменение бюджета, импорт или перекатегоризация → расчёт расхода и лимита → `crossed(80/100)` → `notifications` + `notification_outbox` → `PushWorker` → Same Notification Service.
-- **Дашборд:** агрегация расходов и лимитов по месяцу → ответ `GET /v1/dashboard`.
-- **Цель:** создание → остаток → `monthsLeft = max(1, ceil(days/30))` → рекомендуемый взнос → взнос → `COMPLETED` при достижении.
-
----
-
-## 3. Области и уровни тестирования
-
-| Уровень | Что проверяется | Компоненты | Статус на 15.12.2026 | Где/результат |
-|---|---|---|---|---|
-| Unit / component | Формулы распределения, пороги, валидация, JWT, контроллеры/фильтры на моках | Processor, Goal, Transaction, Auth, Notification, Same Bank, Same Notification | **Реализовано: 212 тестов** (173 backend + 29 same-bank + 10 same-notification), 0 падений | `*Test` |
-| Integration | Модуль + реальная PostgreSQL (Testcontainers) | Transaction, Processor, Goal, Auth, Notification, DB | **Реализовано: 63 теста**, 0 падений | `*IntegrationTest`, `BudgetFlowIntegrationTest` |
-| Component | Модуль как «чёрный ящик» с БД и Same Notification Service | Notification, Goal, Budget, Same Bank | Частично: PushWorker проверяется JUnit, реальный сервис — Postman 22 | `PushWorkerTest`, PM-22 |
-| API (black-box) | Контракт и поведение endpoint'ов | API Layer + модули + Same Bank + Same Notification Service | **Реализовано: 24 коллекции, 228 запросов / 426 проверок**, 0 падений (15.12.2026) | `postman/collections`, newman |
-| E2E на уровне бэкенда | Сквозной поток через модули | Все реализованные + Same Bank + Same Notification Service | Реализовано: импорт → классификация → бюджет/дашборд → лимит → уведомление → push; планировщик | `QA art/Postman_Checklist.md`, PM-00…PM-23, `ci-auto-local` |
-| Database | Схема, ограничения, точность, миграции, партиции | PostgreSQL | **Реализовано: V1–V12**, `FlywayMigrationIntegrationTest` 3/3 | `DB_flywayV1_report.md` |
-| Contract | Соответствие ответов OpenAPI | API Layer, Transaction, Goal | **Не автоматизировано; 12 расхождений требуют работы (из 18)** | Сверка OpenAPI ↔ контроллеры; `Test-Cases.md` §3 |
-| Performance / load | — | — | Вне области | — |
-
-**Вывод по уровням:** unit/integration/API/DB — в рабочем состоянии и зелёные; E2E бэкенда охватывает push и планировщик; contract-уровень остаётся частичным из-за расхождений контракта и отсутствия автоматической валидации ответов.
-
----
-
-## 4. Функциональное тестирование
-
-| Область | Требование | Статус на 15.12.2026 | Покрытие сейчас | Что блокирует / риск |
-|---|---|---|---|---|
-| F-01 Бюджет и категории | US-01, UC-01 | Частично: бюджет create/get/update; категории только чтение | BUD-01…07, 10, 11; PM-03, 12–14; `BudgetServiceIntegrationTest` | Нет CRUD категорий, копирования, удаления (вне MVP) |
-| F-02 Валидация распределения | UC-01, сумма = 100% | Реализовано | BUD-02…04, 10; `BudgetLogicTest`; PM-14-03 | Доли в bp: «равные 33,33%» невыразимы |
-| F-03 Импорт транзакций | US-02, UC-02 | Реализовано | PM-08, PM-23; `TransactionSyncIntegrationTest`; 120 демо-операций | Таймаут Same Bank на API-уровне не воспроизводится (только интеграционно/через задержку) |
-| F-04 Идемпотентность импорта | US-03, UC-03 | Реализовано | PM-08-04; `bank_operation_keys`; `TransactionQueryIntegrationTest` | Изменённая операция не обновляется — политика зафиксирована |
-| F-05 Автоклассификация | US-04, UC-04 | Реализовано: `MERCHANT_EQUALS`, `MCC_EQUALS`, `DESCRIPTION_CONTAINS` | CLS-01…07, 10, 12, 13; PM-20; `BudgetFlowIntegrationTest` | Нет CRUD правил; не все MCC-сценарии; метрика 240 отсутствует |
-| F-06 Ручная перекатегоризация | US-05, UC-05 | Реализовано | PM-11, PM-19; история; пересчёт лимитов | Статусы/формат транзакций расходятся с контрактом |
-| F-07 Дашборд «факт vs план» | US-06, UC-06 | Реализовано | DSH-01…05, 07; PM-17; `BudgetFlowIntegrationTest` | DSH-06: правило возвратов/отмен не определено |
-| F-08 Алерты 80% и 100% | US-07, US-08, UC-07, UC-08 | Реализовано: пороги, API, outbox, worker | ALR-01…14, 16; PM-18, PM-19; `BudgetLimitServiceTest`, `PushWorkerTest` | ALR-15: нет операций возврата; формат ошибок не унифицирован |
-| F-09 Центр уведомлений и доставка | US-11, UC-11 | Реализовано: Notification API + PushWorker + Same Notification Service | PM-18, PM-22; `PushWorkerTest`; `same-notification` тесты | Live-сценарии 429/500/исчерпание через реальный сервис не воспроизводятся без инъекции |
-| F-10 Цели накопления | US-09, US-10, UC-09, UC-10 | Частично: create/list/get/contribute | TRGT-01…05, 07, 08; PM-04…07; `GoalServiceIntegrationTest` | Нет update/delete; статусы и поля расходятся с контрактом |
-| F-11 Аудит и история | US-12, UC-12 | Частично: `transaction_category_history` + History API | PM-21, PM-11; `HistoryController`; `audit_events` не используется | Нет записи в `audit_events`; формат истории/транзакций расходится с контрактом |
-| F-12 Аутентификация и доступ | Предусловия UC | Реализовано | PM-01/02, PM-09/10; `qa-other@example.com` в Postman; интеграционные тесты изоляции | Нет сервисного аккаунта планировщика; 403-сценарии нуждаются в дополнительных проверках |
-| F-13 Планировщик | SRC-01 | Реализовано | `SyncScheduler`, cron; PM-23; `TransactionSyncIntegrationTest` | Test-раньше переключался вручную, теперь qa-run сам управляет cron на время коллекции 23 |
-| F-14 Контракт API и демо-данные | Критерии приёмки SRC-01 | Частично | OpenAPI, Postman 24 коллекции, SQL-наборы, Same Bank, Same Notification Service | 12 расхождений требуют работы; нет набора 240 операций; contract-валидатор не внедрён |
-
----
-
-## 5. Нефункциональное тестирование
-
-| Направление | Цель | Статус на 15.12.2026 | Методы и критерии |
-|---|---|---|---|
-| Безопасность и разграничение доступа | Не допустить доступа к чужим данным | Частично | 401 без/с поддельным токеном (PM-01/02/09/10), 403 через `SecurityConfig`; изоляция владельца — интеграционные тесты и коллекции 07/18/21; второй API-пользователь `qa-other@example.com` есть в QA-наборе |
-| Целостность и консистентность | Нет расхождения агрегатов, транзакций и лимитов | Частично | Дашборд-инварианты checked PM-17 и `BudgetFlowIntegrationTest`; SQL-инварианты; сумма категорий + «Без категории» = факт |
-| Надёжность и отказоустойчивость | Корректное поведение при отказе зависимостей | Частично | Same Bank HTTP 500 / задержка через `/test/faults`, `PARTIAL_SUCCESS/FAILED`; push 429/500/timeout в `PushWorkerTest`; реальный сервис — PM-22 |
-| Обработка ошибок | Ошибка не маскируется под успех | Частично | `GlobalExceptionHandler` + 400/401/404/409/422/503; формат ошибок целей не унифицирован |
-| Совместимость с контрактами | Изменения не ломают потребителей | **Не выполнено** | OpenAPI ↔ реализация: 12 расхождений требуют работы; автоматической валидации ответов нет |
-| Конкурентный доступ | Нет дублей и потерянных обновлений | Частично | Optimistic locking транзакций и бюджета, advisory locks порогов, уникальный индекс sync-запуска; `BudgetFlowIntegrationTest.parallelAssignmentsAndRollbackAreAtomic`, `manualEditWinsWhileClassifierWaitsForRowLock`; параллельный sync на API-уровне не проверялся |
-| Восстановление после сбоев | Корректный повтор после прерывания | Частично | `transaction_sync_runs`, PM-23 восстановление после HTTP 500; рестарт во время импорта не проверялся |
-
----
-
-## 6. Тестирование API
-
-### 6.1. Источник истины и фактический инвентарь
-
-Целевой контракт — `docs/api/client-api.openapi.yaml` + `contracts.md`. Реализация на 15.12.2026:
-
-| Метод и путь | Коды | Статус |
-|---|---|---|
-| `POST /v1/auth/login` | 200, 400, 401 | Реализован; 429 из контракта отсутствует |
-| `GET /v1/auth/me` | 200, 401 | Реализован |
-| `GET /v1/categories` | 200, 401 | Реализован (только чтение) |
-| `POST /v1/budgets` | 201, 400, 401, 409, 422, 500/503 | Реализован, `Idempotency-Key` обязателен |
-| `GET /v1/budgets/{budgetId}` | 200, 400, 401, 404 | Реализован |
-| `PUT /v1/budgets/{budgetId}` | 200, 400, 401, 404, 409, 422 | Реализован, только текущий месяц |
-| `POST /v1/goals` | 201, 400, 401 | Реализован (контракт ждёт 422 и `Idempotency-Key`) |
-| `GET /v1/goals` | 200, 400, 401 | Реализован (страница, а не массив) |
-| `GET /v1/goals/{goalId}` | 200, 400, 401, 404 | Реализован |
-| `POST /v1/goals/{goalId}/contributions` | 201, 200 (replay), 400, 401, 404, 409, 422 | Реализован; replay идемпотентен |
-| `POST /v1/sync/bank-connections/{connectionId}?month=YYYY-MM` | 200, 400, 401, 404, 409 | Реализован |
-| `GET /v1/transactions` | 200, 400, 401 | Реализован (cursor, limit 1..200, categoryId, type) |
-| `GET /v1/transactions/{transactionId}` | 200, 400, 401, 404 | Реализован |
-| `PUT /v1/transactions/{transactionId}/category` | 200, 400, 401, 404, 409 | Реализован (version) |
-| `GET /v1/dashboard` | 200, 400, 401 | Реализован |
-| `GET /v1/notifications` | 200, 400, 401 | Реализован (EventCursor, limit 1..100) |
-| `GET /v1/notifications/{notificationId}` | 200, 400, 401, 404 | Реализован |
-| `GET /v1/history` | 200, 400, 401 | Реализован (EventCursor) |
-| `GET /v1/history/{eventId}` | 200, 400, 401, 404 | Реализован |
-| `GET /v1/transactions/{transactionId}/history` | 200, 400, 401, 404 | Реализован |
-| `GET /actuator/health` | 200 | Реализован |
-| Same Bank: `GET /v1/users/{externalUserId}/transactions` | 200, 400, 401, 404 | Реализован |
-| Same Bank: `POST /test/users/{externalUserId}/transactions` | 200, 401 | Реализован (QA-эмулятор) |
-| Same Bank: `POST /test/faults`, `DELETE /test/faults` | 200, 400, 401 | Реализованы (QA-only, `X-Service-Token`) |
-| Same Notification Service: `POST /v1/push-notifications` | 202, 400, 401, 503 | Реализован |
-| Same Notification Service: `GET /test/delivered` | 200 | Реализован (QA-наблюдение) |
-| Same Notification Service: `GET /actuator/health` | 200 | Реализован |
-
-### 6.2. Направления проверок
-
-| Направление | Что проверяется | Критерий |
-|---|---|---|
-| Методы и коды | 200/201/202/204, 400, 401, 403, 404, 409, 422, 500/503 | Код стабилен и соответствует контракту; расхождения — в дефект-репорт |
-| Структура запроса/ответа | Обязательные/необязательные поля, типы, отсутствие лишних полей | Ответ валиден по OpenAPI; сейчас не выполняется для целей и транзакций |
-| Границы | 0 и отрицательные суммы, лимит 0, доли 0/10000, сумма 9999/10000/10001 bp, 79,99/80,00/80,01/100%, дедлайн сегодня/в прошлом/через 90 дней | Результат определён контрактом или открытым вопросом |
-| Некорректные данные | Битый JSON, неверные типы, null, пустые строки, неизвестный ID, длинные строки | 400/422, данные не сохранены |
-| Бизнес-валидации | Сумма 100%, недоступная категория, чужой объект, изменение прошлого месяца, превышение цели | Валидация до сохранения; сообщение объясняет причину |
-| Ошибки | Единый формат, отсутствие стектрейсов, стабильность кода | `ApiError {code,message,details}`; у целей сейчас другой формат |
-| Авторизация | Без токена, просроченный/поддельный токен, Basic вместо Bearer, чужой объект | 401 без раскрытия существования объекта; 403 для запрета |
-| Повторные запросы | Повторный импорт, повтор с `Idempotency-Key`, повторная категоризация, старая версия | Нет дублей; повтор возвращает сохранённый ответ; старые данные не меняются |
-| Пагинация/сортировка/фильтры | `transactions`, `goals`, `notifications`, `history` | Курсор стабилен, границы `limit`; для transactions/goals 1…200 против 1…100 в контракте; notifications/history — EventCursor 1…100 |
-| Push и Same Notification Service | Валидный push, идемпотентность, 401, 503 + `Retry-After`, 400 `REJECTED`, отсутствие неуспешных доставок | Реальный сервис в compose; PM-22 |
-| Контракт | Все ответы по схеме OpenAPI | Автоматический валидатор не внедрён; 12 расхождений требуют работы |
-
-### 6.3. Ключевые контрактные расхождения
-
-Полный перечень и статусы — в [`Contract-Code-Discrepancies.md`](Contract-Code-Discrepancies.md). Закрыты пункты 8–11 (вызов `evaluate` при импорте/перекатегоризации; Notification API и worker; дашборд/уведомления/история/клиент push; классификатор). Остаются:
-
-1. Цели: коды 400 вместо 422, статус `COMPLETED` вместо `ACHIEVED`, отсутствие `OVERDUE`, поля `targetAmount` вместо `targetMinor`, отсутствие `Idempotency-Key` для создания, формат списка.
-2. `GET /v1/goals` возвращает страницу вместо массива.
-3. Транзакции: `amount/transactionType` вместо `amountMinor/direction`; лимит/курсор страницы; статусы импорта.
-4. Формат ошибок: `ValidationErrors` у целей против `ApiError` у остальных.
-5. Аудит: `audit_events` и `import_runs` не используются.
-6. Логин: отсутствует `429` rate limiting.
-7. Продуктовые ограничения: целые bp (п.15), уведомление при нулевом лимите (п.16 не является расхождением).
-
-### 6.4. Порядок работы
-
-1. OpenAPI — источник истины; при расхождении с кодом фиксируется дефект, а не правится ожидание.
-2. Позитивные проверки — на эталонном наборе, негативные — на изолированном пользователе без побочных эффектов.
-3. Каждая проверка фиксирует не только код, но и состояние (повторное чтение или SQL-сверка).
-4. Регресс — Postman-коллекции PM-00…PM-23 + Java-тесты; полный прогон выполняется командой `run --reset --push-test --scheduler-test`, qa-run сам управляет same-notification и `SYNC_CRON` backend. Контрактный валидатор добавить в CI после устранения расхождений.
-
----
-
-## 7. Тестовые данные и окружение
-
-### 7.1. Контуры
-
-| Контур | Назначение | Состав |
-|---|---|---|
-| Local | Разработка и ручные проверки | `docker compose` (PostgreSQL, `partition-maintainer`, Same Bank, Same Notification Service, backend), SQL-наборы, newman |
-| CI | Автоматический регресс | GitHub Actions: `CI` (unit/integration/JaCoCo/Allure + retry Maven Central 429), `Postman E2E` (стек + все 24 коллекции), `DB migration check` |
-| Demo / приёмочный | Прогон кейсов и демонстрация | Стек + Same Bank + Same Notification Service; QA-заглушка push опциональна |
-
-### 7.2. Требования к тестовой БД
-
-- PostgreSQL 16, Flyway V1–V12; Testcontainers — для интеграционных тестов.
-- Изоляция на прогон (отдельная БД/контейнер), полный сброс между прогонами.
-- Денежные поля — `NUMERIC(19,4)`, бюджеты — `NUMERIC(23,4)` (V10); 2 знака в API-представлении.
-- `savings_goals.saved_amount` — `NUMERIC(19,4) NOT NULL DEFAULT 0 CHECK >= 0` (V12).
-- Уникальность банковской операции — `(source, external_user_id, external_transaction_id)`; один активный sync-запуск на `(connection, month)`.
-- Партиции `transactions` по месяцам + `transactions_default`; `partition-maintainer` раз в сутки вызывает `maintain_transaction_partitions()`.
-- `notification_recipients` хранит `recipient_id` пользователя для push (V11); `notification_outbox.recipient_id` — снимок получателя.
-
-### 7.3. Моки и заглушки
-
-- Same Bank — демо-сервис: `ext-user-1` (120 операций, 3 страницы по 50), `ext-user-empty`, `ext-user-invalid`.
-- QA-endpoint'ы Same Bank: `POST /test/faults` (HTTP 500 / DELAY, счётчик, `externalUserId`), `DELETE /test/faults`, `POST /test/users/{id}/transactions` — позволяют воспроизводить ошибки банка в API-тестах.
-- Same Notification Service — реальный сервис в compose; `POST /v1/push-notifications` поддерживает fail→503, reject→400, идемпотентность; `GET /test/delivered` — in-memory наблюдение для QA. Дополнительно есть `postman/mocks/same-notification-mock.mjs` для локальных экспериментов.
-- Планировщик: cron; QA-прогон коллекции 23 автоматически пересоздаёт backend с `SYNC_CRON=*/10 * * * * *` и возвращает исходный cron.
-
-### 7.4. Учётные записи и изоляция
-
-- Bootstrap-пользователь `admin@example.com` (пароль из `.env`) — для Postman.
-- Второй QA-пользователь `qa-other@example.com` создаётся SQL-набором и используется в коллекциях 07/18/21 для проверки изоляции.
-- Интеграционные тесты создают собственных пользователей для изоляции.
-
-### 7.5. Подготовка данных
-
-| Набор | Фактический состав | Назначение |
-|---|---|---|
-| Демо-операции | 120 операций за текущий месяц в Same Bank | Импорт, пагинация; метрика объёма ≥ 200 не подтверждается |
-| Дубли | Повторная выгрузка того же месяца | Идемпотентность (PM-08-04) |
-| Категории и подключение | `00_prepare_dataset.sql`: 2 EXPENSE-категории, активное `SAME_BANK`-подключение | Бюджеты и ручная категоризация |
-| Выделенные месяцы 2030-01…2030-07 | `03_prepare_scenarios.sql`: операции/бюджеты/уведомления/правила/история/push-фикстура | Детерминированные сценарии коллекций 17–23 |
-| Пороги | 2030-03: бюджет 50 000, транзакции T1…T6, достижение 79,6/80/100/превышение, повторное пересечение | PM-19, ALR-01…16 |
-| Классификация | 2030-04: правила MERCHANT/MCC/DESCRIPTION, операции, валидные/невалидные, ручная категория | PM-20, CLS |
-| История | 2030-05: операции и смена категорий | PM-21 |
-| Цели | Остаток 100 000, 3 месяца; несколько целей; QA-цели сбрасываются `--reset` | Формула взноса, прогресс |
-| Набор 240 / 172 | **Отсутствует** | CLS-11 не воспроизводим |
-
-### 7.6. Очистка и воспроизводимость
-
-- Подготовка/очистка — SQL-скриптами (`00_prepare_dataset.sql`, `02_reset_qa_data.sql`, `03_prepare_scenarios.sql`); `--reset` удаляет QA-бюджеты и QA-цели.
-- `03_prepare_scenarios.sql` идемпотентно очищает операции `qa-*` и данные 2030-01…2030-07.
-- «Текущий месяц» — UTC; бюджет изменяется только в текущем месяце `app.time-zone`.
-- `qa-run.mjs` автоматически сбрасывает same-notification перед push-прогоном и управляет `SYNC_CRON` на время коллекции 23; ручные временные правки окружения не нужны.
-
----
-
-## 8. Инструменты тестирования
-
-| Инструмент | Статус | Применение |
-|---|---|---|
-| JUnit 5 + Spring Boot Test | Используется | 275 тестов (212 unit/component + 63 integration) |
-| Mockito | Используется | Unit-тесты сервисов, контроллеров, `PushWorkerTest`, `GoalServiceTest`, `AuthServiceTest` |
-| Testcontainers (PostgreSQL) | Используется | Интеграционные тесты на реальной СУБД |
-| JaCoCo | Используется | Покрытие; все три модуля 100% по всем пяти счётчикам, backend считается по combined unit + integration; единые блокирующие пороги 80% (instruction/branch/line/method/class) во всех модулях |
-| Allure 2.35.5/2.46.2 | Используется | Single-file HTML-отчёты (backend, same-bank, same-notification) |
-| Gradle (`test`, `integrationTest`, `coverage`, `jacocoTestCoverageVerification`) | Используется | Сборка и прогон; объединённый JaCoCo-отчёт backend, блокирующая проверка порогов во всех модулях, отчёты same-notification в CI |
-| Postman + newman 6.2.3 | Используется | 24 коллекции / 228 запросов / 426 проверок; полный прогон через `qa-run.mjs` |
-| PostgreSQL-клиент (DBeaver/psql) | Используется | SQL-инварианты, проверка уведомлений, партиций, V11/V12 |
-| Flyway | Используется | Миграции и контрольные суммы (V1–V12) |
-| Docker Compose | Используется | Локальный и CI-стенд: postgres, partition-maintainer, same-bank, same-notification, backend |
-| GitHub Actions | Используется | 3 workflow: CI, DB migration check, Postman E2E |
-| Swagger/OpenAPI | Есть, не валидируется автоматически | Источник истины, ручная сверка |
-| QA-заглушка Same Notification Service | Опционально | `postman/mocks/same-notification-mock.mjs` для локальных экспериментов |
-| WireMock / стаб HTTP | Не внедрён | Негативные ответы банка покрыты QA-endpoint'ами и интеграционными тестами |
-
----
-
-## 9. Приоритизация и этапы применения
-
-### 9.1. Приоритеты
-
-| Приоритет | Проверки | Обоснование |
-|---|---|---|
-| P0 | Создание/изменение бюджета и распределение; идемпотентность бюджета; цели (создание/взнос/прогресс); импорт и дедупликация; аутентификация и изоляция; миграции, ограничения, партиции | Ошибка искажает деньги или доступ; это ядро демонстрации |
-| P1 | Дашборд; уведомления 80/100 и центры уведомлений; push-доставка и повторы; автоклассификация; ручная категоризация и история; планировщик | Ключевые пользовательские сценарии и основные интеграции |
-| P2 | Контрактные расхождения (цели, транзакции, пагинация, статусы импорта, аудит, 429 логина); возвраты; набор 240; параллельный импорт; контрактный валидатор | Нужны для полного MVP и приёмки |
-| P3 | Тексты ошибок, редкие комбинации, косметика формата | Не влияют на расчёты |
-
-### 9.2. Этапы (соответствуют `Test-Cases.md`, раздел 9)
-
-| Этап | Готовность | Что можно применять | Выход этапа |
-|---|---|---|---|
-| **0. Сейчас (15.12.2026)** | Реализованы auth, budget, goal, transaction, sync, dashboard, notification API/worker, history, classifier, Same Bank + Same Notification Service | 39 кейсов полностью + 11 частично; все 24 Postman-коллекции (426 проверок); 275 Java-тестов; DB-отчёт | 0 падений P0; применимые кейсы проверены; расхождения контракта заведены |
-| **1. Вне MVP v1.0** | Не входит в объём | BUD-05 (пустое имя), BUD-08, BUD-09, TRGT-06, TRGT-09 | Решение продукта о включении в объём |
-| **2. Вне контракта / нет данных** | Открыто | CLS-08 (CRUD правил), CLS-11 (набор 240/172) | Появление требований/данных |
-| **Приёмка MVP** | После закрытия 12 контрактных расхождений | 56 кейсов (39 ✅ + 11 🟡 + 6 ⛔) | Критерии раздела 10.4 |
-
-**Ответ на вопрос «когда применим Test-Cases.md»:** основная часть набора применима уже сейчас на API/интеграционном и E2E-уровнях. Заблокированы только 6 кейсов: 4 — вне MVP v1.0 и 2 — вне контракта/без данных.
-
----
-
-## 10. Критерии начала и завершения тестирования
-
-### 10.1. Критерии входа текущего этапа
-
-| Условие | Проверка |
-|---|---|
-| Сборка и unit/integration-тесты зелёные | `./gradlew clean build` (unit + integration + блокирующие пороги покрытия); 275/275 |
-| Миграции V1–V12 применяются на чистой БД | `FlywayMigrationIntegrationTest`, CI `DB migration check` |
-| Стек поднят: PostgreSQL, `partition-maintainer`, Same Bank, Same Notification Service, backend | `docker compose up -d --wait`; health 200 |
-| SQL-наборы данных выполнены, `connectionId` получен | `00_prepare_dataset.sql`, `01_verify_dataset.sql`, `03_prepare_scenarios.sql` |
-| Postman-коллекции запускаются по порядку 00→23 | `npm run qa -- --reset` (qa-run сам управляет профилями); 426/426 |
-| Bootstrap-пользователь и JWT доступны | PM-01-01 |
-| Дефекты и расхождения контракта заведены | `Contract-Code-Discrepancies.md`, `Test-Cases.md` §3 |
-
-### 10.2. Критерии входа полной приёмки
-
-| Условие | Проверка |
-|---|---|
-| Все модули MVP реализованы | OpenAPI покрыт контроллерами |
-| Контракт заморожен; 12 расхождений закрыты или согласованы | Ревью `docs/api` |
-| Contract-валидатор ответов внедрён и зелёный | CI-шаг |
-| Два API-пользователя и полный набор фикстур | Повторная загрузка на чистой БД |
-| Push-интеграция и управляемый планировщик воспроизводимы | qa-run/CI smoke-прогон |
-| Все 56 кейсов выполнимы | Матрица `Test-Cases.md` §9 |
-
-### 10.3. Критерии выхода текущего этапа
-
-| Критерий | Значение |
-|---|---|
-| P0-проверки | 100% пройдены |
-| Postman-регресс | 426/426, 0 падений |
-| Java-тесты | 275/275, 0 падений |
-| Покрытие | backend — 100% по объединённым unit + integration; same-bank и same-notification — 100%; минимальные пороги 80% по пяти счётчикам во всех модулях, проверка блокирующая |
-| Применимые кейсы Test-Cases (✅) | 39/39 подтверждены |
-| Открытые блокирующие дефекты | 0 |
-| Расхождения контракта | 18 пунктов заведены; 12 требуют работы/решения |
-| Воспроизводимость | Повторный прогон `npm run qa -- --reset` без ручных правок окружения |
-
-### 10.4. Критерии выхода приёмки MVP
-
-| Критерий | Значение |
-|---|---|
-| Все 56 кейсов | Выполнены, кроме явно исключённых из MVP |
-| Покрытие P0/P1 | 100% / ≥ 95% |
-| Открытые блокирующие и критические дефекты | 0 |
-| Метрика автоклассификации | ≥ 70% на наборе 240 операций (набора пока нет) |
-| Объём импорта | ≥ 200 операций за месяц подтверждён (демо — 120) |
-| Соответствие OpenAPI | Contract-тест без расхождений |
-| Уведомления | 80/100 создаются при импорте и перекатегоризации; доставка/ретраи фиксируются (реализовано) |
-| Дашборд | Агрегаты совпадают с SQL/API-инвариантами (реализовано) |
-| Регресс | Полный набор пройден |
-
----
-
-## 11. Риски и ограничения
-
-| Риск | Вероятность | Влияние | Способ минимизации |
-|---|---|---|---|
-| Контракт и реализация расходятся (12 пунктов требуют работы), клиенты несовместимы | Высокая | Высокое | Зафиксировать OpenAPI как источник истины, внедрить contract-валидатор, последовательно закрывать расхождения |
-| Снижение покрытия ниже блокирующих порогов при росте кода | Средняя | Среднее | Добавлять unit/integration-тесты на новые ветви; единый `jacocoTestCoverageVerification` для всех модулей настроен на 80% по instruction/branch/line/method/class и останавливает `clean build` |
-| `audit_events`/`import_runs` не используются; история есть только по категориям | Средняя | Среднее | Определить объём аудита и писать события либо удалить неиспользуемые таблицы |
-| Нет rate limiting для логина (429) | Средняя | Среднее | Реализовать лимитер и тесты |
-| Нет операций возврата — ALR-15/DSH-06 частичны | Средняя | Среднее | Определить продуктовое правило, добавить API/фикстуры |
-| Нет набора 240/172 — CLS-11 не воспроизводим | Высокая | Среднее | Подготовить фиксированный набор операций и метрику |
-| Реальный Same Notification Service хранит доставки in-memory; qa-run сбрасывает сервис перед push-прогоном | Средняя | Низкое | Автосброс в qa-run/CI; для ручного прогона использовать `run`/`ci` |
-| Параллельный sync и рестарт во время импорта не проверялись на API-уровне | Средняя | Высокое | Конкурентные/интеграционные тесты |
-| Партиции: данные вне окна попадают в `transactions_default` | Средняя | Среднее | `partition-maintainer` + политика переноса из default |
-| CI зависимости от Maven Central могут отдавать 429 | Средняя | Среднее | Retry/backoff в Gradle и CI-обёртка, кэш setup-gradle |
-| Отсутствие contract-валидации и проверки схем API | Высокая | Высокое | Добавить шаг после стабилизации контракта |
-| Allure/JaCoCo-артефакты большие | Низкая | Низкое | Single-file отчёты уже внедрены |
-
----
-
-## 12. Вопросы и открытые моменты
-
-| ID | Вопрос | Статус на 15.12.2026 | Влияние |
-|---|---|---|---|
-| Q-01 | Разрешать ли бюджет с суммой процентов ≠ 100%? | **Закрыт:** 422 `SHARES_TOTAL_NOT_100_PERCENT` | F-02 |
-| Q-02 | Коды для неаутентифицированного/неавторизованного доступа | **Закрыт:** 401 `UNAUTHORIZED`, 403 `FORBIDDEN` | F-12 |
-| Q-03 | Что делать с изменённой операцией в источнике | **Закрыт:** не обновлять, учитывать `CHANGED_DUPLICATE` | F-04 |
-| Q-04 | Ключ дедупликации | **Закрыт:** `(source, external_user_id, external_transaction_id)` | F-03/F-04 |
-| Q-05 | Период и часовой пояс | **Частично:** транзакции/цели — UTC, бюджет — `app.time-zone`; единая зона не закреплена | Импорт, алерты, цели |
-| Q-06 | Пагинация, сортировка, фильтры | **Частично:** cursor+limit у transactions/goals; EventCursor 1..100 у notifications/history; у transactions/goals limit 200 против 100 в контракте | API-объём |
-| Q-07 | Push-песочницы или стабы | **Закрыт:** Same Notification Service в compose, push-тесты и опциональная QA-заглушка | F-09 |
-| Q-08 | Требования к логированию | **Частично:** логи планировщика/worker; request-id нет | Локализация дефектов |
-| Q-09 | Взнос при неполном месяце; статус просроченной цели | **Частично:** `max(1, ceil(days/30))`; статуса `OVERDUE` нет | F-10, TRGT-05/07 |
-| Q-10 | Приоритет правил классификации | **Закрыт:** MERCHANT_EQUALS → MCC_EQUALS → DESCRIPTION_CONTAINS, затем priority/id | F-05 |
-| Q-11 | Перечень событий аудита | **Частично:** `transaction_category_history` + History API; `audit_events` не используется | F-11 |
-| Q-12 | Обязательные поля и диапазоны | **Частично:** реализованы, но коды/формат ответа местами расходятся с контрактом | Негативные проверки |
-| Q-13 | Многопользовательский режим и сервисная аутентификация | **Частично:** JWT и владение реализованы; второй API-пользователь есть в QA-наборе; сервисный аккаунт планировщика отсутствует | F-12/F-13 |
-| Q-14 | OpenAPI, Postman, демо-данные | **Закрыт:** артефакты переданы; 18 расхождений зафиксированы (12 требуют работы) | Contract, F-14 |
-| Q-15 | Ретраи push | **Закрыт:** `PushWorker` — 1/4 с, лимит попыток, окно 24 ч; `PushWorkerTest` | F-09 |
-| Q-16 | Источник истины при расхождении | **Закрыт:** OpenAPI принят как источник истины (`Contract-Code-Discrepancies.md`) | Все contract-проверки |
-| Q-17 | Должен ли `evaluate` вызываться при импорте и перекатегоризации? | **Закрыт:** вызывается через `spending.finish` | F-08 |
-| Q-18 | Модель статусов цели и граница дедлайна | **Открыт:** `ACHIEVED/OVERDUE` против `COMPLETED`; дедлайн «сегодня» | TRGT-02/03/07 |
-| Q-19 | Как задавать «равные» доли при целых bp | **Открыт** | BUD-04, F-02 |
-| Q-20 | Единый формат ошибок | **Открыт:** `ValidationErrors` у целей, `ApiError` у остальных | API, клиенты |
-| Q-21 | Поведение при пересечении обоих порогов сразу | **Требует подтверждения:** контракт/код — только 100%, SRC-04 — оба алерта | ALR-04/05 |
-| Q-22 | Учёт возвратов и `REVERSED/DECLINED` в факте | **Открыт:** правило не определено, API возвратов нет | DSH-06, ALR-15 |
-| Q-23 | Набор 240 операций и метрика 71,7% | **Открыт:** набора нет, демо-банк даёт 120 | CLS-11, критерии приёмки |
-
----
-
-## 13. История актуализаций
-
-| Дата | Commit / ветка | Что изменилось |
-|---|---|---|
-| 21.11.2026 | `feature/db-flyway` | Первая версия стратегии: только БД и Flyway V1 |
-| 09.12.2026 | `feature/api-tests` | Postman-автоматизация, 17 коллекций, CI |
-| 10.12.2026 | `2e67470` / `feature/api-tests` | Фактический объём модулей, 56 Java-тестов, JaCoCo/Allure/Testcontainers, V1–V10, 18 контрактных расхождений |
-| **15.12.2026** | **`feature/notif-test`** | **Текущая версия:** реализованы уведомления/push, дашборд, история, классификация, Same Notification Service; 24 Postman-коллекции (228/426), 275 Java-тестов (212 unit/component + 63 integration), все три модуля 100% по пяти счётчикам JaCoCo, единые блокирующие пороги 80%, отчёты same-notification (JUnit XML, JaCoCo, Allure) в CI, Allure-аннотации во всех тестах, V1–V12, обновлены Test-Cases и DB-отчёт |
+| Unit | `jacocoUnitTestReport`, `jacocoAggregateUnitReport` | `<module>/build/reports/jacoco/unit/{html,xml}`, `build/reports/jacoco/aggregate/unit/` |
+| Integration | `jacocoIntegrationTestReport`, `jacocoAggregateIntegrationReport` | `backend/build/reports/jacoco/integration/`, `build/reports/jacoco/aggregate/integration/`; same-bank/same-notification не имеют БД и integration-тестов |
+| Combined | `jacocoTestReport`, `jacocoAggregateReport`, `coverage` | `<module>/build/reports/jacoco/combined/`, `build/reports/jacoco/aggregate/combined/` |
+
+Unit-only backend: 3628/7772 instructions (46.68%), 343/504 branches (68.06%), 717/1449 lines (49.48%), 157/351 methods (44.73%), 74/108 classes (68.52%). Integration-only backend: 7069/7772 (90.95%), 365/504 (72.42%), 1304/1449 (89.99%), 336/351 (95.73%), 106/108 (98.15%). Это показывают отдельные отчёты; **100% достигается только Combined** — unit и integration дополняют друг друга. Aggregate Unit/Integration — 53.29%/79.68% instructions соответственно; Aggregate Combined — 100% по всем пяти счётчикам.
+
+Пороги: **100%** по INSTRUCTION, BRANCH, LINE, METHOD, CLASS, `failOnViolation=true` в каждом модуле (`jacocoTestCoverageVerification`) и в aggregate (`jacocoAggregateCoverageVerification`). Непокрытых классов/ветвей не осталось; исключения production-кода не применялись.
+
+## 7. CI и воспроизведение
+
+```powershell
+./gradlew clean coverage :performance-tests:test :performance-tests:gatlingClasses
+./gradlew allureReport :performance-tests:test
+cd postman; node scripts/check-collections.mjs; node scripts/check-environment.mjs
+node scripts/qa-run.mjs run --reset --push-test --scheduler-test --out reports/final
+# валидация основного OpenAPI: npx.cmd --yes @redocly/cli@2.21.0 lint api-contract/openapi.yaml
+```
+
+- `ci.yml`: JDK 25, `./gradlew clean build --continue` один раз запускает unit + integration + 100% проверки; затем always `jacoco*Report` и `allureReport` без повторных тестов; публикует aggregate + отдельные unit/integration/combined отчёты, JUnit XML, Allure.
+- `postman-newman.yml`: проверка collections scripts + environment, `.env` из example, Compose build/up, Flyway query, полный `qa-run.mjs run --reset --push-test --scheduler-test`, логи при падении, артефакты, always `docker compose down -v`.
+- `performance-smoke.yml`: только `smoke` на изолированном performance Compose; тяжёлые `load1000/load5000/load10000` — ручной запуск на выделенном стенде (RUNBOOK).
+- `db-migration.yml` сохранён; Flyway V1–V13 проверяются и в Testcontainers, и на Compose.
+
+## 8. Риски и ограничения
+
+1. **Тяжёлые Gatling-профили 1000/5000/10000** настроены и покрыты unit-проверками конфигурации, но фактический нагрузочный прогон требует отдельного выделенного стенда и достаточного heap/распределённых генераторов; локальный результат не выдаётся за capacity-оценку. Фактически на изолированном performance-стеке прошли smoke-прогоны 1 VU: `FullUserJourneySimulation` 330/330 OK, `TransactionSimulation` (limit=5, с next page) 175/175 OK, `GoalSimulation` 10/10 OK, 0 KO.
+2. **`audit_events`/`import_runs`** остаются неиспользуемыми legacy-таблицами; текущий Client API не требует их записей, история хранится в `transaction_category_history`, sync — в `transaction_sync_runs`. Это технический долг, не скрытый дефект API.
+3. **Same Bank/Notification** — QA-эмуляторы с in-memory состоянием; `qa-run run/ci` пересоздаёт `same-bank` перед прогоном и сбрасывает `same-notification`, чтобы исключить зависимость от предыдущего запуска. `qa-run test` не пересоздаёт контейнеры — используйте `run`.
+4. Postman-проверки ориентированы на реальные DTO; поскольку публичные фильтры `type/categoryId` и пагинация целей удалены из клиентского API, устаревшие проверки заменены актуальными проверками `direction`, `limit` 1..100, `nextCursor`, массива целей и `Idempotency-Key`, а не удалены без замены.

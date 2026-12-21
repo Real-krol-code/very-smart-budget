@@ -2,3 +2,5 @@
 users*.csv
 *.local.csv
 *.local.env
+# Persistent local compose credentials for the isolated performance stack.
+performance.env
