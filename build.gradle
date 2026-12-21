@@ -67,11 +67,17 @@ def aggregateUnitTasks = [
         ':backend:test', ':same-bank:test', ':same-notification:test'
 ]
 def aggregateTestTasks = aggregateUnitTasks + [':backend:integrationTest']
+// Report tasks read classes/java/main directly, so Gradle needs an explicit
+// compile dependency even when tests are excluded with `-x test -x integrationTest`
+// in the always-run reporting step of CI.
+def aggregateCompileTasks = [
+        ':backend:compileJava', ':same-bank:compileJava', ':same-notification:compileJava'
+]
 
 tasks.register('jacocoAggregateUnitReport', JacocoReport) {
     group = 'verification'
     description = 'Root HTML/XML JaCoCo report for unit tests of all covered modules.'
-    dependsOn aggregateUnitTasks
+    dependsOn aggregateCompileTasks + aggregateUnitTasks
     executionData.setFrom(aggregateUnitExec)
     sourceDirectories.setFrom(aggregateSourceDirs)
     classDirectories.setFrom(aggregateClassDirs)
@@ -87,7 +93,7 @@ tasks.register('jacocoAggregateUnitReport', JacocoReport) {
 tasks.register('jacocoAggregateIntegrationReport', JacocoReport) {
     group = 'verification'
     description = 'Root HTML/XML JaCoCo report for integration tests (backend PostgreSQL suite).'
-    dependsOn ':backend:integrationTest', ':same-bank:classes', ':same-notification:classes'
+    dependsOn aggregateCompileTasks + [':backend:integrationTest']
     executionData.setFrom(aggregateIntegrationExec)
     sourceDirectories.setFrom(aggregateSourceDirs)
     classDirectories.setFrom(aggregateClassDirs)
@@ -103,7 +109,7 @@ tasks.register('jacocoAggregateIntegrationReport', JacocoReport) {
 tasks.register('jacocoAggregateReport', JacocoReport) {
     group = 'verification'
     description = 'Root HTML/XML JaCoCo report for all unit and PostgreSQL integration tests.'
-    dependsOn aggregateTestTasks
+    dependsOn aggregateCompileTasks + aggregateTestTasks
     executionData.setFrom(aggregateCombinedExec)
     sourceDirectories.setFrom(aggregateSourceDirs)
     classDirectories.setFrom(aggregateClassDirs)
@@ -119,7 +125,7 @@ tasks.register('jacocoAggregateReport', JacocoReport) {
 tasks.register('jacocoAggregateCoverageVerification', JacocoCoverageVerification) {
     group = 'verification'
     description = 'Blocking aggregate gate: 100% instructions, branches, lines, methods and classes.'
-    dependsOn aggregateTestTasks
+    dependsOn aggregateCompileTasks + aggregateTestTasks
     finalizedBy tasks.named('jacocoAggregateReport')
     executionData.setFrom(aggregateCombinedExec)
     sourceDirectories.setFrom(aggregateSourceDirs)
