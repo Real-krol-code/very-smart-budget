@@ -41,9 +41,12 @@ class GoalApiIntegrationTest extends PostgresIntegrationTest {
 
     private final JsonMapper json = JsonMapper.builder().build();
 
+    private static LocalDate future() { return LocalDate.now(ZoneOffset.UTC).plusMonths(6); }
+    private static String key() { return "key-" + UUID.randomUUID(); }
+
     @Test
     @Story("Создание, чтение и список целей")
-    @DisplayName("Цель создаётся, читается по id и попадает в список с фильтром статуса")
+    @DisplayName("Цель создаётся, читается по id и попадает в список-массив")
     @Severity(SeverityLevel.BLOCKER)
     void createsListsAndReadsGoal() throws Exception {
         UUID userId = insertUser(uniqueEmail());
@@ -51,98 +54,97 @@ class GoalApiIntegrationTest extends PostgresIntegrationTest {
 
         MvcResult created = mockMvc.perform(post("/v1/goals")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .header("Idempotency-Key", key())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"Отпуск","description":"Поездка",
-                                 "targetAmount":1000.00,"currency":"RUB",
-                                 "targetDate":"%s"}
-                                """.formatted(LocalDate.now(ZoneOffset.UTC).plusMonths(6))))
+                                {"name":"Отпуск","targetMinor":100000,"deadline":"%s"}
+                                """.formatted(future())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("Отпуск"))
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
+                .andExpect(jsonPath("$.targetMinor").value(100000))
                 .andReturn();
-        String goalId = json.readTree(created.getResponse().getContentAsString())
-                .get("id")
-                .asString();
+        String goalId = json.readTree(created.getResponse().getContentAsString()).get("id").asString();
 
         mockMvc.perform(get("/v1/goals")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .param("status", "ACTIVE"))
+                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].id").value(goalId));
+                .andExpect(jsonPath("$[0].id").value(goalId));
 
         mockMvc.perform(get("/v1/goals/" + goalId)
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(goalId))
-                .andExpect(jsonPath("$.targetAmount").value(1000.00));
+                .andExpect(jsonPath("$.targetMinor").value(100000));
     }
 
     @Test
     @Story("Валидация запросов")
-    @DisplayName("Некорректная цель и недопустимый лимит возвращают 400")
+    @DisplayName("Схема -> 400 INVALID_REQUEST, дедлайн в прошлом -> 422 DEADLINE_IN_PAST")
     @Severity(SeverityLevel.CRITICAL)
-    void validatesCreateRequestAndListLimit() throws Exception {
+    void validatesCreateRequest() throws Exception {
         UUID userId = insertUser(uniqueEmail());
         String token = token(userId);
 
         mockMvc.perform(post("/v1/goals")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .header("Idempotency-Key", key())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":" ","targetAmount":0,"currency":"rub",
-                                 "targetDate":"%s"}
-                                """.formatted(LocalDate.now(ZoneOffset.UTC).minusDays(1))))
+                                {"name":" ","targetMinor":1000,"deadline":"%s"}
+                                """.formatted(future())))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors").isArray())
-                .andExpect(jsonPath("$.errors[0].field").isNotEmpty());
+                .andExpect(jsonPath("$.code").value("INVALID_REQUEST"))
+                .andExpect(jsonPath("$.details[0].field").isNotEmpty());
 
-        mockMvc.perform(get("/v1/goals")
+        mockMvc.perform(post("/v1/goals")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .param("limit", "0"))
-                .andExpect(status().isBadRequest());
-        mockMvc.perform(get("/v1/goals")
-                        .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .param("limit", "201"))
-                .andExpect(status().isBadRequest());
+                        .header("Idempotency-Key", key())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"name":"Цель","targetMinor":1000,"deadline":"%s"}
+                                """.formatted(LocalDate.now(ZoneOffset.UTC).minusDays(1))))
+                .andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("VALIDATION_FAILED"))
+                .andExpect(jsonPath("$.details[0].reason").value("DEADLINE_IN_PAST"));
     }
 
     @Test
     @Story("Пополнение цели")
-    @DisplayName("Пополнение идемпотентно, конфликты и отсутствие цели дают 409/404")
+    @DisplayName("Пополнение идемпотентно; иное тело 409, пустой ключ 400, чужая цель 404")
     @Severity(SeverityLevel.BLOCKER)
     void contributesIdempotentlyAndHandlesConflicts() throws Exception {
         UUID userId = insertUser(uniqueEmail());
         String token = token(userId);
         String goalId = createGoal(token);
-        String key = "key-" + UUID.randomUUID();
+        String k = key();
         String body = """
-                {"amount":100.00,"note":"first"}
+                {"amountMinor":10000}
                 """;
 
         mockMvc.perform(post("/v1/goals/" + goalId + "/contributions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .header("Idempotency-Key", key)
+                        .header("Idempotency-Key", k)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.contribution.amount").value(100.00))
-                .andExpect(jsonPath("$.goal.savedAmount").value(100.00));
+                .andExpect(jsonPath("$.amountMinor").value(10000))
+                .andExpect(jsonPath("$.goal.savedMinor").value(10000));
 
         mockMvc.perform(post("/v1/goals/" + goalId + "/contributions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .header("Idempotency-Key", key)
+                        .header("Idempotency-Key", k)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.goal.savedAmount").value(100.00));
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.goal.savedMinor").value(10000));
 
         mockMvc.perform(post("/v1/goals/" + goalId + "/contributions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .header("Idempotency-Key", key)
+                        .header("Idempotency-Key", k)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"amount":200.00,"note":"first"}
+                                {"amountMinor":20000}
                                 """))
                 .andExpect(status().isConflict());
 
@@ -151,16 +153,16 @@ class GoalApiIntegrationTest extends PostgresIntegrationTest {
                         .header("Idempotency-Key", " ")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"amount":1.00}
+                                {"amountMinor":1}
                                 """))
                 .andExpect(status().isBadRequest());
 
         mockMvc.perform(post("/v1/goals/" + UUID.randomUUID() + "/contributions")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
-                        .header("Idempotency-Key", "key-" + UUID.randomUUID())
+                        .header("Idempotency-Key", key())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"amount":1.00}
+                                {"amountMinor":1}
                                 """))
                 .andExpect(status().isNotFound());
 
@@ -172,23 +174,17 @@ class GoalApiIntegrationTest extends PostgresIntegrationTest {
     private String createGoal(String token) throws Exception {
         MvcResult result = mockMvc.perform(post("/v1/goals")
                         .header(HttpHeaders.AUTHORIZATION, "Bearer " + token)
+                        .header("Idempotency-Key", key())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"name":"Цель","targetAmount":1000.00,"currency":"RUB",
-                                 "targetDate":"%s"}
-                                """.formatted(LocalDate.now(ZoneOffset.UTC).plusMonths(6))))
+                                {"name":"Цель","targetMinor":100000,"deadline":"%s"}
+                                """.formatted(future())))
                 .andExpect(status().isCreated())
                 .andReturn();
-        return json.readTree(result.getResponse().getContentAsString())
-                .get("id")
-                .asString();
+        return json.readTree(result.getResponse().getContentAsString()).get("id").asString();
     }
 
-    private String token(UUID userId) {
-        return jwtService.generateAccessToken(userId);
-    }
+    private String token(UUID userId) { return jwtService.generateAccessToken(userId); }
 
-    private static String uniqueEmail() {
-        return "goal-api-" + UUID.randomUUID() + "@example.com";
-    }
+    private static String uniqueEmail() { return "goal-api-" + UUID.randomUUID() + "@example.com"; }
 }

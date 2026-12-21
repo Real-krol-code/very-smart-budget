@@ -6,7 +6,11 @@ spring:
   application:
     name: same-bank
 same-bank:
-  service-token: ${SAME_BANK_SERVICE_TOKEN:dev-same-bank-token}
+  clients:
+    finance-backend:
+      token: ${SAME_BANK_SERVICE_TOKEN:dev-same-bank-token}
+    demo-client:
+      token: ${SAME_BANK_DEMO_TOKEN:demo-client-token}
 management:
   endpoints:
     web:

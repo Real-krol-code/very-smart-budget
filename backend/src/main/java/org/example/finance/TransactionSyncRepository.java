@@ -82,13 +82,12 @@ public class TransactionSyncRepository {
                         SET sync_status = :status,
                             finished_at = CURRENT_TIMESTAMP,
                             pages_fetched = :pages,
-                            records_fetched = :fetched,
-                            records_inserted = :inserted,
-                            records_updated = 0,
-                            records_unchanged = :unchanged,
+                            records_received = :received,
+                            records_added = :added,
+                            records_skipped = :skipped,
+                            records_rejected = :rejected,
+                            records_unprocessed = :unprocessed,
                             records_changed_duplicates = :changedDuplicates,
-                            records_invalid = :invalid,
-                            records_failed = :failed,
                             classification_failed = :classificationFailed,
                             last_cursor = :cursor,
                             error_details = CAST(:errors AS JSONB)
@@ -96,12 +95,12 @@ public class TransactionSyncRepository {
                         """)
                 .param("status", result.status().name())
                 .param("pages", pages)
-                .param("fetched", result.fetched())
-                .param("inserted", result.inserted())
-                .param("unchanged", result.unchanged())
+                .param("received", result.received())
+                .param("added", result.added())
+                .param("skipped", result.skipped())
+                .param("rejected", result.rejected())
+                .param("unprocessed", result.unprocessed())
                 .param("changedDuplicates", result.changedDuplicates())
-                .param("invalid", result.invalid())
-                .param("failed", result.failed())
                 .param("classificationFailed", result.classificationFailed())
                 .param("cursor", cursor)
                 .param("errors", errors)

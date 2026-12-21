@@ -19,31 +19,23 @@ import java.util.UUID;
 @Service
 public class TransactionSyncService {
 
-    public enum SyncStatus { SUCCESS, PARTIAL_SUCCESS, FAILED }
+    public enum SyncStatus { COMPLETE, PARTIAL, FAILED }
     enum SyncType { MANUAL, SCHEDULED }
 
     public record SyncResult(
-            UUID runId,
-            SyncStatus status,
-            int fetched,
-            int inserted,
-            int updated,
-            int unchanged,
-            int changedDuplicates,
-            int invalid,
-            int failed,
-            int classificationFailed
-    ) {
-    }
+            UUID runId, SyncStatus status,
+            int received, int added, int skipped, int rejected, int unprocessed,
+            int changedDuplicates, int classificationFailed
+    ) {}
 
     private static final class Stats {
         int pages;
-        int fetched;
-        int inserted;
+        int received;
+        int added;
         int unchanged;
         int changedDuplicates;
-        int invalid;
-        int failed;
+        int rejected;
+        int unprocessed;
         int classificationFailed;
     }
 
@@ -113,12 +105,12 @@ public class TransactionSyncService {
                 stats.pages++;
 
                 for (var operation : page.items()) {
-                    stats.fetched++;
+                    stats.received++;
 
                     var problems = validator.validate(operation, month);
 
                     if (!problems.isEmpty()) {
-                        stats.invalid++;
+                        stats.rejected++;
                         errors.add(Map.of(
                                 "externalId", String.valueOf(operation == null ? null : operation.id()),
                                 "problems", problems
@@ -135,9 +127,9 @@ public class TransactionSyncService {
 
                         Objects.requireNonNull(outcome);
                         if (outcome == TransactionImportService.Outcome.INSERTED) {
-                            stats.inserted++;
+                            stats.added++;
                         } else if (outcome == TransactionImportService.Outcome.CLASSIFICATION_FAILED) {
-                            stats.inserted++;
+                            stats.added++;
                             stats.classificationFailed++;
                             errors.add(Map.of("externalId", operation.id(), "error", outcome.name()));
                         } else if (outcome == TransactionImportService.Outcome.UNCHANGED) {
@@ -146,12 +138,18 @@ public class TransactionSyncService {
                             stats.changedDuplicates++;
                         }
                     } catch (Exception exception) {
-                        stats.failed++;
+                        stats.unprocessed++;
                         errors.add(Map.of(
                                 "externalId", String.valueOf(operation.id()),
                                 "error", String.valueOf(exception.getMessage())
                         ));
+                        interrupted = true;
+                        break;
                     }
+                }
+
+                if (interrupted) {
+                    break;
                 }
 
                 cursor = page.nextCursor();
@@ -174,23 +172,22 @@ public class TransactionSyncService {
             ));
         }
 
-        int processed = stats.inserted
-                + stats.unchanged
-                + stats.changedDuplicates;
+        int skipped = stats.unchanged + stats.changedDuplicates;
+        int processed = stats.added + skipped;
 
         SyncStatus status;
-        if (!interrupted && stats.invalid == 0 && stats.failed == 0) {
-            status = SyncStatus.SUCCESS;
+        if (!interrupted && stats.rejected == 0 && stats.unprocessed == 0) {
+            status = SyncStatus.COMPLETE;
         } else if (processed > 0) {
-            status = SyncStatus.PARTIAL_SUCCESS;
+            status = SyncStatus.PARTIAL;
         } else {
             status = SyncStatus.FAILED;
         }
 
-        SyncResult result = new SyncResult(runId, status, stats.fetched, stats.inserted, 0,
-                stats.unchanged, stats.changedDuplicates, stats.invalid, stats.failed, stats.classificationFailed);
+        SyncResult result = new SyncResult(runId, status, stats.received, stats.added, skipped,
+                stats.rejected, stats.unprocessed, stats.changedDuplicates, stats.classificationFailed);
         repository.finish(result, stats.pages, cursor, json.writeValueAsString(errors));
-        if (status == SyncStatus.SUCCESS) {
+        if (status == SyncStatus.COMPLETE) {
             repository.markSynced(connectionId, connection.userId());
         }
         return Optional.of(result);

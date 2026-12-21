@@ -50,7 +50,7 @@ class SyncControllerTest {
     @Severity(SeverityLevel.CRITICAL)
     void returnsSyncResultOnSuccess() {
         SyncResult result = new SyncResult(
-                UUID.randomUUID(), SyncStatus.SUCCESS, 2, 1, 0, 1, 0, 0, 0, 0
+                UUID.randomUUID(), SyncStatus.COMPLETE, 2, 1, 1, 0, 0, 0, 0
         );
         when(sync.syncManual(userId, connectionId, YearMonth.of(2026, 11)))
                 .thenReturn(Optional.of(result));

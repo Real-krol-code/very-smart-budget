@@ -59,7 +59,7 @@ class SyncSchedulerTest {
         ));
 
         SyncResult result = new SyncResult(
-                UUID.randomUUID(), SyncStatus.SUCCESS, 1, 1, 0, 0, 0, 0, 0, 0
+                UUID.randomUUID(), SyncStatus.COMPLETE, 1, 1, 0, 0, 0, 0, 0
         );
         when(service.syncScheduled(runningConnection, month)).thenReturn(Optional.of(result));
         when(service.syncScheduled(skippedConnection, month)).thenReturn(Optional.empty());

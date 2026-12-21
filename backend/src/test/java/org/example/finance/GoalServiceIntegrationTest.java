@@ -5,9 +5,9 @@ import io.qameta.allure.Feature;
 import io.qameta.allure.Severity;
 import io.qameta.allure.SeverityLevel;
 import io.qameta.allure.Story;
-import org.example.finance.GoalDtos.ContributionRequest;
-import org.example.finance.GoalDtos.CreateGoalRequest;
-import org.example.finance.GoalDtos.GoalPage;
+import org.example.common.api.ApiException;
+import org.example.finance.GoalDtos.ContributionCreate;
+import org.example.finance.GoalDtos.GoalCreate;
 import org.example.finance.GoalDtos.GoalView;
 import org.example.support.PostgresIntegrationTest;
 import org.junit.jupiter.api.DisplayName;
@@ -16,18 +16,14 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.util.Base64;
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -40,181 +36,109 @@ class GoalServiceIntegrationTest extends PostgresIntegrationTest {
     @Autowired
     private GoalService goalService;
 
+    private static LocalDate futureDate() { return LocalDate.now(ZoneOffset.UTC).plusMonths(6); }
+    private static String uniqueEmail() { return "goal-" + UUID.randomUUID() + "@example.com"; }
+    private static String key() { return "k-" + UUID.randomUUID(); }
+
+    private static boolean hasReason(ApiException e, String reason) {
+        return e.details().stream().anyMatch(d -> reason.equals(d.reason()));
+    }
+
     @Test
     @Story("Создание цели и пополнения")
-    @DisplayName("Цель накапливает взносы и автоматически завершается при достижении суммы")
+    @DisplayName("Цель накапливает взносы и получает ACHIEVED при достижении суммы")
     @Severity(SeverityLevel.BLOCKER)
-    void tracksGoalProgressUntilCompletion() {
+    void tracksGoalProgressUntilAchieved() {
         UUID userId = insertUser(uniqueEmail());
-        GoalView created = goalService.create(
-                userId,
-                new CreateGoalRequest(
-                        "Отпуск",
-                        "Поездка летом",
-                        new BigDecimal("1000.00"),
-                        "RUB",
-                        futureDate()
-                )
-        );
+        GoalView created = goalService.create(userId, new GoalCreate("Отпуск", 100000L, futureDate()), key());
 
         assertEquals("ACTIVE", created.status());
-        assertEquals(0, created.savedAmount().compareTo(BigDecimal.ZERO));
-        assertEquals(0, created.progressPercent().compareTo(BigDecimal.ZERO));
+        assertEquals(0, created.savedMinor());
+        assertEquals(0, created.progressBasisPoints());
+        assertEquals(100000, created.remainingMinor());
 
-        var first = goalService.contribute(
-                userId,
-                created.id(),
-                "contribution-" + UUID.randomUUID(),
-                new ContributionRequest(new BigDecimal("250.00"), "первый взнос")
-        );
-        assertFalse(first.replayed());
-        assertEquals(0, first.response().goal().savedAmount().compareTo(new BigDecimal("250.00")));
-        assertEquals(0, first.response().goal().progressPercent().compareTo(new BigDecimal("25.00")));
-        assertEquals(0, first.response().goal().remainingAmount().compareTo(new BigDecimal("750.00")));
+        var first = goalService.contribute(userId, created.id(), key(), new ContributionCreate(25000L));
+        assertEquals(25000, first.goal().savedMinor());
+        assertEquals(2500, first.goal().progressBasisPoints());
+        assertEquals(75000, first.goal().remainingMinor());
 
-        var second = goalService.contribute(
-                userId,
-                created.id(),
-                "contribution-" + UUID.randomUUID(),
-                new ContributionRequest(new BigDecimal("750.00"), "финальный взнос")
-        );
-        assertEquals("COMPLETED", second.response().goal().status());
-        assertTrue(second.response().goal().achieved());
-        assertEquals(0, second.response().goal().remainingAmount().compareTo(BigDecimal.ZERO));
-        assertEquals(0, second.response().goal().progressPercent().compareTo(new BigDecimal("100.00")));
+        var second = goalService.contribute(userId, created.id(), key(), new ContributionCreate(75000L));
+        assertEquals("ACHIEVED", second.goal().status());
+        assertEquals(10000, second.goal().progressBasisPoints());
+        assertEquals(0, second.goal().remainingMinor());
+        assertEquals(0L, second.goal().recommendedMonthlyMinor());
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> goalService.contribute(
-                        userId,
-                        created.id(),
-                        "contribution-" + UUID.randomUUID(),
-                        new ContributionRequest(BigDecimal.ONE, "поздно")
-                )
-        );
-        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+        ApiException e = assertThrows(ApiException.class,
+                () -> goalService.contribute(userId, created.id(), key(), new ContributionCreate(1L)));
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, e.status());
+        assertTrue(hasReason(e, "GOAL_NOT_ACTIVE"));
     }
 
     @Test
     @Story("Список целей")
-    @DisplayName("Список целей фильтруется по владельцу и статусу, поддерживает курсор")
+    @DisplayName("Список целей — массив только своих целей; чужая цель 404")
     @Severity(SeverityLevel.CRITICAL)
-    void listsOnlyOwnGoalsWithPagination() {
+    void listsOnlyOwnGoals() {
         UUID userId = insertUser(uniqueEmail());
         UUID otherUserId = insertUser(uniqueEmail());
+        for (String name : new String[]{"Цель 1", "Цель 2", "Цель 3"})
+            goalService.create(userId, new GoalCreate(name, 50000L, futureDate()), key());
+        UUID otherGoal = goalService.create(otherUserId, new GoalCreate("Чужая цель", 10000L, futureDate()), key()).id();
 
-        for (String name : new String[]{"Цель 1", "Цель 2", "Цель 3"}) {
-            goalService.create(
-                    userId,
-                    new CreateGoalRequest(
-                            name,
-                            null,
-                            new BigDecimal("500.00"),
-                            "RUB",
-                            futureDate()
-                    )
-            );
-        }
-        GoalView otherGoal = goalService.create(
-                otherUserId,
-                new CreateGoalRequest(
-                        "Чужая цель",
-                        null,
-                        new BigDecimal("100.00"),
-                        "RUB",
-                        futureDate()
-                )
-        );
+        List<GoalView> list = goalService.list(userId);
+        assertEquals(3, list.size());
+        assertTrue(list.stream().noneMatch(g -> g.id().equals(otherGoal)));
 
-        GoalPage firstPage = goalService.list(userId, "ACTIVE", null, 2);
-        assertEquals(2, firstPage.items().size());
-        assertNotNull(firstPage.nextCursor());
-        assertTrue(firstPage.items().stream()
-                .noneMatch(goal -> goal.id().equals(otherGoal.id())));
-
-        GoalPage secondPage =
-                goalService.list(userId, "ACTIVE", firstPage.nextCursor(), 2);
-        assertEquals(1, secondPage.items().size());
-        assertEquals(null, secondPage.nextCursor());
-
-        ResponseStatusException notFound = assertThrows(
-                ResponseStatusException.class,
-                () -> goalService.view(userId, otherGoal.id())
-        );
-        assertEquals(HttpStatus.NOT_FOUND, notFound.getStatusCode());
+        ApiException notFound = assertThrows(ApiException.class, () -> goalService.view(userId, otherGoal));
+        assertEquals(HttpStatus.NOT_FOUND, notFound.status());
     }
 
     @Test
     @Story("Валидация цели")
-    @DisplayName("Некорректные параметры цели отклоняются с перечнем ошибок")
+    @DisplayName("Нарушение схемы отклоняется с 400 и деталями по полю")
     @Severity(SeverityLevel.NORMAL)
-    void rejectsInvalidGoal() {
+    void rejectsInvalidGoalSchema() {
         UUID userId = insertUser(uniqueEmail());
+        ApiException e = assertThrows(ApiException.class,
+                () -> goalService.create(userId, new GoalCreate(" ", 1000L, futureDate()), key()));
+        assertEquals(HttpStatus.BAD_REQUEST, e.status());
+        assertTrue(e.details().stream().anyMatch(d -> "name".equals(d.field())));
+    }
 
-        GoalService.ValidationException exception = assertThrows(
-                GoalService.ValidationException.class,
-                () -> goalService.create(
-                        userId,
-                        new CreateGoalRequest(
-                                " ",
-                                null,
-                                BigDecimal.ZERO,
-                                "rub",
-                                LocalDate.now(ZoneOffset.UTC).minusDays(1)
-                        )
-                )
-        );
-
-        assertFalse(exception.errors.isEmpty());
-        assertTrue(exception.errors.stream()
-                .anyMatch(error -> "name".equals(error.field())));
-        assertTrue(exception.errors.stream()
-                .anyMatch(error -> "targetAmount".equals(error.field())));
-        assertTrue(exception.errors.stream()
-                .anyMatch(error -> "targetDate".equals(error.field())));
+    @Test
+    @Story("Валидация цели")
+    @DisplayName("Дедлайн в прошлом отклоняется с 422 DEADLINE_IN_PAST")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsPastDeadline() {
+        UUID userId = insertUser(uniqueEmail());
+        ApiException e = assertThrows(ApiException.class,
+                () -> goalService.create(userId,
+                        new GoalCreate("Цель", 1000L, LocalDate.now(ZoneOffset.UTC).minusDays(1)), key()));
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, e.status());
+        assertTrue(hasReason(e, "DEADLINE_IN_PAST"));
     }
 
     @Test
     @Story("Идемпотентность пополнения")
-    @DisplayName("Повтор ключа возвращает сохранённый ответ, другой запрос отклоняется")
+    @DisplayName("Повтор ключа возвращает сохранённый ответ, другое тело отклоняется 409")
     @Severity(SeverityLevel.NORMAL)
     void replaysContributionAndRejectsDifferentPayload() {
         UUID userId = insertUser(uniqueEmail());
-        GoalView goal = goalService.create(
-                userId,
-                new CreateGoalRequest(
-                        "Цель", null, new BigDecimal("1000.00"), "RUB", futureDate()
-                )
-        );
-        String key = "contribution-" + UUID.randomUUID();
-        ContributionRequest request = new ContributionRequest(new BigDecimal("100.00"), null);
+        GoalView goal = goalService.create(userId, new GoalCreate("Цель", 100000L, futureDate()), key());
+        String k = key();
+        ContributionRequestLike req = new ContributionRequestLike(10000L);
 
-        var first = goalService.contribute(userId, goal.id(), key, request);
-        var replay = goalService.contribute(userId, goal.id(), key, request);
+        var first = goalService.contribute(userId, goal.id(), k, new ContributionCreate(req.amountMinor));
+        var replay = goalService.contribute(userId, goal.id(), k, new ContributionCreate(req.amountMinor));
+        assertEquals(first.contributionId(), replay.contributionId());
+        assertEquals(first.goal().savedMinor(), replay.goal().savedMinor());
 
-        assertFalse(first.replayed());
-        assertTrue(replay.replayed());
-        assertEquals(
-                first.response().contribution().id(),
-                replay.response().contribution().id()
-        );
-        assertEquals(
-                0,
-                first.response().goal().savedAmount()
-                        .compareTo(replay.response().goal().savedAmount())
-        );
-
-        ResponseStatusException conflict = assertThrows(
-                ResponseStatusException.class,
-                () -> goalService.contribute(
-                        userId,
-                        goal.id(),
-                        key,
-                        new ContributionRequest(new BigDecimal("200.00"), null)
-                )
-        );
-        assertEquals(HttpStatus.CONFLICT, conflict.getStatusCode());
+        ApiException conflict = assertThrows(ApiException.class,
+                () -> goalService.contribute(userId, goal.id(), k, new ContributionCreate(20000L)));
+        assertEquals(HttpStatus.CONFLICT, conflict.status());
     }
+
+    private record ContributionRequestLike(long amountMinor) {}
 
     @Test
     @Story("Идемпотентность пополнения")
@@ -222,169 +146,125 @@ class GoalServiceIntegrationTest extends PostgresIntegrationTest {
     @Severity(SeverityLevel.NORMAL)
     void wrapsCorruptedIdempotencyPayload() {
         UUID userId = insertUser(uniqueEmail());
-        GoalView goal = goalService.create(
-                userId,
-                new CreateGoalRequest(
-                        "Цель", null, new BigDecimal("1000.00"), "RUB", futureDate()
-                )
-        );
-        String key = "contribution-" + UUID.randomUUID();
-        ContributionRequest request = new ContributionRequest(new BigDecimal("100.00"), null);
-        goalService.contribute(userId, goal.id(), key, request);
+        GoalView goal = goalService.create(userId, new GoalCreate("Цель", 100000L, futureDate()), key());
+        String k = key();
+        goalService.contribute(userId, goal.id(), k, new ContributionCreate(10000L));
         jdbc.update("""
                 UPDATE idempotency_records SET response_body = '[]'::jsonb
                 WHERE user_id = ? AND operation = 'goal.contribution'
                   AND resource_id = ? AND idempotency_key = ?
-                """, userId, goal.id().toString(), key);
+                """, userId, goal.id().toString(), k);
 
-        assertThrows(
-                IllegalStateException.class,
-                () -> goalService.contribute(userId, goal.id(), key, request)
-        );
+        assertThrows(IllegalStateException.class,
+                () -> goalService.contribute(userId, goal.id(), k, new ContributionCreate(10000L)));
     }
 
     @Test
     @Story("Валидация пополнения")
-    @DisplayName("Пополнение сверх остатка отклоняется с HTTP 422")
+    @DisplayName("Пополнение сверх остатка отклоняется с 422 AMOUNT_EXCEEDS_REMAINING")
     @Severity(SeverityLevel.NORMAL)
     void rejectsContributionExceedingRemaining() {
         UUID userId = insertUser(uniqueEmail());
-        GoalView goal = goalService.create(
-                userId,
-                new CreateGoalRequest(
-                        "Цель", null, new BigDecimal("100.00"), "RUB", futureDate()
-                )
-        );
+        GoalView goal = goalService.create(userId, new GoalCreate("Цель", 10000L, futureDate()), key());
 
-        ResponseStatusException exception = assertThrows(
-                ResponseStatusException.class,
-                () -> goalService.contribute(
-                        userId,
-                        goal.id(),
-                        "contribution-" + UUID.randomUUID(),
-                        new ContributionRequest(new BigDecimal("100.01"), null)
-                )
-        );
-
-        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, exception.getStatusCode());
+        ApiException e = assertThrows(ApiException.class,
+                () -> goalService.contribute(userId, goal.id(), key(), new ContributionCreate(10001L)));
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, e.status());
+        assertTrue(hasReason(e, "AMOUNT_EXCEEDS_REMAINING"));
     }
 
     @Test
     @Story("Список целей")
-    @DisplayName("Список без фильтра статуса возвращает все цели пользователя")
+    @DisplayName("Список возвращает все цели пользователя массивом")
     @Severity(SeverityLevel.NORMAL)
-    void listsGoalsWithoutStatusFilter() {
+    void listsAllOwnGoals() {
         UUID userId = insertUser(uniqueEmail());
-        goalService.create(
-                userId,
-                new CreateGoalRequest(
-                        "Цель", null, new BigDecimal("500.00"), "RUB", futureDate()
-                )
-        );
-
-        GoalPage page = goalService.list(userId, null, null, 50);
-
-        assertEquals(1, page.items().size());
-        assertNull(page.nextCursor());
-    }
-
-    @Test
-    @Story("Список целей")
-    @DisplayName("Некорректный курсор и некорректная Base64-строка отклоняются с HTTP 400")
-    @Severity(SeverityLevel.NORMAL)
-    void rejectsMalformedCursors() {
-        UUID userId = insertUser(uniqueEmail());
-        String noSeparator = Base64.getUrlEncoder().withoutPadding()
-                .encodeToString("onlyone".getBytes(StandardCharsets.UTF_8));
-
-        ResponseStatusException withoutSeparator = assertThrows(
-                ResponseStatusException.class,
-                () -> goalService.list(userId, null, noSeparator, 50)
-        );
-        assertEquals(HttpStatus.BAD_REQUEST, withoutSeparator.getStatusCode());
-
-        ResponseStatusException invalidBase64 = assertThrows(
-                ResponseStatusException.class,
-                () -> goalService.list(userId, null, "%%%", 50)
-        );
-        assertEquals(HttpStatus.BAD_REQUEST, invalidBase64.getStatusCode());
+        goalService.create(userId, new GoalCreate("Цель", 50000L, futureDate()), key());
+        List<GoalView> list = goalService.list(userId);
+        assertEquals(1, list.size());
     }
 
     @Test
     @Story("Расчёт прогресса")
-    @DisplayName("Цель без срока не падает, а просроченная активная цель отмечается overdue")
+    @DisplayName("Просроченная недостигнутая цель = OVERDUE (взнос null), достигнутая = ACHIEVED")
     @Severity(SeverityLevel.NORMAL)
-    void handlesMissingAndPastTargetDates() {
+    void handlesOverdueAndAchievedDates() {
         UUID userId = insertUser(uniqueEmail());
-        GoalView noDateGoal = goalService.create(
-                userId,
-                new CreateGoalRequest(
-                        "Без срока", null, new BigDecimal("100.00"), "RUB", futureDate()
-                )
-        );
-        jdbc.update(
-                "UPDATE savings_goals SET target_date = NULL WHERE id = ?",
-                noDateGoal.id()
-        );
 
-        GoalView noDate = goalService.view(userId, noDateGoal.id());
-        assertNull(noDate.targetDate());
-        assertNull(noDate.daysLeft());
-        assertNull(noDate.monthsLeft());
-        assertFalse(noDate.overdue());
-
-        GoalView overdueGoal = goalService.create(
-                userId,
-                new CreateGoalRequest(
-                        "Просрочена", null, new BigDecimal("100.00"), "RUB", futureDate()
-                )
-        );
-        jdbc.update(
-                "UPDATE savings_goals SET target_date = ? WHERE id = ?",
-                LocalDate.now(ZoneOffset.UTC).minusDays(1),
-                overdueGoal.id()
-        );
-
+        GoalView overdueGoal = goalService.create(userId, new GoalCreate("Просрочена", 10000L, futureDate()), key());
+        jdbc.update("UPDATE savings_goals SET target_date = ? WHERE id = ?",
+                LocalDate.now(ZoneOffset.UTC).minusDays(1), overdueGoal.id());
         GoalView overdue = goalService.view(userId, overdueGoal.id());
-        assertTrue(overdue.overdue());
-        assertTrue(overdue.daysLeft() < 0);
+        assertEquals("OVERDUE", overdue.status());
+        assertEquals(0, overdue.remainingMonths());
+        assertNull(overdue.recommendedMonthlyMinor());
+        ApiException e = assertThrows(ApiException.class,
+                () -> goalService.contribute(userId, overdueGoal.id(), key(), new ContributionCreate(1L)));
+        assertEquals(HttpStatus.UNPROCESSABLE_CONTENT, e.status());
+        assertTrue(hasReason(e, "GOAL_NOT_ACTIVE"));
 
-        GoalView completedGoal = goalService.create(
-                userId,
-                new CreateGoalRequest(
-                        "Завершена", null, new BigDecimal("100.00"), "RUB", futureDate()
-                )
-        );
-        goalService.contribute(
-                userId,
-                completedGoal.id(),
-                "contribution-" + UUID.randomUUID(),
-                new ContributionRequest(new BigDecimal("100.00"), null)
-        );
-        jdbc.update(
-                "UPDATE savings_goals SET target_date = ? WHERE id = ?",
-                LocalDate.now(ZoneOffset.UTC).minusDays(1),
-                completedGoal.id()
-        );
-
+        GoalView completedGoal = goalService.create(userId, new GoalCreate("Завершена", 10000L, futureDate()), key());
+        goalService.contribute(userId, completedGoal.id(), key(), new ContributionCreate(10000L));
+        jdbc.update("UPDATE savings_goals SET target_date = ? WHERE id = ?",
+                LocalDate.now(ZoneOffset.UTC).minusDays(1), completedGoal.id());
         GoalView completed = goalService.view(userId, completedGoal.id());
-        assertTrue(completed.achieved());
-        assertFalse(completed.overdue());
+        assertEquals("ACHIEVED", completed.status());
+        assertEquals(0L, completed.recommendedMonthlyMinor());
+    }
+
+    @Test
+    @Story("Идемпотентность создания")
+    @DisplayName("Повтор ключа создания возвращает ту же цель, другое тело 409")
+    @Severity(SeverityLevel.NORMAL)
+    void createIdempotencyReplayAndConflict() {
+        UUID userId = insertUser(uniqueEmail());
+        String k = key();
+        GoalCreate req = new GoalCreate("Цель", 100000L, futureDate());
+        GoalView first = goalService.create(userId, req, k);
+        GoalView replay = goalService.create(userId, req, k);
+        assertEquals(first.id(), replay.id());
+
+        ApiException conflict = assertThrows(ApiException.class,
+                () -> goalService.create(userId, new GoalCreate("Цель", 200000L, futureDate()), k));
+        assertEquals(HttpStatus.CONFLICT, conflict.status());
+    }
+
+    @Test
+    @Story("Расчёт прогресса")
+    @DisplayName("Дедлайн сегодня разрешён; оставшиеся месяцы и взнос по календарю")
+    @Severity(SeverityLevel.NORMAL)
+    void todayDeadlineAndCalendarMonths() {
+        UUID userId = insertUser(uniqueEmail());
+        GoalView today = goalService.create(userId,
+                new GoalCreate("Сегодня", 10000L, LocalDate.now(ZoneOffset.UTC)), key());
+        assertEquals("ACTIVE", today.status());
+        assertEquals(0, today.remainingMonths());
+        assertEquals(10000L, today.recommendedMonthlyMinor());
+
+        GoalView halfYear = goalService.create(userId, new GoalCreate("Полгода", 100000L, futureDate()), key());
+        assertEquals(6, halfYear.remainingMonths());
+        assertEquals(16667L, halfYear.recommendedMonthlyMinor()); // ceil(100000/6)
+    }
+
+    @Test
+    @Story("Расчёт прогресса")
+    @DisplayName("Прогресс в базисных пунктах округляется вниз")
+    @Severity(SeverityLevel.NORMAL)
+    void progressBasisPointsFloor() {
+        UUID userId = insertUser(uniqueEmail());
+        GoalView goal = goalService.create(userId, new GoalCreate("Треть", 300000L, futureDate()), key());
+        var r = goalService.contribute(userId, goal.id(), key(), new ContributionCreate(100000L));
+        assertEquals(3333, r.goal().progressBasisPoints());
     }
 
     @Test
     @Story("Конкурентная идемпотентность")
-    @DisplayName("Конфликт уникальности идемпотенции откатывает пополнение")
+    @DisplayName("Конфликт уникальности идемпотентности откатывает пополнение")
     @Severity(SeverityLevel.NORMAL)
     void rollsBackContributionOnIdempotencyConflict() {
         UUID userId = insertUser(uniqueEmail());
-        GoalView goal = goalService.create(
-                userId,
-                new CreateGoalRequest(
-                        "Цель", null, new BigDecimal("1000.00"), "RUB", futureDate()
-                )
-        );
-        String key = "contribution-" + UUID.randomUUID();
+        GoalView goal = goalService.create(userId, new GoalCreate("Цель", 100000L, futureDate()), key());
+        String k = key();
         jdbc.update("""
                 INSERT INTO idempotency_records
                     (user_id, operation, resource_id, idempotency_key, request_hash,
@@ -392,46 +272,17 @@ class GoalServiceIntegrationTest extends PostgresIntegrationTest {
                 VALUES (?, 'goal.contribution', ?, ?, ?, 201, '{}'::jsonb,
                         CURRENT_TIMESTAMP - INTERVAL '2 hours',
                         CURRENT_TIMESTAMP - INTERVAL '1 hour')
-                """,
-                userId,
-                goal.id().toString(),
-                key,
-                "0".repeat(64)
-        );
+                """, userId, goal.id().toString(), k, "0".repeat(64));
 
-        assertThrows(
-                DataIntegrityViolationException.class,
-                () -> goalService.contribute(
-                        userId,
-                        goal.id(),
-                        key,
-                        new ContributionRequest(new BigDecimal("100.00"), null)
-                )
-        );
+        assertThrows(DataIntegrityViolationException.class,
+                () -> goalService.contribute(userId, goal.id(), k, new ContributionCreate(10000L)));
 
         Integer contributions = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM savings_goal_contributions WHERE savings_goal_id = ?",
-                Integer.class,
-                goal.id()
-        );
+                Integer.class, goal.id());
         assertEquals(0, contributions);
-        assertEquals(
-                0,
-                new BigDecimal("0.00").compareTo(
-                        jdbc.queryForObject(
-                                "SELECT saved_amount FROM savings_goals WHERE id = ?",
-                                BigDecimal.class,
-                                goal.id()
-                        )
-                )
-        );
-    }
-
-    private static LocalDate futureDate() {
-        return LocalDate.now(ZoneOffset.UTC).plusMonths(6);
-    }
-
-    private static String uniqueEmail() {
-        return "goal-" + UUID.randomUUID() + "@example.com";
+        assertEquals(0, new BigDecimal("0.00").compareTo(
+                jdbc.queryForObject("SELECT saved_amount FROM savings_goals WHERE id = ?",
+                        BigDecimal.class, goal.id())));
     }
 }
