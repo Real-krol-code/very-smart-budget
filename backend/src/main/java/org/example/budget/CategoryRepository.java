@@ -17,6 +17,19 @@ public class CategoryRepository {
         this.jdbc = jdbc;
     }
 
+    public void createStarterCategories(UUID user) {
+        jdbc.sql("""
+                INSERT INTO categories (user_id, name, category_type)
+                SELECT :user, starter.name, 'EXPENSE'
+                FROM (VALUES ('Продукты'), ('Покупки'), ('Кафе и рестораны'),
+                             ('Транспорт'), ('Развлечения'), ('Здоровье')) AS starter(name)
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM categories
+                    WHERE is_active AND category_type = 'EXPENSE' AND (is_system OR user_id = :user)
+                )
+                """).param("user", user).update();
+    }
+
     List<Category> expenseCategories(UUID user) {
         return jdbc.sql("""
                 SELECT id, name FROM categories

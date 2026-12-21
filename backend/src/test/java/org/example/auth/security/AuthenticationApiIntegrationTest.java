@@ -22,6 +22,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -46,6 +48,69 @@ class AuthenticationApiIntegrationTest extends PostgresIntegrationTest {
     private JwtService jwtService;
 
     private final JsonMapper json = JsonMapper.builder().build();
+
+    @Test
+    @Story("Регистрация")
+    @DisplayName("Новый пользователь получает JWT и может войти повторно")
+    void registersAndLogsIn() throws Exception {
+        String email = uniqueEmail();
+        var result = mockMvc.perform(post("/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":" %s ","password":"valid-pass12"}
+                                """.formatted(email.toUpperCase(java.util.Locale.ROOT))))
+                .andExpect(status().isCreated())
+                .andExpect(header().string(HttpHeaders.CACHE_CONTROL, "no-store"))
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.tokenType").value("Bearer"))
+                .andExpect(jsonPath("$.expiresInSeconds").value(900))
+                .andExpect(jsonPath("$.password").doesNotExist())
+                .andReturn();
+        var token = json.readTree(result.getResponse().getContentAsString()).get("accessToken").asString();
+        var id = jdbc.queryForObject("SELECT id FROM users WHERE email = ?", UUID.class, email);
+        var hash = jdbc.queryForObject("SELECT password_hash FROM users WHERE email = ?", String.class, email);
+        assertTrue(passwordEncoder.matches("valid-pass12", hash));
+        mockMvc.perform(get("/v1/auth/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(id.toString()));
+        mockMvc.perform(get("/v1/categories").header(HttpHeaders.AUTHORIZATION, "Bearer " + token))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].id").isNotEmpty());
+        mockMvc.perform(post("/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"%s","password":"another-password"}
+                                """.formatted(email)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("EMAIL_ALREADY_EXISTS"));
+        assertEquals(hash, jdbc.queryForObject("SELECT password_hash FROM users WHERE id = ?", String.class, id));
+        mockMvc.perform(post("/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"login":"%s","password":"valid-pass12"}
+                                """.formatted(email)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty());
+    }
+
+    @Test
+    @Story("Регистрация")
+    @DisplayName("Некорректные данные и лишние поля отклоняются")
+    void rejectsInvalidRegistration() throws Exception {
+        for (String body : new String[]{
+                "{}",
+                "{\"email\":\"invalid\",\"password\":\"valid-password\"}",
+                "{\"email\":\"a@example.org\",\"password\":\"short\"}",
+                "{\"email\":\"a@example.org\",\"password\":\"            \"}",
+                "{\"email\":\"a@example.org\",\"password\":\"valid-password\",\"role\":\"ADMIN\"}"
+        }) {
+            mockMvc.perform(post("/v1/auth/register").contentType(MediaType.APPLICATION_JSON).content(body))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
+        }
+        mockMvc.perform(get("/v1/auth/register")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/v1/auth/me")).andExpect(status().isUnauthorized());
+    }
 
     @Test
     @Story("Вход и текущий пользователь")

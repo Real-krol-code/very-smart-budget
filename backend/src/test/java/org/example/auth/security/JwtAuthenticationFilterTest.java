@@ -54,16 +54,22 @@ class JwtAuthenticationFilterTest {
 
     @Test
     @Story("Проверка JWT-фильтра")
-    @DisplayName("Фильтр пропускает только POST /v1/auth/login")
+    @DisplayName("Фильтр пропускает POST входа и регистрации")
     @Severity(SeverityLevel.NORMAL)
-    void shouldNotFilterOnlyLoginPost() {
+    void skipsLoginAndRegistrationOnlyForPost() {
         MockHttpServletRequest login = new MockHttpServletRequest("POST", "/v1/auth/login");
         login.setServletPath("/v1/auth/login");
         MockHttpServletRequest loginGet = new MockHttpServletRequest("GET", "/v1/auth/login");
         loginGet.setServletPath("/v1/auth/login");
         MockHttpServletRequest otherPost = new MockHttpServletRequest("POST", "/v1/auth/me");
         otherPost.setServletPath("/v1/auth/me");
+        MockHttpServletRequest register = new MockHttpServletRequest("POST", "/v1/auth/register");
+        register.setServletPath("/v1/auth/register");
+        MockHttpServletRequest registerGet = new MockHttpServletRequest("GET", "/v1/auth/register");
+        registerGet.setServletPath("/v1/auth/register");
 
+        assertTrue(filter.shouldNotFilter(register));
+        assertFalse(filter.shouldNotFilter(registerGet));
         assertTrue(filter.shouldNotFilter(login));
         assertFalse(filter.shouldNotFilter(loginGet));
         assertFalse(filter.shouldNotFilter(otherPost));

@@ -57,14 +57,16 @@ public class UserRepository {
         );
     }
 
-    public void insertIfAbsent(String email, String passwordHash) {
-        jdbcTemplate.update("""
+    public Optional<UUID> insertIfAbsent(String email, String passwordHash) {
+        return jdbcTemplate.query("""
                 INSERT INTO users (email, password_hash, account_status)
                 VALUES (?, ?, 'ACTIVE')
                 ON CONFLICT (LOWER(email)) DO NOTHING
+                RETURNING id
                 """,
+                (rs, row) -> rs.getObject("id", UUID.class),
                 email,
                 passwordHash
-        );
+        ).stream().findFirst();
     }
 }

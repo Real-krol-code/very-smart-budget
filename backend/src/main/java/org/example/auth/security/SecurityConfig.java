@@ -41,7 +41,8 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(
                                 HttpMethod.POST,
-                                "/v1/auth/login"
+                                "/v1/auth/login",
+                                "/v1/auth/register"
                         ).permitAll()
                         .requestMatchers(
                                 HttpMethod.GET,

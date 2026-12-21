@@ -7,10 +7,13 @@ import io.qameta.allure.Severity;
 import io.qameta.allure.SeverityLevel;
 import io.qameta.allure.Story;
 import org.example.auth.api.LoginRequest;
+import org.example.auth.api.RegisterRequest;
 import org.example.auth.domain.Actor;
 import org.example.auth.domain.UserAccount;
 import org.example.auth.persistence.UserRepository;
 import org.example.auth.security.JwtService;
+import org.example.budget.CategoryRepository;
+import org.example.common.api.ApiException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -24,6 +27,9 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -38,6 +44,9 @@ class AuthServiceTest {
     private UserRepository userRepository;
 
     @Mock
+    private CategoryRepository categories;
+
+    @Mock
     private JwtService jwtService;
 
     private BCryptPasswordEncoder passwordEncoder;
@@ -49,10 +58,55 @@ class AuthServiceTest {
         passwordEncoder = new BCryptPasswordEncoder(4);
         authService = new AuthService(
                 userRepository,
+                categories,
                 passwordEncoder,
                 jwtService
         );
         userId = UUID.randomUUID();
+    }
+
+    @Test
+    @Story("Регистрация")
+    @DisplayName("Регистрация сохраняет хеш пароля и возвращает сессию")
+    void createsAccountWithNormalizedEmail() {
+        String password = "я".repeat(36);
+        when(userRepository.insertIfAbsent(eq("user@example.com"), anyString()))
+                .thenReturn(Optional.of(userId));
+        when(jwtService.generateAccessToken(userId)).thenReturn("new-token");
+        when(jwtService.getExpirationSeconds()).thenReturn(900L);
+
+        var response = authService.register(new RegisterRequest(" USER@Example.COM ", password));
+
+        assertEquals("new-token", response.accessToken());
+        assertEquals(900, response.expiresInSeconds());
+        verify(userRepository).insertIfAbsent(eq("user@example.com"),
+                argThat(hash -> passwordEncoder.matches(password, hash)));
+        verify(categories).createStarterCategories(userId);
+        verify(userRepository).updateLastLoginAt(userId);
+    }
+
+    @Test
+    @Story("Регистрация")
+    @DisplayName("Занятая почта не даёт доступ к существующему аккаунту")
+    void duplicateEmailDoesNotStartSession() {
+        when(userRepository.insertIfAbsent(eq("user@example.com"), anyString())).thenReturn(Optional.empty());
+        var error = assertThrows(ApiException.class, () ->
+                authService.register(new RegisterRequest("user@example.com", "valid-password")));
+        assertEquals(409, error.status().value());
+        assertEquals("EMAIL_ALREADY_EXISTS", error.code());
+        verifyNoInteractions(categories, jwtService);
+    }
+
+    @Test
+    @Story("Регистрация")
+    @DisplayName("Проверяются и длина пароля в символах, и размер в байтах")
+    void rejectsShortAndOversizedPasswords() {
+        for (String password : new String[]{"a".repeat(11), "я".repeat(37), "😀".repeat(8)}) {
+            var error = assertThrows(ApiException.class, () ->
+                    authService.register(new RegisterRequest("user@example.com", password)));
+            assertEquals(400, error.status().value());
+        }
+        verifyNoInteractions(userRepository, categories, jwtService);
     }
 
     @Test
