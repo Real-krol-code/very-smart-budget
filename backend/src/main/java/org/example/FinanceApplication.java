@@ -1,6 +1,6 @@
 package org.example;
 
-import org.example.finance.SameBankProperties;
+import org.example.integration.bank.SameBankProperties;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.context.properties.ConfigurationPropertiesScan;

@@ -1,5 +1,12 @@
 package org.example.budget;
 
+import org.example.budget.api.CreateBudgetRequest;
+import org.example.budget.api.UpdateBudgetRequest;
+import org.example.budget.domain.Allocation;
+import org.example.budget.domain.Budget;
+import org.example.budget.domain.BudgetCalculator;
+import org.example.budget.domain.Category;
+import org.example.budget.spending.SpendingService;
 import org.example.common.api.ApiException;
 import org.example.common.application.IdempotencyService;
 import org.springframework.http.HttpStatus;

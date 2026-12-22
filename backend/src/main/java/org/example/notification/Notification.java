@@ -1,6 +1,6 @@
 package org.example.notification;
 
-import org.example.budget.Category;
+import org.example.budget.domain.Category;
 import org.example.common.api.EventCursor;
 
 import java.time.OffsetDateTime;

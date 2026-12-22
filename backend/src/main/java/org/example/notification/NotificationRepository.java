@@ -1,8 +1,8 @@
 package org.example.notification;
 
-import org.example.budget.BudgetLimitService.Change;
-import org.example.budget.Category;
-import org.example.budget.SpendingService;
+import org.example.budget.spending.BudgetLimitService.Change;
+import org.example.budget.domain.Category;
+import org.example.budget.spending.SpendingService;
 import org.example.common.api.EventCursor;
 import org.example.notification.Notification.Summary;
 import org.springframework.jdbc.core.simple.JdbcClient;

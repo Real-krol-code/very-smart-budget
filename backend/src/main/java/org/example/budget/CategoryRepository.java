@@ -1,5 +1,6 @@
 package org.example.budget;
 
+import org.example.budget.domain.Category;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
