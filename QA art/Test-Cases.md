@@ -1,7 +1,7 @@
 # Тест-кейсы very-smart-budget
 
-> **Актуализировано:** 21.12.2026, ветка `develop`.
-> **Основание:** текущие контроллеры/DTO, Flyway V1–V13, [основной OpenAPI](../api-contract/openapi.yaml), [contracts.md](../docs/api/contracts.md), реальный Newman-прогон `postman/reports/final` и JaCoCo Combined.
+> **Актуализировано:** 22.12.2026, ветка `feature/registration-test`.
+> **Основание:** текущие контроллеры/DTO, Flyway V1–V13, [основной OpenAPI](../api-contract/openapi.yaml), [contracts.md](../docs/api/contracts.md), реальный Newman-прогон `postman/reports/qa-art` и JaCoCo Combined. Контракт API в рамках аудита регистрации не изменялся.
 
 ## 1. Статусы и правила
 
@@ -18,7 +18,14 @@
 |---|---|---|---|---|
 | AUTH-01 | Успешный вход, верхний регистр логина | 200, `accessToken/tokenType=Bearer/expiresInSeconds`, `Cache-Control: no-store`, `/me` принимает JWT | ✅ | PM-01, PM-02; `AuthServiceTest`, `AuthenticationApiIntegrationTest` |
 | AUTH-02 | Неверный пароль, пустой логин, битый/просроченный/поддельный JWT, Basic вместо Bearer | 401 `UNAUTHORIZED`; без раскрытия существования пользователя | ✅ | PM-01/02; `AuthServiceTest`, `JwtServiceTest`, `JwtAuthenticationFilterTest` |
-| AUTH-03 | Rate limit логина | 5 попыток на клиентский ключ в 60 с; 6-я — 429 `RATE_LIMITED` + `Retry-After>0`; окно скользит, после истечения доступ восстановлен | ✅ | `LoginRateLimiterTest`, `AuthRateLimitIntegrationTest`, PM-01 (05–10) |
+| AUTH-03 | Rate limit логина | 5 попыток на пару `IP + нормализованный login` в 60 с; общий лимит IP — 60 запросов в 60 с; 6-я попытка — 429 `RATE_LIMITED` + `Retry-After>0`; окно скользит, после истечения доступ восстановлен; ключи очищаются, размер таблицы ограничен | ✅ | `LoginRateLimiterTest`, `SlidingWindowRateLimiterTest`, `AuthRateLimitIntegrationTest`, PM-01 (05–10) |
+| AUTH-04 | Успешная регистрация нового пользователя | 201 + JWT, `Cache-Control: no-store`; пользователь сохранён в PostgreSQL; BCrypt cost 12, хеш не равен паролю; email приведён к `strip().toLowerCase(Locale.ROOT)`; создано 6 стартовых EXPENSE-категорий; `/v1/auth/me` и `/v1/categories` доступны с полученным JWT | ✅ | PM-24 (01, 07–10); `AuthServiceTest`, `RegisterRequestTest`, `AuthenticationApiIntegrationTest` |
+| AUTH-05 | Валидация регистрации | Некорректный/пустой email — 400; пустой, пробельный, короче 12 code points или длиннее 72 UTF-8 байт пароль — 400 (`INVALID_PASSWORD_LENGTH`); границы 12 code points и 72 байта допустимы; неизвестные поля (включая `role`) — 400; пароль/хеш/токен не попадают в тело ответа и `toString()` DTO | ✅ | PM-24 (03–06); `RegisterRequestTest`, `AuthServiceTest`, `AuthenticationApiIntegrationTest`, `AuthControllerTest` |
+| AUTH-06 | Дубликат и конкурентная регистрация | Повторный email (в том числе в другом регистре) — 409 `EMAIL_ALREADY_EXISTS`; параллельные запросы с одним email создают ровно одного пользователя и 6 категорий, остальные получают 409; хеш существующего пользователя не меняется | ✅ | PM-24 (02, 11); `AuthenticationApiIntegrationTest.concurrentRegistrationCreatesSingleUser`, `AuthServiceTest` |
+| AUTH-07 | Атомарность регистрации и стартовые категории | При ошибке создания категорий пользователь и все изменения откатываются (транзакция), повторная регистрация после устранения ошибки успешна; повторный вызов создания категорий не создаёт дублей и работает при наличии пользовательской категории | ✅ | `AuthenticationApiIntegrationTest.rollsBackUserWhenStarterCategoryCreationFails`, `starterCategoriesAreIdempotent`, `AuthServiceTest` |
+| AUTH-08 | Заблокированный и удалённый пользователь | Вход с верным паролем — 401 `UNAUTHORIZED`; ранее выданный JWT отклоняется на защищённых endpoint; повторная регистрация того же email — 409, статус в БД не меняется | ✅ | `AuthenticationApiIntegrationTest.blockedAndDeletedUsersAreRejected`, `UserRepositoryIntegrationTest`, `AuthServiceTest` |
+| AUTH-09 | Определение IP для rate limiting | `X-Forwarded-For` игнорируется по умолчанию; принимается только от peer из `APP_RATE_LIMIT_TRUSTED_PROXIES`; цепочка разбирается справа налево, подставленный левый адрес не обходит лимит; некорректный заголовок не доверяется | ✅ | `ClientIpResolverTest`, `AuthControllerTest`, `AuthRateLimitIntegrationTest.spoofedForwardedFor*` |
+| AUTH-10 | Rate limit регистрации | 5 попыток на IP в 60 с; 6-я — 429 `RATE_LIMITED` + `Retry-After>0`; подмена `X-Forwarded-For` не обходит лимит | ✅ | PM-24 (12); `AuthRateLimitIntegrationTest.sixthRegistrationWithinWindowReturns429WithRetryAfter`, `AuthControllerTest` |
 
 ### 2.2 Goals
 
@@ -86,4 +93,4 @@ Smoke реализуется `npm run qa:smoke` (`--only 00,01,02,03,04,08,12,17
 
 ## 4. Regression-набор
 
-`npm run qa:regression` / `node scripts/qa-run.mjs run --reset --push-test --scheduler-test` — все **24** коллекции, **234** запроса, **446** проверок, 0 падений на `postman/reports/final`. Он покрывает все строки таблиц выше, включая негативные и граничные случаи; **assertions не ослаблены**. Для повторяемости `qa-run run/ci` пересоздаёт `same-bank` (in-memory demo state) и сбрасывает same-notification; scheduler-сценарий намеренно использует дату последнего дня месяца, чтобы импортированная операция попадала в limit 100 без нарушения контракта.
+`npm run qa:regression` / `node scripts/qa-run.mjs run --reset --push-test --scheduler-test` — все **25** коллекций, **246** запросов, **474** проверки, 0 падений на `postman/reports/qa-art`. Он покрывает все строки таблиц выше, включая негативные и граничные случаи; **assertions не ослаблены**. Для повторяемости `qa-run run/ci` пересоздаёт `same-bank` (in-memory demo state) и сбрасывает same-notification; scheduler-сценарий намеренно использует дату последнего дня месяца, чтобы импортированная операция попадала в limit 100 без нарушения контракта.

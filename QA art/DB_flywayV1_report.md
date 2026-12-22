@@ -1,6 +1,6 @@
 # Отчёт о тестировании БД (Flyway V1–V13)
 
-> **Актуализировано:** 21.12.2026, ветка `develop`. Имя файла сохранено для истории; отчёт охватывает актуальный набор миграций.
+> **Актуализировано:** 22.12.2026, ветка `feature/registration-test`. Имя файла сохранено для истории; отчёт охватывает актуальный набор миграций. Новых миграций в рамках аудита регистрации не добавлялось.
 
 ## Состав миграций
 
@@ -27,6 +27,7 @@
 | PostgreSQL | `postgres:16-alpine` в Testcontainers и Docker Compose |
 | Flyway | V1–V13 применяются с нуля; checksum/validate успешны; `FlywayMigrationIntegrationTest` — PASS |
 | Схема/ограничения | уникальность idempotency-ключа, один RUNNING sync на connection+month, CHECK статусов/счётчиков sync, limit_amount > 0, immutable bank identity, FK/ownership, partitions + default |
-| Реальные SQL-сценарии | `TransactionQueryIntegrationTest`, `BudgetFlowIntegrationTest`, `GoalServiceIntegrationTest`, `GoalServiceRaceIntegrationTest`, `TransactionSyncIntegrationTest`, `HistoryRepositoryIntegrationTest`, `NotificationRepositoryIntegrationTest`, `AuthRateLimitIntegrationTest` — PASS |
+| Регистрация в БД | существующий уникальный индекс `uq_users_email_lower` обеспечивает атомарность `INSERT ... ON CONFLICT (LOWER(email)) DO NOTHING RETURNING id`; конкурентные HTTP-регистрации создают одного пользователя; ошибка вставки стартовых категорий (DB-триггер) откатывает пользователя; повторный вызов категорий не создаёт дублей — PASS |
+| Реальные SQL-сценарии | `TransactionQueryIntegrationTest`, `BudgetFlowIntegrationTest`, `GoalServiceIntegrationTest`, `GoalServiceRaceIntegrationTest`, `TransactionSyncIntegrationTest`, `HistoryRepositoryIntegrationTest`, `NotificationRepositoryIntegrationTest`, `AuthRateLimitIntegrationTest`, `AuthenticationApiIntegrationTest`, `UserRepositoryIntegrationTest` — PASS |
 | Testcontainers | реальный PostgreSQL, без подмены репозиториев моками; тег `integration`, задача `integrationTest` |
 | Compose | `docker compose config --quiet` — PASS; стек `postgres/same-bank/same-notification/backend` healthy; workflow проверяет `flyway_schema_history` |

@@ -2,14 +2,14 @@
 
 > **Артефакт:** чек-листы API-коллекций Postman, подготовки набора данных PostgreSQL, CI-пайплайна, а также журналы ручного прогона и дефектов.
 >
-> **Источник:** `postman/collections` — **24** коллекций, **234** запросов, **446** проверок.
-> **Сгенерировано:** 2026-12-21 16:40:47 (UTC).
+> **Источник:** `postman/collections` — **25** коллекций, **246** запросов, **474** проверок.
+> **Сгенерировано:** 2026-12-22 17:10:21 (UTC).
 >
-> **Результаты прогона:** `final` — **PASS** · 24 коллекций · 234 запросов · 446 проверок · упало: 0 · 1 мин 30 с.
-> **Окружение:** `Finance App — local` · baseUrl `http://localhost:8080` · connectionId `54c57e4d-d671-40a2-b4ac-19b6c5eb3410` · прогон 2026-12-21T16:40:13.009Z.
+> **Результаты прогона:** `qa-art` — **PASS** · 25 коллекций · 246 запросов · 474 проверок · упало: 0 · 1 мин 33 с.
+> **Окружение:** `Finance App — local` · baseUrl `http://localhost:8080` · connectionId `698312db-123b-49a4-81e7-1cf044c72c8e` · прогон 2026-12-22T17:10:17.585Z.
 >
 > Файл генерируется автоматически из коллекций и переменных окружения. Для ручного заполнения используйте чекбоксы и журналы (разделы 8–9). Для обновления после правок коллекций: `npm run checklist`.
-> Статусы ниже заполнены из результата автоматического прогона; перегенерировать с результатами: `npm run checklist -- --results reports/final`.
+> Статусы ниже заполнены из результата автоматического прогона; перегенерировать с результатами: `npm run checklist -- --results reports/qa-art`.
 
 ## 1. Назначение и как пользоваться
 
@@ -72,6 +72,7 @@
 | 21 | GET /v1/transactions/{transactionId}/history | 21 | 41 | 01 | нет |
 | 22 | Same Notification Service (push) | 13 | 29 | 01 | нет |
 | 23 | Планировщик синхронизации (controlled scheduler run) | 21 | 32 | 01 | нет |
+| 24 | POST /v1/auth/register | 12 | 28 | — | нет |
 
 «Зависит от» — коллекции, которые должны выполниться раньше, чтобы шаг получил нужные переменные окружения. Блокирующие коллекции (00, 01) останавливают прогон: без JWT остальные шаги бессмысленны.
 
@@ -1232,6 +1233,35 @@ _Проверка автоматической синхронизации SyncSc
 - [x] `PM-23-21` **21 — DELETE /test/faults: повторная очистка (200)** — `DELETE /test/faults` → 200 — ✅ PASS
   - проверки: «HTTP 200»
 
+### 24 — POST /v1/auth/register
+
+_Регистрация: нормализация email, BCrypt-невидимый пароль, стартовые категории, JWT, повторная регистрация и rate limiting._
+
+- [x] `PM-24-01` **01 — Успешная регистрация** — `POST /v1/auth/register` → 201 — ✅ PASS
+  - проверки: «HTTP 201»; «JWT response»; «No-store cache policy»; «Password and hash are not exposed»
+- [x] `PM-24-02` **02 — Повторная регистрация с тем же email** — `POST /v1/auth/register` → 409 — ✅ PASS
+  - проверки: «HTTP 409»; «EMAIL_ALREADY_EXISTS response»; «Password is not echoed»
+- [x] `PM-24-03` **03 — Некорректный email** — `POST /v1/auth/register` → 400 — ✅ PASS
+  - проверки: «HTTP 400»; «INVALID_REQUEST»
+- [x] `PM-24-04` **04 — Пустой пароль** — `POST /v1/auth/register` → 400 — ✅ PASS
+  - проверки: «HTTP 400»; «INVALID_REQUEST»
+- [x] `PM-24-05` **05 — Слишком короткий пароль** — `POST /v1/auth/register` → 400 — ✅ PASS
+  - проверки: «HTTP 400»; «INVALID_PASSWORD_LENGTH»
+- [x] `PM-24-06` **06 — Попытка назначить себе роль** — `POST /v1/auth/register` → 400 — ✅ PASS
+  - проверки: «HTTP 400»; «Privilege field rejected»
+- [x] `PM-24-07` **07 — Регистрация с нормализуемым email** — `POST /v1/auth/register` → 201 — ✅ PASS
+  - проверки: «HTTP 201»; «JWT returned»; «Password is not echoed»
+- [x] `PM-24-08` **08 — Вход с нормализованным email** — `POST /v1/auth/login` → 200 — ✅ PASS
+  - проверки: «HTTP 200»; «JWT returned»
+- [x] `PM-24-09` **09 — Полученный JWT открывает /v1/auth/me** — `GET /v1/auth/me` → 200 — ✅ PASS
+  - проверки: «HTTP 200»; «Authenticated user returned»
+- [x] `PM-24-10` **10 — Защищённые стартовые категории доступны** — `GET /v1/categories` → 200 — ✅ PASS
+  - проверки: «HTTP 200»; «Starter categories created exactly once»
+- [x] `PM-24-11` **11 — Повторная регистрация в другом регистре** — `POST /v1/auth/register` → 409 — ✅ PASS
+  - проверки: «HTTP 409»; «Case-insensitive duplicate rejected»
+- [x] `PM-24-12` **12 — Лимит регистрации: шестая попытка возвращает 429** — `POST /v1/auth/register` → 429 — ✅ PASS
+  - проверки: «HTTP 429»; «Rate limit error and Retry-After»
+
 ## 6. Пайплайн CI
 
 Workflow `.github/workflows/postman-newman.yml` запускается на каждый `push` и `pull_request` (и вручную через `workflow_dispatch`).
@@ -1244,11 +1274,11 @@ Workflow `.github/workflows/postman-newman.yml` запускается на ка
 | .env | Скопирован .env.example, сгенерирован JWT_SECRET_BASE64 (>= 32 байта); POSTGRES_*, APP_BOOTSTRAP_*, SPRING_PROFILES_ACTIVE=local, SAME_BANK_SERVICE_TOKEN — из примера | docker compose config проходит без ошибок интерполяции | — |  |
 | Стек | `docker compose up -d --wait postgres same-bank backend` | postgres/same-bank/backend в состоянии healthy, порты 8080/8081 отвечают | логи контейнеров при падении |  |
 | SQL-набор | Оркестратор выполняет 00_prepare_dataset.sql и 01_verify_dataset.sql, забирает connectionId | SQL завершён, connectionId подставлен в Postman Environment | stdout SQL в логе шага |  |
-| Прогон | Коллекции запускаются строго по возрастанию числового префикса (00 → 23), состояние передаётся через exported environment | Все 24 коллекции отработали; token/goalId/budgetId доступны следующим шагам | raw/*.json, junit/*.xml |  |
+| Прогон | Коллекции запускаются строго по возрастанию числового префикса (00 → 24), состояние передаётся через exported environment | Все 25 коллекций отработали; token/goalId/budgetId доступны следующим шагам | raw/*.json, junit/*.xml |  |
 | Отчёт | Сгенерированы report.html, junit.xml, summary.md, result.json | Отчёт открывается локально, JUnit валиден, сводка добавлена в GitHub Step Summary | postman-newman-report (14 дней) |  |
 | Очистка | `docker compose down -v` выполняется всегда | Контейнеры и volume удалены, раннер чистый | — |  |
 
-> Прогон `final` выполнен локально (`npm run qa`), а не через GitHub Actions, поэтому статусы CI-этапов не заполняются.
+> Прогон `qa-art` выполнен локально (`npm run qa`), а не через GitHub Actions, поэтому статусы CI-этапов не заполняются.
 
 ## 7. Переменные Postman Environment
 
@@ -1308,7 +1338,7 @@ Workflow `.github/workflows/postman-newman.yml` запускается на ка
 
 ## 8. Журнал ручного прогона
 
-Заполнено автоматически из прогона `final`. Для ручной приёмки можно править статусы и комментарии; повторная генерация с `--results` перезапишет таблицу.
+Заполнено автоматически из прогона `qa-art`. Для ручной приёмки можно править статусы и комментарии; повторная генерация с `--results` перезапишет таблицу.
 
 | ID | Шаг | Ожидаемый код | Факт. код | Статус | Комментарий / дефект |
 |---|---|---|---|---|---|
@@ -1546,6 +1576,18 @@ Workflow `.github/workflows/postman-newman.yml` запускается на ка
 | PM-23-19 | 19 — POST /test/faults: без сервисного токена (401) | 401 | 401 | PASS |  |
 | PM-23-20 | 20 — DELETE /test/faults: без сервисного токена (401) | 401 | 401 | PASS |  |
 | PM-23-21 | 21 — DELETE /test/faults: повторная очистка (200) | 200 | 200 | PASS |  |
+| PM-24-01 | 01 — Успешная регистрация | 201 | 201 | PASS |  |
+| PM-24-02 | 02 — Повторная регистрация с тем же email | 409 | 409 | PASS |  |
+| PM-24-03 | 03 — Некорректный email | 400 | 400 | PASS |  |
+| PM-24-04 | 04 — Пустой пароль | 400 | 400 | PASS |  |
+| PM-24-05 | 05 — Слишком короткий пароль | 400 | 400 | PASS |  |
+| PM-24-06 | 06 — Попытка назначить себе роль | 400 | 400 | PASS |  |
+| PM-24-07 | 07 — Регистрация с нормализуемым email | 201 | 201 | PASS |  |
+| PM-24-08 | 08 — Вход с нормализованным email | 200 | 200 | PASS |  |
+| PM-24-09 | 09 — Полученный JWT открывает /v1/auth/me | 200 | 200 | PASS |  |
+| PM-24-10 | 10 — Защищённые стартовые категории доступны | 200 | 200 | PASS |  |
+| PM-24-11 | 11 — Повторная регистрация в другом регистре | 409 | 409 | PASS |  |
+| PM-24-12 | 12 — Лимит регистрации: шестая попытка возвращает 429 | 429 | 429 | PASS |  |
 
 ## 9. Журнал дефектов (шаблон)
 
@@ -1576,7 +1618,7 @@ Severity: `Blocker`, `Critical`, `Major`, `Minor`, `Trivial`.
 
 ## 11. Критерии приёмки прогона
 
-- Все коллекции выполнены в порядке номеров `00 → 23` без пропусков.
+- Все коллекции выполнены в порядке номеров `00 → 24` без пропусков.
 - Нет упавших проверок и запросов в `report.html` / `report.md` (кроме явно пропущенных).
 - `junit.xml` не содержит `failure`/`error`; артефакт отчёта приложен к запуску CI.
 - `connectionId`, `token`, `goalId`, `transactionId`, `budgetId` заполнены автоматически — руками не вводятся.
