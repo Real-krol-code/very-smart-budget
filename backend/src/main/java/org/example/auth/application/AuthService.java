@@ -49,7 +49,22 @@ public class AuthService implements AuthModule {
     @Override
     @Transactional
     public LoginResponse register(RegisterRequest request) {
+        if (request == null) {
+            throw ApiException.invalid("request", "INVALID_REQUEST",
+                    "Некорректный запрос");
+        }
+
+        if (request.email() == null || request.email().isBlank()) {
+            throw ApiException.invalid("email", "INVALID_EMAIL",
+                    "Укажите почту");
+        }
+
         String password = request.password();
+        if (password == null || password.isBlank()) {
+            throw ApiException.invalid("password", "INVALID_PASSWORD",
+                    "Укажите пароль");
+        }
+
         if (password.codePointCount(0, password.length()) < MIN_PASSWORD_LENGTH
                 || password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
             throw ApiException.invalid("password", "INVALID_PASSWORD_LENGTH",

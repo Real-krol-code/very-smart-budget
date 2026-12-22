@@ -50,7 +50,7 @@ public class BootstrapAccountsRunner implements ApplicationRunner {
 
         int passwordBytes = password.getBytes(StandardCharsets.UTF_8).length;
 
-        if (password.length() < 12 || passwordBytes > 72) {
+        if (password.codePointCount(0, password.length()) < 12 || passwordBytes > 72) {
             throw new IllegalStateException(
                     "Пароль должен содержать минимум 12 символов и занимать не более 72 байт"
             );

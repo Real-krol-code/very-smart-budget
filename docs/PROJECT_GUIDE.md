@@ -30,7 +30,8 @@ Bootstrap-пользователь создаётся при `APP_BOOTSTRAP_ENAB
 | `APP_BOOTSTRAP_ENABLED/EMAIL/PASSWORD` | демо-пользователь для локального/QA-стенда |
 | `APP_PUSH_ENABLED`, `APP_PUSH_BASE_URL`, `APP_PUSH_TOKEN`, `APP_PUSH_POLL_MS` | PushWorker → Same Notification Service |
 | `SYNC_CRON`, `SAME_BANK_PAGE_SIZE` | расписание и размер страницы синхронизации |
-| `APP_RATE_LIMIT_MAX_ATTEMPTS` / `app.rate-limit.max-attempts` (default 5), `app.rate-limit.window-seconds` (default 60) | лимит логина; 429 + `Retry-After`, ключ — первый `X-Forwarded-For` или remoteAddr |
+| `APP_RATE_LIMIT_MAX_ATTEMPTS` (5), `APP_RATE_LIMIT_IP_MAX_ATTEMPTS` (60), `APP_RATE_LIMIT_REGISTRATION_MAX_ATTEMPTS` (5), `APP_RATE_LIMIT_WINDOW_SECONDS` (60) | лимиты входа (на IP+логин и общий на IP) и регистрации (на IP); 429 + `Retry-After` |
+| `APP_RATE_LIMIT_TRUSTED_PROXIES` (пусто по умолчанию) | CIDR доверенных reverse proxy для `X-Forwarded-For`; без явной настройки заголовок игнорируется, цепочка разбирается справа налево |
 | `app.time-zone` (default UTC) | границы месяца/дедайн/бюджета |
 | `app.cursor-lifetime-seconds` (default 900) | TTL подписанного EventCursor (410 после истечения) |
 
@@ -40,7 +41,7 @@ Bootstrap-пользователь создаётся при `APP_BOOTSTRAP_ENAB
 
 | Пакет/класс | Ответственность |
 |---|---|
-| `auth/api/AuthController`, `auth/application/AuthService`, `LoginRateLimiter` | login/me, JWT, rate limit 5/60с, `Cache-Control: no-store` |
+| `auth/api/AuthController`, `auth/application/AuthService`, `LoginRateLimiter`, `ClientIpResolver` | register/login/me, JWT, rate limit, `Cache-Control: no-store` |
 | `auth/security/JwtService`, `JwtAuthenticationFilter`, `SecurityConfig` | выпуск/проверка JWT, 401/403, stateless security |
 | `finance/GoalController`, `GoalDtos`, `GoalService` | GoalCreate `{name,targetMinor,deadline}`, Idempotency-Key, список-массив, `ACTIVE/ACHIEVED/OVERDUE`, прогресс bp, календарные месяцы, взносы `{amountMinor}` атомарно с `FOR UPDATE`, replay/гонки, legacy null-deadline |
 | `finance/TransactionController`, `TransactionDtos`, `TransactionQueryService`, `TransactionRepository` | `Operation` (`amountMinor`, `direction`, `description`, `category`, `version`, optional merchant/mcc); limit 1..100; EventCursor; detail/topExpenses |
@@ -93,7 +94,7 @@ npm run qa:regression   # полный regression alias
 
 ## 7. Нагрузочное тестирование
 
-`performance-tests/README.md` и `RUNBOOK.md` — архитектура, сценарии и запуск. Обновлены под текущий API: `amountMinor`, `direction`, массив целей, `Idempotency-Key`, `GET /transactions` без удалённых фильтров; логин посылает уникальный `X-Forwarded-For` на VU, чтобы не упираться в лимит 5/мин. Профили: **`load1000` 1000 VU, ramp 30 + hold 150 = 180 с (3 мин); `load5000` 5000 VU, 60 + 300 = 360 с (6 мин); `load10000` 10000 VU, 120 + 480 = 600 с (10 мин)**. Все три требуют `PERF_CONFIRM_NON_PROD=true`, выделенный не-production стенд, достаточный `PERF_GATLING_HEAP`/распределённые генераторы; в обычный CI входит только smoke. Фактические тяжёлые прогоны не выдаются за выполненные без реального запуска.
+`performance-tests/README.md` и `RUNBOOK.md` — архитектура, сценарии и запуск. Обновлены под текущий API: `amountMinor`, `direction`, массив целей, `Idempotency-Key`, `GET /transactions` без удалённых фильтров; изолированный performance-стек явно повышает пороги rate limiter (заголовок `X-Forwarded-For` от клиентов не доверяется). Профили: **`load1000` 1000 VU, ramp 30 + hold 150 = 180 с (3 мин); `load5000` 5000 VU, 60 + 300 = 360 с (6 мин); `load10000` 10000 VU, 120 + 480 = 600 с (10 мин)**. Все три требуют `PERF_CONFIRM_NON_PROD=true`, выделенный не-production стенд, достаточный `PERF_GATLING_HEAP`/распределённые генераторы; в обычный CI входит только smoke. Фактические тяжёлые прогоны не выдаются за выполненные без реального запуска.
 
 ## 8. CI/CD, QA-артефакты, ограничения
 

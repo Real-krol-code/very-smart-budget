@@ -5,9 +5,12 @@ import io.qameta.allure.Feature;
 import io.qameta.allure.Severity;
 import io.qameta.allure.SeverityLevel;
 import io.qameta.allure.Story;
+import jakarta.servlet.http.HttpServletRequest;
 import org.example.auth.application.AuthModule;
 import org.example.auth.application.LoginRateLimiter;
+import org.example.auth.application.RateLimitExceededException;
 import org.example.auth.domain.Actor;
+import org.example.auth.security.ClientIpResolver;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -18,10 +21,13 @@ import org.springframework.http.ResponseEntity;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.mockito.Mockito.any;
 
 @Epic("Аутентификация")
 @Feature("HTTP API аутентификации")
@@ -35,11 +41,15 @@ class AuthControllerTest {
     void setUp() {
         authModule = mock(AuthModule.class);
         rateLimiter = mock(LoginRateLimiter.class);
-        controller = new AuthController(authModule, rateLimiter);
+        controller = new AuthController(
+                authModule,
+                rateLimiter,
+                new ClientIpResolver("")
+        );
     }
 
-    private static jakarta.servlet.http.HttpServletRequest mockRequest(String ip) {
-        jakarta.servlet.http.HttpServletRequest req = mock(jakarta.servlet.http.HttpServletRequest.class);
+    private static HttpServletRequest mockRequest(String ip) {
+        HttpServletRequest req = mock(HttpServletRequest.class);
         when(req.getRemoteAddr()).thenReturn(ip);
         when(req.getHeader("X-Forwarded-For")).thenReturn(null);
         return req;
@@ -47,11 +57,55 @@ class AuthControllerTest {
 
     @Test
     @Story("Регистрация")
-    @DisplayName("Строковое представление запроса регистрации скрывает почту и пароль")
-    void registrationRequestHidesCredentials() {
-        var request = new RegisterRequest("user@example.com", "test-password");
+    @DisplayName("Строковое представление запросов и ответа скрывает секреты")
+    @Severity(SeverityLevel.NORMAL)
+    void credentialsAreRedactedFromToString() {
+        var register = new RegisterRequest("user@example.com", "test-password");
+        var login = new LoginRequest("user@example.com", "test-password");
+        var response = new LoginResponse("secret.jwt.token", "Bearer", 900);
 
-        assertEquals("RegisterRequest[redacted]", request.toString());
+        assertEquals("RegisterRequest[redacted]", register.toString());
+        assertEquals("LoginRequest[redacted]", login.toString());
+        assertEquals("LoginResponse[redacted]", response.toString());
+    }
+
+    @Test
+    @Story("Регистрация")
+    @DisplayName("Успешная регистрация возвращает 201, no-store и проверяет лимит")
+    @Severity(SeverityLevel.CRITICAL)
+    void registerReturnsCreatedNoStoreResponse() {
+        RegisterRequest request = new RegisterRequest("user@example.com", "valid-password");
+        LoginResponse loginResponse = new LoginResponse("new-token", "Bearer", 900);
+        when(rateLimiter.tryAcquireRegistration("127.0.0.1")).thenReturn(true);
+        when(authModule.register(request)).thenReturn(loginResponse);
+
+        ResponseEntity<LoginResponse> response =
+                controller.register(request, mockRequest("127.0.0.1"));
+
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        assertEquals("no-store", response.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL));
+        assertEquals(loginResponse, response.getBody());
+        verify(rateLimiter).tryAcquireRegistration("127.0.0.1");
+        verify(authModule).register(request);
+    }
+
+    @Test
+    @Story("Регистрация")
+    @DisplayName("Превышение лимита регистрации не создаёт пользователя")
+    @Severity(SeverityLevel.CRITICAL)
+    void registerRejectsWhenRateLimitExceeded() {
+        RegisterRequest request = new RegisterRequest("user@example.com", "valid-password");
+        when(rateLimiter.tryAcquireRegistration("10.0.0.1")).thenReturn(false);
+        when(rateLimiter.retryAfterSecondsForRegistration("10.0.0.1")).thenReturn(30L);
+
+        RateLimitExceededException exception = assertThrows(
+                RateLimitExceededException.class,
+                () -> controller.register(request, mockRequest("10.0.0.1"))
+        );
+
+        assertEquals(30L, exception.retryAfterSeconds());
+        assertEquals(429, exception.status().value());
+        verify(authModule, never()).register(any());
     }
 
     @Test
@@ -62,7 +116,7 @@ class AuthControllerTest {
         LoginRequest request = new LoginRequest("user@example.com", "password");
         LoginResponse loginResponse = new LoginResponse("token", "Bearer", 900);
         when(authModule.login(request)).thenReturn(loginResponse);
-        when(rateLimiter.tryAcquire(any())).thenReturn(true);
+        when(rateLimiter.tryAcquireLogin("127.0.0.1", "user@example.com")).thenReturn(true);
 
         ResponseEntity<LoginResponse> response =
                 controller.login(request, mockRequest("127.0.0.1"));
@@ -70,51 +124,49 @@ class AuthControllerTest {
         assertEquals(HttpStatus.OK, response.getStatusCode());
         assertEquals("no-store", response.getHeaders().getFirst(HttpHeaders.CACHE_CONTROL));
         assertEquals(loginResponse, response.getBody());
-        verify(rateLimiter).tryAcquire("127.0.0.1");
+        verify(rateLimiter).tryAcquireLogin("127.0.0.1", "user@example.com");
         verify(authModule).login(request);
     }
 
     @Test
     @Story("HTTP API аутентификации")
-    @DisplayName("При превышении лимита выбрасывается RateLimitExceededException")
+    @DisplayName("При превышении лимита логина выбрасывается RateLimitExceededException")
     @Severity(SeverityLevel.CRITICAL)
     void loginRejectsWhenRateLimitExceeded() {
         LoginRequest request = new LoginRequest("user@example.com", "password");
-        when(rateLimiter.tryAcquire(any())).thenReturn(false);
-        when(rateLimiter.retryAfterSeconds(any())).thenReturn(30L);
+        when(rateLimiter.tryAcquireLogin("10.0.0.1", "user@example.com")).thenReturn(false);
+        when(rateLimiter.retryAfterSecondsForLogin("10.0.0.1", "user@example.com"))
+                .thenReturn(30L);
 
-        org.example.auth.application.RateLimitExceededException exception =
-                org.junit.jupiter.api.Assertions.assertThrows(
-                        org.example.auth.application.RateLimitExceededException.class,
-                        () -> controller.login(request, mockRequest("10.0.0.1"))
-                );
+        RateLimitExceededException exception = assertThrows(
+                RateLimitExceededException.class,
+                () -> controller.login(request, mockRequest("10.0.0.1"))
+        );
 
         assertEquals(30L, exception.retryAfterSeconds());
+        verify(authModule, never()).login(any());
     }
 
     @Test
     @Story("HTTP API аутентификации")
-    @DisplayName("Лимит использует первый X-Forwarded-For, а пустой заголовок игнорирует")
-    @Severity(SeverityLevel.NORMAL)
-    void loginUsesForwardedAddressAndIgnoresBlankHeader() {
+    @DisplayName("X-Forwarded-For не подменяет адрес без настроенных доверенных proxy")
+    @Severity(SeverityLevel.CRITICAL)
+    void loginIgnoresForwardedAddressFromUntrustedPeer() {
         LoginRequest request = new LoginRequest("user@example.com", "password");
         LoginResponse response = new LoginResponse("token", "Bearer", 900);
         when(authModule.login(request)).thenReturn(response);
-        when(rateLimiter.tryAcquire(any())).thenReturn(true);
+        when(rateLimiter.tryAcquireLogin("192.0.2.5", "user@example.com")).thenReturn(true);
 
-        jakarta.servlet.http.HttpServletRequest forwarded =
-                mock(jakarta.servlet.http.HttpServletRequest.class);
-        when(forwarded.getHeader("X-Forwarded-For")).thenReturn(" 203.0.113.7, 10.0.0.1 ");
+        HttpServletRequest forwarded = mock(HttpServletRequest.class);
+        when(forwarded.getRemoteAddr()).thenReturn("192.0.2.5");
+        when(forwarded.getHeader("X-Forwarded-For"))
+                .thenReturn("203.0.113.7, 10.0.0.1");
+
         controller.login(request, forwarded);
 
-        jakarta.servlet.http.HttpServletRequest blank =
-                mock(jakarta.servlet.http.HttpServletRequest.class);
-        when(blank.getHeader("X-Forwarded-For")).thenReturn("   ");
-        when(blank.getRemoteAddr()).thenReturn("192.0.2.5");
-        controller.login(request, blank);
-
-        verify(rateLimiter).tryAcquire("203.0.113.7");
-        verify(rateLimiter).tryAcquire("192.0.2.5");
+        verify(rateLimiter).tryAcquireLogin("192.0.2.5", "user@example.com");
+        verify(rateLimiter, never()).tryAcquireLogin("203.0.113.7", "user@example.com");
+        verify(rateLimiter, never()).tryAcquireLogin("10.0.0.1", "user@example.com");
     }
 
     @Test

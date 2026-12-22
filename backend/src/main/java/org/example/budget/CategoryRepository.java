@@ -23,10 +23,7 @@ public class CategoryRepository {
                 SELECT :user, starter.name, 'EXPENSE'
                 FROM (VALUES ('Продукты'), ('Покупки'), ('Кафе и рестораны'),
                              ('Транспорт'), ('Развлечения'), ('Здоровье')) AS starter(name)
-                WHERE NOT EXISTS (
-                    SELECT 1 FROM categories
-                    WHERE is_active AND category_type = 'EXPENSE' AND (is_system OR user_id = :user)
-                )
+                ON CONFLICT DO NOTHING
                 """).param("user", user).update();
     }
 

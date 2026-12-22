@@ -13,12 +13,15 @@ public record RegisterRequest(
         String email,
 
         @NotBlank(message = "Укажите пароль")
+        @Size(max = 72, message = "Пароль слишком длинный")
         String password
 ) {
     public RegisterRequest {
-        if (email != null) {
-            email = email.strip().toLowerCase(Locale.ROOT);
-        }
+        email = normalizeEmail(email);
+    }
+
+    public static String normalizeEmail(String email) {
+        return email == null ? null : email.strip().toLowerCase(Locale.ROOT);
     }
 
     @Override

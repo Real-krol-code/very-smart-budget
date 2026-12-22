@@ -62,6 +62,13 @@ services:
       APP_PUSH_ENABLED: "false"
       APP_PUSH_BASE_URL: http://127.0.0.1:1
       APP_PUSH_TOKEN: perf-disabled
+      # Load generators originate from one host address. Rate limiting is a
+      # production protection; the isolated performance stack raises the
+      # thresholds explicitly instead of relying on a spoofable
+      # X-Forwarded-For header.
+      APP_RATE_LIMIT_MAX_ATTEMPTS: "100000"
+      APP_RATE_LIMIT_IP_MAX_ATTEMPTS: "100000"
+      APP_RATE_LIMIT_REGISTRATION_MAX_ATTEMPTS: "100000"
       SAME_BANK_BASE_URL: http://127.0.0.1:1
       SAME_BANK_SERVICE_TOKEN: perf-disabled
       SYNC_CRON: "0 0 0 1 1 *"

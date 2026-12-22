@@ -105,10 +105,10 @@ export PERF_CURRENT_MONTH="$PERF_MONTH"
 `PERF_USERS`, если нужен ровно размер VU из профиля. Секреты не выводятся в
 отчёт и логи; JWT остаётся только в памяти сессии.
 
-Gatling отправляет уникальный `X-Forwarded-For` на каждого виртуального
-пользователя, чтобы реальный rate limiter входа (5 попыток/IP/мин) не превращал
-нагрузочный тест в проверку 429. На каждый VU выполняется один вход; JWT
-переиспользуется для остальных запросов сессии.
+Приложение не доверяет `X-Forwarded-For` от прямых клиентов: пороги rate limiter
+явно повышены в изолированном `docker-compose.performance.yml` только для
+нагрузочного стенда. На каждый VU выполняется один вход; JWT переиспользуется
+для остальных запросов сессии.
 
 ## 4. Запуск профилей
 
@@ -178,5 +178,5 @@ docker compose --env-file performance-tests/performance.env -f docker-compose.pe
 | `Configure either PERF_USERS_FILE or PERF_LOGIN/PERF_PASSWORD` | Очистите неиспользуемую переменную в текущей оболочке. |
 | `password authentication failed for user "perf_user"` | Volume создан со старым паролем; пересоздайте только performance-volume (`down -v`, затем `up`). |
 | `OutOfMemoryError`/долгие GC-паузы генератора | Увеличьте `PERF_GATLING_HEAP` и/или используйте несколько генераторов. |
-| Массовые 429 на входе | Убедитесь, что запущен актуальный код с `X-Forwarded-For` в `PerfSteps.login()`; не отключайте rate limiter backend. |
+| Массовые 429 на входе | Проверьте, что стек запущен с `docker-compose.performance.yml` (там явно подняты `APP_RATE_LIMIT_*`); не отключайте rate limiter в production-конфигурации. |
 | `PERF_TRANSACTION_LIMIT must be...` | Фактический максимум API — 100; используйте 1..100. |

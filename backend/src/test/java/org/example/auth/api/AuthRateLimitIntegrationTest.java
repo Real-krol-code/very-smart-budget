@@ -81,4 +81,88 @@ class AuthRateLimitIntegrationTest extends PostgresIntegrationTest {
                     .andExpect(status().isUnauthorized());
         }
     }
+
+    @Test
+    @Story("Rate limiting")
+    @DisplayName("Шестая регистрация за минуту возвращает 429 с Retry-After")
+    @Severity(SeverityLevel.CRITICAL)
+    void sixthRegistrationWithinWindowReturns429WithRetryAfter() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/v1/auth/register")
+                            .with(request -> {
+                                request.setRemoteAddr("198.51.100.70");
+                                return request;
+                            })
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"email":"rl-%s@example.com","password":"short"}
+                                    """.formatted(UUID.randomUUID())))
+                    .andExpect(status().isBadRequest());
+        }
+
+        mockMvc.perform(post("/v1/auth/register")
+                        .with(request -> {
+                            request.setRemoteAddr("198.51.100.70");
+                            return request;
+                        })
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"rl-%s@example.com","password":"short"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", matchesPattern("\\d+")))
+                .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+    }
+
+    @Test
+    @Story("Rate limiting")
+    @DisplayName("Подмена X-Forwarded-For не обходит лимит входа")
+    @Severity(SeverityLevel.CRITICAL)
+    void spoofedForwardedForDoesNotBypassLoginLimit() throws Exception {
+        String body = """
+                {"login":"spoof-%s@example.com","password":"wrong-password"}
+                """.formatted(UUID.randomUUID());
+
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/v1/auth/login")
+                            .header("X-Forwarded-For", "203.0.113." + (i + 1))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isUnauthorized());
+        }
+
+        mockMvc.perform(post("/v1/auth/login")
+                        .header("X-Forwarded-For", "203.0.113.250")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", matchesPattern("\\d+")))
+                .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+    }
+
+    @Test
+    @Story("Rate limiting")
+    @DisplayName("Подмена X-Forwarded-For не обходит лимит регистрации")
+    @Severity(SeverityLevel.CRITICAL)
+    void spoofedForwardedForDoesNotBypassRegistrationLimit() throws Exception {
+        for (int i = 0; i < 5; i++) {
+            mockMvc.perform(post("/v1/auth/register")
+                            .header("X-Forwarded-For", "203.0.113." + (i + 1))
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content("""
+                                    {"email":"spoof-reg-%s@example.com","password":"short"}
+                                    """.formatted(UUID.randomUUID())))
+                    .andExpect(status().isBadRequest());
+        }
+
+        mockMvc.perform(post("/v1/auth/register")
+                        .header("X-Forwarded-For", "203.0.113.250")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"email":"spoof-reg-%s@example.com","password":"short"}
+                                """.formatted(UUID.randomUUID())))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(header().string("Retry-After", matchesPattern("\\d+")))
+                .andExpect(jsonPath("$.code").value("RATE_LIMITED"));
+    }
 }

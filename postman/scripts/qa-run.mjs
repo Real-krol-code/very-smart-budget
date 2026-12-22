@@ -7,7 +7,7 @@
  *                 автоматическое получение connectionId из bank_connections
  *                 и invalidConnectionId для сценариев ошибок Same Bank;
  *   2) test     — запускает коллекции newman строго в порядке числовых префиксов
- *                 (00 → 23), передавая состояние между прогонами через
+ *                 (00 → 24), передавая состояние между прогонами через
  *                 экспорт/импорт Postman Environment;
  *   3) report   — собирает self-contained HTML-отчёт, JUnit XML и Markdown-сводку.
  *

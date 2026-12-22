@@ -89,6 +89,20 @@ class BootstrapAccountsRunnerTest {
 
     @Test
     @Story("Начальные учётные записи")
+    @DisplayName("Пароль короче 12 символов в кодовых точках отклоняется, даже если UTF-16 длина больше")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsShortPasswordMeasuredInCodePoints() {
+        IllegalStateException exception = assertThrows(
+                IllegalStateException.class,
+                () -> runner("user@example.com", "😀".repeat(6)).run(arguments)
+        );
+
+        assertTrue(exception.getMessage().contains("12 символов"));
+        verifyNoInteractions(repository);
+    }
+
+    @Test
+    @Story("Начальные учётные записи")
     @DisplayName("Пароль длиннее 72 байт отклоняется даже при достаточной длине символов")
     @Severity(SeverityLevel.NORMAL)
     void rejectsPasswordLongerThanBcryptByteLimit() {

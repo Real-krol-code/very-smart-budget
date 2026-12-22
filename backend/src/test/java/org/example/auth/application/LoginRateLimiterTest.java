@@ -68,4 +68,75 @@ class LoginRateLimiterTest {
         assertEquals(0L, limiter.retryAfterSeconds("user"));
         assertTrue(limiter.tryAcquire("user"));
     }
+
+    @Test
+    @Story("Лимит входа")
+    @DisplayName("Лимит входа считается по паре IP + нормализованный логин и по общему IP")
+    @Severity(SeverityLevel.CRITICAL)
+    void loginIsLimitedPerIpAndPerNormalizedLogin() {
+        AtomicLong now = new AtomicLong(0L);
+        LoginRateLimiter limiter = new LoginRateLimiter(2, 4, 1, 60, now::get);
+
+        assertTrue(limiter.tryAcquireLogin("198.51.100.1", "User@Example.COM"));
+        assertTrue(limiter.tryAcquireLogin("198.51.100.1", " user@example.com "));
+        assertFalse(limiter.tryAcquireLogin("198.51.100.1", "user@example.com"));
+        assertTrue(limiter.tryAcquireLogin("198.51.100.1", "other@example.com"));
+        assertFalse(limiter.tryAcquireLogin("198.51.100.1", "third@example.com"));
+        assertTrue(limiter.tryAcquireLogin("198.51.100.2", "user@example.com"));
+
+        assertTrue(limiter.retryAfterSecondsForLogin(
+                "198.51.100.1", "user@example.com") > 0);
+        assertEquals(0L, limiter.retryAfterSecondsForLogin(
+                "198.51.100.9", "nobody@example.com"));
+    }
+
+    @Test
+    @Story("Лимит входа")
+    @DisplayName("Исчерпание общего IP-лимита блокирует новый логин до конца окна")
+    @Severity(SeverityLevel.CRITICAL)
+    void ipLimitBlocksNewLoginsUntilWindowExpires() {
+        AtomicLong now = new AtomicLong(0L);
+        LoginRateLimiter limiter = new LoginRateLimiter(10, 1, 5, 5, now::get);
+
+        assertTrue(limiter.tryAcquireLogin("198.51.100.1", "first@example.com"));
+        assertFalse(limiter.tryAcquireLogin("198.51.100.1", "second@example.com"));
+        assertTrue(limiter.retryAfterSecondsForLogin(
+                "198.51.100.1", "second@example.com") > 0);
+
+        now.addAndGet(5_000L);
+        assertTrue(limiter.tryAcquireLogin("198.51.100.1", "second@example.com"));
+    }
+
+    @Test
+    @Story("Лимит регистрации")
+    @DisplayName("Регистрация ограничена по IP и сообщает Retry-After")
+    @Severity(SeverityLevel.CRITICAL)
+    void registrationIsLimitedPerIp() {
+        AtomicLong now = new AtomicLong(0L);
+        LoginRateLimiter limiter = new LoginRateLimiter(10, 10, 1, 10, now::get);
+
+        assertTrue(limiter.tryAcquireRegistration("198.51.100.1"));
+        assertFalse(limiter.tryAcquireRegistration("198.51.100.1"));
+        assertEquals(10L, limiter.retryAfterSecondsForRegistration("198.51.100.1"));
+        assertTrue(limiter.tryAcquireRegistration("198.51.100.2"));
+
+        now.addAndGet(10_000L);
+        assertTrue(limiter.tryAcquireRegistration("198.51.100.1"));
+    }
+
+    @Test
+    @Story("Сброс лимитера")
+    @DisplayName("Сброс очищает лимиты входа и регистрации")
+    @Severity(SeverityLevel.NORMAL)
+    void resetClearsAllWindows() {
+        AtomicLong now = new AtomicLong(0L);
+        LoginRateLimiter limiter = new LoginRateLimiter(1, 1, 1, 60, now::get);
+        limiter.tryAcquireLogin("198.51.100.1", "user@example.com");
+        limiter.tryAcquireRegistration("198.51.100.1");
+
+        limiter.reset();
+
+        assertTrue(limiter.tryAcquireLogin("198.51.100.1", "user@example.com"));
+        assertTrue(limiter.tryAcquireRegistration("198.51.100.1"));
+    }
 }

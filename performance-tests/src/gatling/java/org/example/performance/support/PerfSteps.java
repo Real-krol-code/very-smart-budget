@@ -24,10 +24,9 @@ public final class PerfSteps {
     public static HttpRequestActionBuilder login() {
         return http("POST /v1/auth/login")
                 .post("/v1/auth/login")
-                // Each virtual user behaves like a separate client IP. Without
-                // this, the real per-IP login limiter would turn the load test
-                // into a 429 benchmark instead of measuring the application.
-                .header("X-Forwarded-For", session -> forwardedFor(session.userId()))
+                // docker-compose.performance.yml raises the rate-limit
+                // thresholds for this isolated stack; forwarding headers from
+                // a direct client are intentionally not trusted by the app.
                 .body(StringBody(session -> JsonBody.go(loginBody(session))))
                 .asJson()
                 .check(status().is(200))

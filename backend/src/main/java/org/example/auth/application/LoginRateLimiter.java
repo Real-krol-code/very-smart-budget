@@ -1,73 +1,101 @@
 package org.example.auth.application;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.function.LongSupplier;
 
+/**
+ * Rate limits authentication endpoints.
+ *
+ * <p>Login attempts are limited both per client address and per account
+ * (address + normalized login). Registration attempts are limited per client
+ * address. All windows use a sliding time window.</p>
+ */
 @Component
 public class LoginRateLimiter {
 
-    private final ConcurrentHashMap<String, Deque<Long>> attempts = new ConcurrentHashMap<>();
-    private final int maxAttempts;
-    private final long windowMillis;
-    private final LongSupplier nowMillis;
+    private final SlidingWindowRateLimiter accountAttempts;
+    private final SlidingWindowRateLimiter ipAttempts;
+    private final SlidingWindowRateLimiter registrationAttempts;
 
     @Autowired
     public LoginRateLimiter(
             @Value("${app.rate-limit.max-attempts:5}") int maxAttempts,
-            @Value("${app.rate-limit.window-seconds:60}") long windowSeconds) {
-        this(maxAttempts, windowSeconds, System::currentTimeMillis);
+            @Value("${app.rate-limit.ip-max-attempts:60}") int ipMaxAttempts,
+            @Value("${app.rate-limit.registration-max-attempts:5}") int registrationMaxAttempts,
+            @Value("${app.rate-limit.window-seconds:60}") long windowSeconds
+    ) {
+        this(maxAttempts, ipMaxAttempts, registrationMaxAttempts, windowSeconds,
+                System::currentTimeMillis);
     }
 
     LoginRateLimiter(int maxAttempts, long windowSeconds, LongSupplier nowMillis) {
-        this.maxAttempts = maxAttempts;
-        this.windowMillis = windowSeconds * 1000;
-        this.nowMillis = nowMillis;
+        this(maxAttempts, maxAttempts, maxAttempts, windowSeconds, nowMillis);
     }
 
+    LoginRateLimiter(
+            int maxAttempts,
+            int ipMaxAttempts,
+            int registrationMaxAttempts,
+            long windowSeconds,
+            LongSupplier nowMillis
+    ) {
+        this.accountAttempts =
+                new SlidingWindowRateLimiter(maxAttempts, windowSeconds, nowMillis);
+        this.ipAttempts =
+                new SlidingWindowRateLimiter(ipMaxAttempts, windowSeconds, nowMillis);
+        this.registrationAttempts =
+                new SlidingWindowRateLimiter(registrationMaxAttempts, windowSeconds, nowMillis);
+    }
+
+    public boolean tryAcquireLogin(String clientIp, String login) {
+        String ipKey = String.valueOf(clientIp);
+        return ipAttempts.tryAcquire(ipKey)
+                && accountAttempts.tryAcquire(loginKey(ipKey, login));
+    }
+
+    public long retryAfterSecondsForLogin(String clientIp, String login) {
+        String ipKey = String.valueOf(clientIp);
+        return Math.max(
+                ipAttempts.retryAfterSeconds(ipKey),
+                accountAttempts.retryAfterSeconds(loginKey(ipKey, login))
+        );
+    }
+
+    public boolean tryAcquireRegistration(String clientIp) {
+        return registrationAttempts.tryAcquire(String.valueOf(clientIp));
+    }
+
+    public long retryAfterSecondsForRegistration(String clientIp) {
+        return registrationAttempts.retryAfterSeconds(String.valueOf(clientIp));
+    }
+
+    /**
+     * Low-level single-window operation kept for callers/tests that need to
+     * limit an arbitrary key.
+     */
     public boolean tryAcquire(String key) {
-        long now = nowMillis.getAsLong();
-        Deque<Long> window = attempts.computeIfAbsent(key, k -> new ArrayDeque<>());
-        synchronized (window) {
-            evict(window, now);
-            if (window.size() >= maxAttempts) {
-                return false;
-            }
-            window.addLast(now);
-            return true;
-        }
+        return accountAttempts.tryAcquire(key);
     }
 
     public long retryAfterSeconds(String key) {
-        Deque<Long> window = attempts.get(key);
-        if (window == null) {
-            return 0;
-        }
-        synchronized (window) {
-            long now = nowMillis.getAsLong();
-            evict(window, now);
-            Long oldest = window.peekFirst();
-            if (oldest == null) {
-                return 0;
-            }
-            long retryAt = oldest + windowMillis;
-            return Math.max(1, (retryAt - now + 999) / 1000);
-        }
+        return accountAttempts.retryAfterSeconds(key);
     }
 
     public void reset() {
-        attempts.clear();
+        accountAttempts.reset();
+        ipAttempts.reset();
+        registrationAttempts.reset();
     }
 
-    private void evict(Deque<Long> window, long now) {
-        long cutoff = now - windowMillis;
-        while (!window.isEmpty() && window.peekFirst() <= cutoff) {
-            window.pollFirst();
-        }
+    private static String loginKey(String ipKey, String login) {
+        String normalizedLogin = Objects.toString(login, "")
+                .strip()
+                .toLowerCase(Locale.ROOT);
+        return ipKey + "|" + normalizedLogin;
     }
 }

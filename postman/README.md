@@ -6,7 +6,7 @@
 
 ```text
 postman/
-├── collections/                         # 24 коллекции 00…23, порядок по числовому префиксу
+├── collections/                         # 25 коллекций 00…24, порядок по числовому префиксу
 ├── FinanceApp_Local.postman_environment.json
 ├── scripts/
 │   ├── qa-run.mjs                       # dataset + newman + отчёты + управление Compose
@@ -35,12 +35,12 @@ postman/
 - `login`, `loginUpper`, `password`, `token`, `authenticatedUserId`; `otherUserLogin`, `otherUserToken` — для изоляции доступа;
 - `sameBankClientId` (`finance-backend`) — **обязателен для новых маршрутов Same Bank** `/v1/clients/{clientId}/...` и `/test/clients/{clientId}/...`; qa-run берёт `SAME_BANK_CLIENT_ID`/`QA_SAME_BANK_CLIENT_ID` либо default;
 - `sameBankToken` (`X-Service-Token`), `sameNotificationToken` (Bearer для Same Notification), `externalUserId=ext-user-1`, `connectionId`, `invalidConnectionId`;
-- `rateLimitClientIp` — фиксированный IP для негативного сценария 429; обычные login-запросы получают уникальный `X-Forwarded-For: qa-{{$guid}}`, чтобы не исчерпывать один лимит;
+- `rateLimitClientIp` — фиксированный IP для негативного сценария 429; заголовок `X-Forwarded-For` от прямых клиентов backend больше не доверяет, лимит входа считается по IP+нормализованному логину, а регистрации — по IP;
 - тестовые месяцы `qaMonth=2030-01`, `notificationMonth=2030-02`, `limitMonth=2030-03`, `classificationMonth=2030-04`, `historyMonth=2030-05`, `emptyMonth=2019-01` (создаются `03_prepare_scenarios.sql`);
 - `month`, `goalId`, `contributionId`, `budgetId`, `budgetVersion`, `transactionId`, `transactionVersion`, `firstCategoryId`, `secondCategoryId`, `categoryId`, `notificationFixture*Id`, `pushFixtureNotificationId`, `sameBankCursor`, `syncRunId` и др. — состояние между коллекциями; qa-run экспортирует environment после каждой коллекции;
 - `pushTestEnabled`, `schedulerTestEnabled` — включаются флагами `--push-test`/`--scheduler-test`.
 
-Проверка: `npm run check:environment` (ключи, дубли, URL, IPv4) и `npm run check:collections` (24 коллекции, синтаксис скриптов, зарезервированные имена).
+Проверка: `npm run check:environment` (ключи, дубли, URL, IPv4) и `npm run check:collections` (25 коллекций, синтаксис скриптов, зарезервированные имена).
 
 ## 3. Запуск
 
@@ -50,7 +50,7 @@ npm ci
 npm run check:collections
 npm run check:environment
 
-# полный regression/E2E: reset + все 24 коллекции + push + scheduler
+# полный regression/E2E: reset + все 25 коллекций + push + scheduler
 node scripts/qa-run.mjs run --reset --push-test --scheduler-test --out reports/final
 
 # smoke: только критический путь
@@ -62,14 +62,14 @@ npm run qa:regression
 `qa-run run/ci`:
 1. применяет SQL-набор (`02_reset_qa_data.sql` при `--reset`, `00_prepare_dataset.sql`, `03_prepare_scenarios.sql`, `01_verify_dataset.sql`);
 2. для `run`/`ci` **пересоздаёт контейнер `same-bank`** (in-memory демо/QA-операции не должны зависеть от прошлого прогона) и сбрасывает `same-notification` при `--push-test`; для коллекции 23 переключает backend на `SYNC_CRON=*/10 * * * * *`, после прогона возвращает исходный cron;
-3. запускает Newman строго `00 → 23`, экспортирует environment и сохраняет raw JSON/JUnit;
+3. запускает Newman строго `00 → 24`, экспортирует environment и сохраняет raw JSON/JUnit;
 4. формирует `result.json`, `manifest.json`, `summary.md`, `report.md`, `report.html`, `junit.xml`.
 
 Полезные флаги: `--only 01,23`, `--skip 22`, `--fail-fast`, `--out <dir>`, `--no-dataset`, `--scheduler-test`, `--push-test`, `--reuse-*`; полный список — `node scripts/qa-run.mjs --help`.
 
 ## 4. Коллекции и актуальные проверки
 
-Всего **24 коллекции, 234 запроса, 446 проверок** (`pm.test`). Полный прогон на текущем `develop`: **0 упавших запросов/проверок** (`reports/final`; два последовательных полных прогона после стабилизации — PASS).
+Всего **25 коллекций, 246 запросов, 474 проверки** (`pm.test`). Коллекция `24 — POST /v1/auth/register` добавлена на ветке `feature/registration-test`: успешная регистрация и нормализация email, дубликаты, валидация и защита от назначения роли, вход и защищённые ресурсы с полученным JWT, отсутствие пароля в ответе, rate limiting регистрации. Полный прогон на `develop` ранее: **0 упавших запросов/проверок** (`reports/final`); актуальный результат ветки фиксируется в отдельном отчёте прогона.
 
 | № | Коллекция | Запросов | Ключевые проверки |
 |---:|---|---:|---|

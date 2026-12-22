@@ -5,4 +5,8 @@ public record LoginResponse(
         String tokenType,
         long expiresInSeconds
 ) {
+    @Override
+    public String toString() {
+        return "LoginResponse[redacted]";
+    }
 }

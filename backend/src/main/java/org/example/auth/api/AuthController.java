@@ -6,6 +6,7 @@ import org.example.auth.application.AuthModule;
 import org.example.auth.application.LoginRateLimiter;
 import org.example.auth.application.RateLimitExceededException;
 import org.example.auth.domain.Actor;
+import org.example.auth.security.ClientIpResolver;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -22,14 +23,29 @@ public class AuthController {
 
     private final AuthModule authModule;
     private final LoginRateLimiter rateLimiter;
+    private final ClientIpResolver clientIpResolver;
 
-    public AuthController(AuthModule authModule, LoginRateLimiter rateLimiter) {
+    public AuthController(
+            AuthModule authModule,
+            LoginRateLimiter rateLimiter,
+            ClientIpResolver clientIpResolver
+    ) {
         this.authModule = authModule;
         this.rateLimiter = rateLimiter;
+        this.clientIpResolver = clientIpResolver;
     }
 
     @PostMapping("/register")
-    public ResponseEntity<LoginResponse> register(@Valid @RequestBody RegisterRequest request) {
+    public ResponseEntity<LoginResponse> register(
+            @Valid @RequestBody RegisterRequest request,
+            HttpServletRequest httpRequest
+    ) {
+        String clientIp = clientIpResolver.resolve(httpRequest);
+        if (!rateLimiter.tryAcquireRegistration(clientIp)) {
+            throw new RateLimitExceededException(
+                    rateLimiter.retryAfterSecondsForRegistration(clientIp)
+            );
+        }
         return ResponseEntity.status(HttpStatus.CREATED)
                 .cacheControl(CacheControl.noStore())
                 .body(authModule.register(request));
@@ -40,9 +56,11 @@ public class AuthController {
             @Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest
     ) {
-        String clientKey = clientKey(httpRequest);
-        if (!rateLimiter.tryAcquire(clientKey)) {
-            throw new RateLimitExceededException(rateLimiter.retryAfterSeconds(clientKey));
+        String clientIp = clientIpResolver.resolve(httpRequest);
+        if (!rateLimiter.tryAcquireLogin(clientIp, request.login())) {
+            throw new RateLimitExceededException(
+                    rateLimiter.retryAfterSecondsForLogin(clientIp, request.login())
+            );
         }
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
@@ -56,13 +74,5 @@ public class AuthController {
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noStore())
                 .body(new CurrentUserResponse(actor.userId()));
-    }
-
-    private String clientKey(HttpServletRequest request) {
-        String forwarded = request.getHeader("X-Forwarded-For");
-        if (forwarded != null && !forwarded.isBlank()) {
-            return forwarded.split(",")[0].trim();
-        }
-        return request.getRemoteAddr();
     }
 }

@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.util.Optional;
@@ -31,6 +32,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -68,6 +70,7 @@ class AuthServiceTest {
     @Test
     @Story("Регистрация")
     @DisplayName("Регистрация сохраняет хеш пароля и возвращает сессию")
+    @Severity(SeverityLevel.CRITICAL)
     void createsAccountWithNormalizedEmail() {
         String password = "я".repeat(36);
         when(userRepository.insertIfAbsent(eq("user@example.com"), anyString()))
@@ -88,6 +91,7 @@ class AuthServiceTest {
     @Test
     @Story("Регистрация")
     @DisplayName("Занятая почта не даёт доступ к существующему аккаунту")
+    @Severity(SeverityLevel.CRITICAL)
     void duplicateEmailDoesNotStartSession() {
         when(userRepository.insertIfAbsent(eq("user@example.com"), anyString())).thenReturn(Optional.empty());
         var error = assertThrows(ApiException.class, () ->
@@ -100,13 +104,96 @@ class AuthServiceTest {
     @Test
     @Story("Регистрация")
     @DisplayName("Проверяются и длина пароля в символах, и размер в байтах")
+    @Severity(SeverityLevel.CRITICAL)
     void rejectsShortAndOversizedPasswords() {
-        for (String password : new String[]{"a".repeat(11), "я".repeat(37), "😀".repeat(8)}) {
+        for (String password : new String[]{
+                "a".repeat(11),
+                "a".repeat(73),
+                "я".repeat(37),
+                "😀".repeat(8),
+                "😀".repeat(19),
+                "",
+                "            "
+        }) {
             var error = assertThrows(ApiException.class, () ->
                     authService.register(new RegisterRequest("user@example.com", password)));
             assertEquals(400, error.status().value());
         }
         verifyNoInteractions(userRepository, categories, jwtService);
+    }
+
+    @Test
+    @Story("Регистрация")
+    @DisplayName("Пустой запрос и отсутствующие email или пароль отклоняются без обращения к БД")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsMissingRegistrationFields() {
+        assertThrows(ApiException.class, () -> authService.register(null));
+        assertThrows(ApiException.class, () ->
+                authService.register(new RegisterRequest(null, "valid-password")));
+        assertThrows(ApiException.class, () ->
+                authService.register(new RegisterRequest("  ", "valid-password")));
+        assertThrows(ApiException.class, () ->
+                authService.register(new RegisterRequest("user@example.com", null)));
+
+        verifyNoInteractions(userRepository, categories, jwtService);
+    }
+
+    @Test
+    @Story("Регистрация")
+    @DisplayName("Пароль ровно минимальной длины и граница 72 байта допустимы")
+    @Severity(SeverityLevel.CRITICAL)
+    void acceptsPasswordLengthBoundaries() {
+        when(userRepository.insertIfAbsent(anyString(), anyString()))
+                .thenReturn(Optional.of(userId));
+        when(jwtService.generateAccessToken(userId)).thenReturn("new-token");
+        when(jwtService.getExpirationSeconds()).thenReturn(900L);
+
+        for (String password : new String[]{"a".repeat(12), "a".repeat(72), "😀".repeat(18)}) {
+            var response = authService.register(
+                    new RegisterRequest("user@example.com", password)
+            );
+            assertEquals("new-token", response.accessToken());
+        }
+
+        verify(userRepository, times(3)).insertIfAbsent(
+                eq("user@example.com"),
+                argThat(hash -> passwordEncoder.matches("a".repeat(12), hash)
+                        || passwordEncoder.matches("a".repeat(72), hash)
+                        || passwordEncoder.matches("😀".repeat(18), hash))
+        );
+        verify(categories, times(3)).createStarterCategories(userId);
+    }
+
+    @Test
+    @Story("Регистрация")
+    @DisplayName("Ошибка сохранения пользователя не создаёт категории и не выдаёт токен")
+    @Severity(SeverityLevel.CRITICAL)
+    void propagatesUserSaveFailureWithoutStartingSession() {
+        when(userRepository.insertIfAbsent(eq("user@example.com"), anyString()))
+                .thenThrow(new DataAccessResourceFailureException("database down"));
+
+        assertThrows(DataAccessResourceFailureException.class, () ->
+                authService.register(new RegisterRequest("user@example.com", "valid-password")));
+
+        verifyNoInteractions(categories, jwtService);
+        verify(userRepository, never()).updateLastLoginAt(userId);
+    }
+
+    @Test
+    @Story("Регистрация")
+    @DisplayName("Ошибка создания стартовых категорий не выдаёт токен")
+    @Severity(SeverityLevel.CRITICAL)
+    void propagatesCategoryFailureWithoutStartingSession() {
+        when(userRepository.insertIfAbsent(eq("user@example.com"), anyString()))
+                .thenReturn(Optional.of(userId));
+        org.mockito.Mockito.doThrow(new DataAccessResourceFailureException("categories failed"))
+                .when(categories).createStarterCategories(userId);
+
+        assertThrows(DataAccessResourceFailureException.class, () ->
+                authService.register(new RegisterRequest("user@example.com", "valid-password")));
+
+        verifyNoInteractions(jwtService);
+        verify(userRepository, never()).updateLastLoginAt(userId);
     }
 
     @Test
@@ -338,6 +425,47 @@ class AuthServiceTest {
         );
 
         verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    @Story("Проверка токена доступа")
+    @DisplayName("IllegalArgumentException при разборе токена также трактуется как недействительный токен")
+    @Severity(SeverityLevel.NORMAL)
+    void rejectsMalformedToken() {
+        when(jwtService.parseAccessToken("malformed"))
+                .thenThrow(new IllegalArgumentException("malformed"));
+
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> authService.authenticate("malformed")
+        );
+
+        verifyNoInteractions(userRepository);
+    }
+
+    @Test
+    @Story("Ограничения bcrypt")
+    @DisplayName("Вход с паролем ровно 72 байта успешен, 73 байта — отклонён")
+    @Severity(SeverityLevel.CRITICAL)
+    void loginEnforcesBcryptByteBoundary() {
+        String maxPassword = "a".repeat(72);
+        UserAccount account = account("user@example.com", maxPassword, "ACTIVE");
+        when(userRepository.findByLogin("user@example.com"))
+                .thenReturn(Optional.of(account));
+        when(jwtService.generateAccessToken(userId)).thenReturn("token");
+        when(jwtService.getExpirationSeconds()).thenReturn(900L);
+
+        assertEquals(
+                "token",
+                authService.login(new LoginRequest("user@example.com", maxPassword))
+                        .accessToken()
+        );
+
+        assertThrows(
+                InvalidCredentialsException.class,
+                () -> authService.login(new LoginRequest(
+                        "user@example.com", "a".repeat(73)))
+        );
     }
 
     private UserAccount account(
