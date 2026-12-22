@@ -46,6 +46,15 @@ class AuthControllerTest {
     }
 
     @Test
+    @Story("Регистрация")
+    @DisplayName("Строковое представление запроса регистрации скрывает почту и пароль")
+    void registrationRequestHidesCredentials() {
+        var request = new RegisterRequest("user@example.com", "test-password");
+
+        assertEquals("RegisterRequest[redacted]", request.toString());
+    }
+
+    @Test
     @Story("HTTP API аутентификации")
     @DisplayName("Успешный логин возвращает токен с запретом кеширования и проверяет лимит")
     @Severity(SeverityLevel.CRITICAL)
