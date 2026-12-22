@@ -41,13 +41,18 @@ tasks.named('test') {
 
 // Performance tests are a separate quality gate. They never depend on backend
 // classes, Spring, or test fixtures from the other modules.
+def gatlingHeap = (System.getenv('PERF_GATLING_HEAP') ?: '1G').trim()
+if (gatlingHeap.isEmpty()) {
+    gatlingHeap = '1G'
+}
+
 gatling {
     includeMainOutput = false
     includeTestOutput = false
     jvmArgs = [
             '-server',
             '-Xms256M',
-            '-Xmx1G',
+            "-Xmx${gatlingHeap}",
             '-Dfile.encoding=UTF-8',
             '--add-opens=java.base/java.lang=ALL-UNNAMED',
             '--add-opens=java.base/jdk.internal.misc=ALL-UNNAMED'

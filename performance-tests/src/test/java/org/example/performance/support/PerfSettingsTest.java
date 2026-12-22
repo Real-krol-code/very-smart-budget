@@ -10,6 +10,9 @@ import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.LongStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -56,6 +59,55 @@ class PerfSettingsTest {
     }
 
     @Test
+    void explicitLoadProfilesSelect25And100Users() {
+        for (String name : List.of("load25", "normal", "25")) {
+            PerfSettings profile = new PerfSettings(Map.of("PERF_PROFILE", name));
+            assertEquals(PerfSettings.Profile.NORMAL, profile.profile());
+            assertEquals(25, profile.users());
+            assertEquals(30, profile.rampSeconds());
+            assertEquals(180, profile.holdSeconds());
+        }
+        for (String name : List.of("load100", "stress", "100")) {
+            PerfSettings profile = new PerfSettings(Map.of("PERF_PROFILE", name));
+            assertEquals(PerfSettings.Profile.STRESS, profile.profile());
+            assertEquals(100, profile.users());
+            assertEquals(60, profile.rampSeconds());
+            assertEquals(180, profile.holdSeconds());
+            assertTrue(profile.profile().heavy());
+        }
+    }
+
+    @Test
+    void requestedHighScaleProfilesUseExactUserAndDurationBudgets() {
+        Map<String, Integer> usersByProfile = Map.of(
+                "load1000", 1000, "1000", 1000,
+                "load5000", 5000, "5000", 5000,
+                "load10000", 10000, "10000", 10000
+        );
+        for (Map.Entry<String, Integer> entry : usersByProfile.entrySet()) {
+            PerfSettings profile = new PerfSettings(Map.of("PERF_PROFILE", entry.getKey()));
+            assertEquals(entry.getValue(), profile.users(), entry.getKey());
+            assertEquals(100, profile.thinkTimeMs(), entry.getKey());
+            assertEquals(100.0, profile.maxFailedPercent(), entry.getKey());
+            assertTrue(profile.profile().heavy(), entry.getKey());
+        }
+        assertProfileDuration("load1000", 30, 150, 180);
+        assertProfileDuration("load5000", 60, 300, 360);
+        assertProfileDuration("load10000", 120, 480, 600);
+        assertThrows(IllegalArgumentException.class,
+                () -> new PerfSettings(Map.of("PERF_PROFILE", "load2000")));
+        assertThrows(IllegalArgumentException.class,
+                () -> new PerfSettings(Map.of("PERF_PROFILE", "load4000")));
+    }
+
+    private static void assertProfileDuration(String name, int ramp, int hold, int total) {
+        PerfSettings profile = new PerfSettings(Map.of("PERF_PROFILE", name));
+        assertEquals(ramp, profile.rampSeconds(), name + " ramp");
+        assertEquals(hold, profile.holdSeconds(), name + " hold");
+        assertEquals(total, profile.rampSeconds() + profile.holdSeconds(), name + " total duration");
+    }
+
+    @Test
     void invalidProfileAndInvalidNumbersFailBeforeTheRun() {
         assertThrows(IllegalArgumentException.class,
                 () -> new PerfSettings(Map.of("PERF_PROFILE", "load")));
@@ -64,10 +116,22 @@ class PerfSettingsTest {
         assertThrows(IllegalArgumentException.class,
                 () -> new PerfSettings(Map.of("PERF_USERS", "0")).users());
         assertThrows(IllegalArgumentException.class,
+                () -> new PerfSettings(Map.of("PERF_TRANSACTION_LIMIT", "101")).transactionLimit());
+        assertThrows(IllegalArgumentException.class,
                 () -> new PerfSettings(Map.of("PERF_MAX_FAILED_PERCENT", "101")).maxFailedPercent());
         assertThrows(IllegalArgumentException.class,
                 () -> new PerfSettings(Map.of("PERF_BUDGET_CONCURRENT_UPDATES", "1"))
                         .budgetConcurrentUpdates());
+    }
+
+    @Test
+    void forwardedForGivesEachOfTenThousandVirtualUsersADistinctIPv4Address() {
+        Set<String> addresses = LongStream.rangeClosed(1, 10_000)
+                .mapToObj(PerfSteps::forwardedFor)
+                .collect(Collectors.toSet());
+        assertEquals(10_000, addresses.size());
+        assertTrue(addresses.stream().allMatch(address ->
+                address.matches("198\\.18\\.\\d{1,3}\\.\\d{1,3}")));
     }
 
     @Test
@@ -155,6 +219,15 @@ class PerfSettingsTest {
                 () -> new PerfSettings(stress).validateTarget(false, false));
         stress.put("PERF_CONFIRM_NON_PROD", "true");
         new PerfSettings(stress).validateTarget(false, false);
+
+        for (String profile : List.of("load1000", "load5000", "load10000")) {
+            Map<String, String> highScale = new HashMap<>(safe);
+            highScale.put("PERF_PROFILE", profile);
+            assertThrows(IllegalArgumentException.class,
+                    () -> new PerfSettings(highScale).validateTarget(false, false), profile);
+            highScale.put("PERF_CONFIRM_NON_PROD", "true");
+            new PerfSettings(highScale).validateTarget(false, false);
+        }
     }
 
     @Test

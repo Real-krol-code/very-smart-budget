@@ -2,14 +2,14 @@
 
 > **Артефакт:** чек-листы API-коллекций Postman, подготовки набора данных PostgreSQL, CI-пайплайна, а также журналы ручного прогона и дефектов.
 >
-> **Источник:** `postman/collections` — **24** коллекций, **228** запросов, **426** проверок.
-> **Сгенерировано:** 2026-12-15 05:20:35 (UTC).
+> **Источник:** `postman/collections` — **24** коллекций, **234** запросов, **446** проверок.
+> **Сгенерировано:** 2026-12-21 16:40:47 (UTC).
 >
-> **Результаты прогона:** `ci-auto-local` — **PASS** · 24 коллекций · 228 запросов · 426 проверок · упало: 0 · 1 мин 28 с.
-> **Окружение:** `Finance App — local` · baseUrl `http://localhost:8080` · connectionId `371ef08c-f6f6-4cf0-af30-a82b85f3e7fc` · прогон 2026-12-15T05:09:31.821Z.
+> **Результаты прогона:** `final` — **PASS** · 24 коллекций · 234 запросов · 446 проверок · упало: 0 · 1 мин 30 с.
+> **Окружение:** `Finance App — local` · baseUrl `http://localhost:8080` · connectionId `54c57e4d-d671-40a2-b4ac-19b6c5eb3410` · прогон 2026-12-21T16:40:13.009Z.
 >
 > Файл генерируется автоматически из коллекций и переменных окружения. Для ручного заполнения используйте чекбоксы и журналы (разделы 8–9). Для обновления после правок коллекций: `npm run checklist`.
-> Статусы ниже заполнены из результата автоматического прогона; перегенерировать с результатами: `npm run checklist -- --results reports/ci-auto-local`.
+> Статусы ниже заполнены из результата автоматического прогона; перегенерировать с результатами: `npm run checklist -- --results reports/final`.
 
 ## 1. Назначение и как пользоваться
 
@@ -49,22 +49,22 @@
 | № | Коллекция | Запросов | Проверок | Зависит от | Блокирующая |
 |---:|---|---:|---:|---|---|
 | 00 | Health check (Backend + Same Bank) | 2 | 2 | — | да |
-| 01 | POST /v1/auth/login | 4 | 7 | — | да |
+| 01 | POST /v1/auth/login | 10 | 19 | — | да |
 | 02 | GET /v1/auth/me | 4 | 5 | 01 | нет |
 | 03 | GET /v1/categories | 4 | 6 | 01 | нет |
-| 04 | POST /v1/goals | 4 | 5 | 01 | нет |
-| 05 | GET /v1/goals | 13 | 29 | 01 | нет |
+| 04 | POST /v1/goals | 7 | 13 | 01 | нет |
+| 05 | GET /v1/goals | 8 | 19 | 01 | нет |
 | 06 | GET /v1/goals/{goalId} | 4 | 5 | 01, 04 | нет |
-| 07 | POST /v1/goals/{goalId}/contributions | 16 | 27 | 01, 04 | нет |
+| 07 | POST /v1/goals/{goalId}/contributions | 16 | 30 | 01, 04 | нет |
 | 08 | POST /v1/sync/bank-connections/{connectionId} | 13 | 23 | 01 | нет |
-| 09 | GET /v1/transactions | 4 | 7 | 01 | нет |
+| 09 | GET /v1/transactions | 6 | 14 | 01 | нет |
 | 10 | GET /v1/transactions/{transactionId} | 4 | 5 | 01, 09 | нет |
 | 11 | PUT /v1/transactions/{transactionId}/category | 11 | 21 | 01, 03, 09 | нет |
 | 12 | POST /v1/budgets | 4 | 6 | 01, 03 | нет |
 | 13 | GET /v1/budgets/{budgetId} | 4 | 5 | 01, 12 | нет |
 | 14 | PUT /v1/budgets/{budgetId} | 4 | 5 | 01, 03, 12 | нет |
-| 15 | GET Same Bank /v1/users/{externalUserId}/transactions | 4 | 6 | — | нет |
-| 16 | POST Same Bank /test/users/{externalUserId}/transactions | 4 | 5 | — | нет |
+| 15 | GET Same Bank /v1/clients/{clientId}/users/{externalUserId}/transactions | 4 | 6 | — | нет |
+| 16 | POST Same Bank /test/clients/{clientId}/users/{externalUserId}/transactions | 4 | 5 | — | нет |
 | 17 | GET /v1/dashboard | 14 | 38 | 01, 03 | нет |
 | 18 | GET /v1/notifications | 9 | 25 | 01, 03 | нет |
 | 19 | Уведомления при достижении лимитов бюджета | 30 | 58 | 01 | нет |
@@ -83,7 +83,7 @@
 
 | ID | Проверка | Ожидаемый результат | Блокирующая | Статус |
 |---|---|---|---|---|
-| SQL-01 | Flyway-миграции применены | Все миграции V1…V12 имеют success = true. | да |  |
+| SQL-01 | Flyway-миграции применены | Все миграции V1…V13 имеют success = true. | да |  |
 | SQL-02 | Bootstrap-пользователь существует и ACTIVE | Ровно одна строка, account_status = ACTIVE. | да |  |
 | SQL-03 | Две активные EXPENSE-категории | >= 2 активные пользовательские категории EXPENSE (QA Groceries, QA Transport). | да |  |
 | SQL-04 | Активное подключение SAME_BANK | Одна ACTIVE-строка; её id автоматически попадает в Postman-переменную connectionId. | да |  |
@@ -95,7 +95,7 @@
 
 #### SQL-01 — Flyway-миграции применены
 
-**Назначение:** Схема БД соответствует ветке (V1–V12), иначе API-тесты бессмысленны.
+**Назначение:** Схема БД соответствует ветке (V1–V13), иначе API-тесты бессмысленны.
 
 **SQL / команда:**
 
@@ -105,7 +105,7 @@ FROM flyway_schema_history
 ORDER BY installed_rank;
 ```
 
-**Ожидаемый результат:** Все миграции V1…V12 имеют success = true.
+**Ожидаемый результат:** Все миграции V1…V13 имеют success = true.
 
 **Блокирующая:** да
 
@@ -256,6 +256,18 @@ _Проверка логина: успешная выдача JWT, неверн�
 - [x] `PM-01-04` **04 — Login в верхнем регистре** — `POST /v1/auth/login` → 200 **(блокирующая)** — ✅ PASS
   - записывает в env: `token`
   - проверки: «HTTP 200»; «Case-insensitive login returns JWT»
+- [x] `PM-01-05` **05 — Rate limit: неудачная попытка 1 из 5** — `POST /v1/auth/login` → 401 — ✅ PASS
+  - проверки: «HTTP 401»; «UNAUTHORIZED»
+- [x] `PM-01-06` **06 — Rate limit: неудачная попытка 2 из 5** — `POST /v1/auth/login` → 401 — ✅ PASS
+  - проверки: «HTTP 401»; «UNAUTHORIZED»
+- [x] `PM-01-07` **07 — Rate limit: неудачная попытка 3 из 5** — `POST /v1/auth/login` → 401 — ✅ PASS
+  - проверки: «HTTP 401»; «UNAUTHORIZED»
+- [x] `PM-01-08` **08 — Rate limit: неудачная попытка 4 из 5** — `POST /v1/auth/login` → 401 — ✅ PASS
+  - проверки: «HTTP 401»; «UNAUTHORIZED»
+- [x] `PM-01-09` **09 — Rate limit: неудачная попытка 5 из 5** — `POST /v1/auth/login` → 401 — ✅ PASS
+  - проверки: «HTTP 401»; «UNAUTHORIZED»
+- [x] `PM-01-10` **10 — Rate limit: шестая попытка возвращает 429** — `POST /v1/auth/login` → 429 — ✅ PASS
+  - проверки: «HTTP 429»; «Rate limit error and Retry-After»
 
 ### 02 — GET /v1/auth/me
 
@@ -294,79 +306,70 @@ _Проверка доступных категорий, их структуры
 
 ### 04 — POST /v1/goals
 
-_Создание цели и проверки валидности полей. Положительный запрос первым сохраняет goalId в окружение._
+_Создание цели по текущему GoalCreate (name/targetMinor/deadline), обязательный Idempotency-Key, валидация схемы и бизнес-правила, повтор и конфликт ключа._
 
 **Зависит от коллекций:** 01.
 
 - [x] `PM-04-01` **01 — Создать цель** — `POST /v1/goals` → 201 — ✅ PASS
   - зависит от: коллекции 01
-  - записывает в env: `goalId`
-  - проверки: «HTTP 201 Created»; «Goal response has required fields»
-- [x] `PM-04-02` **02 — Нулевая сумма** — `POST /v1/goals` → 400 — ✅ PASS
+  - записывает в env: `goalCreateKey`, `goalId`
+  - проверки: «HTTP 201 Created»; «Goal response matches current GoalView»
+- [x] `PM-04-02` **02 — Нулевая targetMinor** — `POST /v1/goals` → 400 — ✅ PASS
+  - зависит от: коллекции 01
+  - проверки: «HTTP 400»; «Schema error identifies targetMinor»
+- [x] `PM-04-03` **03 — Пропущен deadline** — `POST /v1/goals` → 400 — ✅ PASS
+  - зависит от: коллекции 01
+  - проверки: «HTTP 400»; «INVALID_REQUEST»
+- [x] `PM-04-04` **04 — Прошедший deadline** — `POST /v1/goals` → 422 — ✅ PASS
+  - зависит от: коллекции 01
+  - проверки: «HTTP 422»; «DEADLINE_IN_PAST»
+- [x] `PM-04-05` **05 — Без Idempotency-Key** — `POST /v1/goals` → 400 — ✅ PASS
   - зависит от: коллекции 01
   - проверки: «HTTP 400»
-- [x] `PM-04-03` **03 — Некорректная валюта** — `POST /v1/goals` → 400 — ✅ PASS
+- [x] `PM-04-06` **06 — Повтор с тем же ключом** — `POST /v1/goals` → 201 — ✅ PASS
   - зависит от: коллекции 01
-  - проверки: «HTTP 400»
-- [x] `PM-04-04` **04 — Прошедшая targetDate** — `POST /v1/goals` → 400 — ✅ PASS
+  - внутри коллекции: сначала 1. 01 — Создать цель
+  - проверки: «HTTP 201 on replay»; «Replay returns the original goal id»
+- [x] `PM-04-07` **07 — Тот же ключ с другим телом** — `POST /v1/goals` → 409 — ✅ PASS
   - зависит от: коллекции 01
-  - проверки: «HTTP 400»
+  - внутри коллекции: сначала 1. 01 — Создать цель
+  - проверки: «HTTP 409»; «CONFLICT»
 
 ### 05 — GET /v1/goals
 
-_Проверка списка целей, фильтра статуса и валидации курсора. Расширение (запросы 05–13): три новые цели для проверки следующей страницы и отсутствия дублей между страницами; отдельная цель доводится до COMPLETED, после чего проверяется корректность фильтров ACTIVE и COMPLETED при наличии целей с разными статусами. Текущий контракт: неизвестное значение status не валидируется — фильтр просто не находит совпадений и возвращает пустую страницу (200). Если в API появится валидация статуса, вернуть ожидание 400._
+_Текущий контракт: список целей возвращает массив всех целей пользователя без фильтров и курсоров. Проверяются схема GoalView, создание, пополнение до ACHIEVED, отражение статуса в списке и защита JWT._
 
 **Зависит от коллекций:** 01.
 
-- [x] `PM-05-01` **01 — Список целей** — `GET /v1/goals?limit=50` → 200 — ✅ PASS
+- [x] `PM-05-01` **01 — Список целей — массив GoalView** — `GET /v1/goals` → 200 — ✅ PASS
   - зависит от: коллекции 01
-  - проверки: «HTTP 200»; «Goal page shape»; «Progress fields»
-- [x] `PM-05-02` **02 — Фильтр активных целей** — `GET /v1/goals?status=ACTIVE&limit=50` → 200 — ✅ PASS
+  - проверки: «HTTP 200»; «List is a plain array»; «Every item has current GoalView fields»
+- [x] `PM-05-02` **02 — Создать цель для списка A** — `POST /v1/goals` → 201 — ✅ PASS
   - зависит от: коллекции 01
-  - проверки: «HTTP 200»; «Every item is ACTIVE»
-- [x] `PM-05-03` **03 — Неизвестный статус (пустая страница)** — `GET /v1/goals?status=UNKNOWN` → 200 — ✅ PASS
+  - записывает в env: `listKeyA`, `listGoalAId`
+  - проверки: «HTTP 201»; «New goal is ACTIVE and independent»
+- [x] `PM-05-03` **03 — Создать цель для списка B** — `POST /v1/goals` → 201 — ✅ PASS
   - зависит от: коллекции 01
-  - проверки: «HTTP 200»; «Unknown status returns empty page»; «Cursor is empty»
-- [x] `PM-05-04` **04 — Некорректный cursor** — `GET /v1/goals?cursor=not-a-valid-cursor` → 400 — ✅ PASS
+  - записывает в env: `listKeyB`, `listGoalBId`
+  - проверки: «HTTP 201»; «New goal is ACTIVE and independent»
+- [x] `PM-05-04` **04 — Создать цель для списка C** — `POST /v1/goals` → 201 — ✅ PASS
   - зависит от: коллекции 01
-  - проверки: «HTTP 400»
-- [x] `PM-05-05` **05 — Создать цель для пагинации №1** — `POST /v1/goals` → 201 — ✅ PASS
+  - записывает в env: `listKeyC`, `listGoalCId`
+  - проверки: «HTTP 201»; «New goal is ACTIVE and independent»
+- [x] `PM-05-05` **05 — Все созданные цели присутствуют** — `GET /v1/goals` → 200 — ✅ PASS
   - зависит от: коллекции 01
-  - записывает в env: `listPaginationGoalIds`, `listPaginationInitialized`
-  - проверки: «HTTP 201»
-- [x] `PM-05-06` **06 — Создать цель для пагинации №2** — `POST /v1/goals` → 201 — ✅ PASS
+  - проверки: «HTTP 200»; «List contains all three created goals»; «All goals still expose contract fields»
+- [x] `PM-05-06` **06 — Пополнить цель C до ACHIEVED** — `POST /v1/goals/{{listGoalCId}}/contributions` → 201 — ✅ PASS
   - зависит от: коллекции 01
-  - записывает в env: `listPaginationGoalIds`
-  - проверки: «HTTP 201»
-- [x] `PM-05-07` **07 — Создать цель для пагинации №3** — `POST /v1/goals` → 201 — ✅ PASS
+  - внутри коллекции: сначала 4. 04 — Создать цель для списка C
+  - записывает в env: `listAchieveKey`
+  - проверки: «HTTP 201»; «Goal becomes ACHIEVED with full progress»
+- [x] `PM-05-07` **07 — Список отражает ACHIEVED** — `GET /v1/goals` → 200 — ✅ PASS
   - зависит от: коллекции 01
-  - записывает в env: `listPaginationGoalIds`, `listCreatedAt`
-  - проверки: «HTTP 201»
-- [x] `PM-05-08` **08 — Первая страница ACTIVE (limit=2)** — `GET /v1/goals?status=ACTIVE&limit=2` → 200 — ✅ PASS
-  - зависит от: коллекции 01
-  - записывает в env: `listCursor`, `listPage1Ids`
-  - проверки: «HTTP 200»; «First page respects limit and has a cursor»; «Page contains only ACTIVE goals»
-- [x] `PM-05-09` **09 — Следующая страница без дублей** — `GET /v1/goals?status=ACTIVE&limit=2&cursor={{listCursor}}` → 200 — ✅ PASS
-  - зависит от: коллекции 01
-  - внутри коллекции: сначала 8. 08 — Первая страница ACTIVE (limit=2)
-  - проверки: «HTTP 200»; «Second page is not empty»; «No goal repeats between pages»; «Second page contains only ACTIVE goals»; «Page size is not exceeded»
-- [x] `PM-05-10` **10 — Создать цель для проверки статуса COMPLETED** — `POST /v1/goals` → 201 — ✅ PASS
-  - зависит от: коллекции 01
-  - записывает в env: `listCompletedGoalId`
-  - проверки: «HTTP 201»
-- [x] `PM-05-11` **11 — Завершить цель на 10 RUB** — `POST /v1/goals/{{listCompletedGoalId}}/contributions` → 201 — ✅ PASS
-  - зависит от: коллекции 01
-  - внутри коллекции: сначала 10. 10 — Создать цель для проверки статуса COMPLETED
-  - записывает в env: `listCompleteKey`
-  - проверки: «HTTP 201»; «Goal is COMPLETED»
-- [x] `PM-05-12` **12 — Фильтр COMPLETED при разных статусах** — `GET /v1/goals?status=COMPLETED&limit=200` → 200 — ✅ PASS
-  - зависит от: коллекции 01
-  - внутри коллекции: сначала 10. 10 — Создать цель для проверки статуса COMPLETED
-  - проверки: «HTTP 200»; «COMPLETED filter returns only completed goals»; «Prepared goal is in COMPLETED page»
-- [x] `PM-05-13` **13 — Фильтр ACTIVE исключает завершённую цель** — `GET /v1/goals?status=ACTIVE&limit=200` → 200 — ✅ PASS
-  - зависит от: коллекции 01
-  - внутри коллекции: сначала 10. 10 — Создать цель для проверки статуса COMPLETED
-  - проверки: «HTTP 200»; «ACTIVE filter returns only active goals»; «Completed goal is excluded from ACTIVE page»
+  - внутри коллекции: сначала 4. 04 — Создать цель для списка C
+  - проверки: «HTTP 200»; «Completed goal is still listed with ACHIEVED»; «Other goals stay ACTIVE»
+- [x] `PM-05-08` **08 — Без JWT** — `GET /v1/goals` → 401 — ✅ PASS
+  - проверки: «HTTP 401»; «UNAUTHORIZED»
 
 ### 06 — GET /v1/goals/{goalId}
 
@@ -376,7 +379,7 @@ _Проверка чтения цели, отсутствующего ресур
 
 - [x] `PM-06-01` **01 — Получить созданную цель** — `GET /v1/goals/{{goalId}}` → 200 — ✅ PASS
   - зависит от: коллекции 01, 04
-  - проверки: «HTTP 200»; «Requested goal returned»
+  - проверки: «HTTP 200»; «Requested goal matches current GoalView»
 - [x] `PM-06-02` **02 — Несуществующая цель** — `GET /v1/goals/00000000-0000-4000-8000-000000000001` → 404 — ✅ PASS
   - зависит от: коллекции 01
   - проверки: «HTTP 404»
@@ -389,7 +392,7 @@ _Проверка чтения цели, отсутствующего ресур
 
 ### 07 — POST /v1/goals/{goalId}/contributions
 
-_Последовательный сценарий накопления: взнос, идемпотентный повтор, валидация суммы, запрет перебора остатка, достижение цели и запрет пополнения завершённой цели. Перед запуском сначала выполните коллекцию 04 — POST /v1/goals, чтобы получить свежий goalId. Текущий контракт: заголовок Idempotency-Key обязателен для каждого запроса (повтор с тем же ключом и тем же телом возвращает сохранённый ответ и 200); сумма взноса не может превышать остаток до цели (422), ровно остаток — завершает цель; пополнение завершённой цели — 409. Расширение (запросы 07–16): отдельная активная цель на 1000 RUB для нескольких последовательных взносов с проверкой savedAmount/remainingAmount/progressPercent после каждого; повтор Idempotency-Key с другим телом (409); нулевая и отрицательная суммы (400); доступ к чужой цели через пополнение (404) и отсутствие побочных эффектов после него. Важно: запрос «Довести цель до выполнения» завершает цель. Для повторного прогона сначала повторно выполните коллекцию создания цели и получите новый goalId._
+_Текущий контракт пополнения: {amountMinor}, Idempotency-Key обязателен, ответ {contributionId,amountMinor,createdAt,goal}. Повтор ключа возвращает 201; неактивная цель и превышение остатка — 422, конфликт тела ключа — 409._
 
 **Зависит от коллекций:** 01, 04.
 
@@ -397,34 +400,34 @@ _Последовательный сценарий накопления: взн�
   - предусловия: Свежий goalId: перед повтором выполнить коллекцию 04
   - зависит от: коллекции 01, 04
   - записывает в env: `contributionKey`, `contributionId`, `remainingAmount`, `overRemainingAmount`
-  - проверки: «HTTP 201»; «Contribution and updated goal returned»
-- [x] `PM-07-02` **02 — Повтор с тем же Idempotency-Key** — `POST /v1/goals/{{goalId}}/contributions` → 200 — ✅ PASS
+  - проверки: «HTTP 201»; «ContributionResult DTO»
+- [x] `PM-07-02` **02 — Повтор с тем же Idempotency-Key** — `POST /v1/goals/{{goalId}}/contributions` → 201 — ✅ PASS
   - предусловия: Свежий goalId: перед повтором выполнить коллекцию 04
   - зависит от: коллекции 01, 04
   - внутри коллекции: сначала 1. 01 — Малое пополнение
-  - проверки: «HTTP 200 на повтор»; «Replay returns the same contribution»
+  - проверки: «HTTP 201 on replay»; «Replay returns the same contribution»
 - [x] `PM-07-03` **03 — Некорректная сумма** — `POST /v1/goals/{{goalId}}/contributions` → 400 — ✅ PASS
   - предусловия: Свежий goalId: перед повтором выполнить коллекцию 04
   - зависит от: коллекции 01, 04
-  - проверки: «HTTP 400»
+  - проверки: «HTTP 400»; «Schema points to amountMinor»
 - [x] `PM-07-04` **04 — Пополнение больше остатка** — `POST /v1/goals/{{goalId}}/contributions` → 422 — ✅ PASS
   - предусловия: Свежий goalId: перед повтором выполнить коллекцию 04
   - зависит от: коллекции 01, 04
   - внутри коллекции: сначала 1. 01 — Малое пополнение
-  - проверки: «HTTP 422»; «Goal is not completed by oversized contribution»
+  - проверки: «HTTP 422»; «Oversized contribution is rejected with reason»
 - [x] `PM-07-05` **05 — Довести цель до выполнения** — `POST /v1/goals/{{goalId}}/contributions` → 201 — ✅ PASS
   - предусловия: Свежий goalId: перед повтором выполнить коллекцию 04
   - зависит от: коллекции 01, 04
   - внутри коллекции: сначала 1. 01 — Малое пополнение
-  - проверки: «HTTP 201»; «Goal completed when target reached»
-- [x] `PM-07-06` **06 — Пополнение завершённой цели** — `POST /v1/goals/{{goalId}}/contributions` → 409 — ✅ PASS
+  - проверки: «HTTP 201»; «Goal is ACHIEVED at target»
+- [x] `PM-07-06` **06 — Пополнение завершённой цели** — `POST /v1/goals/{{goalId}}/contributions` → 422 — ✅ PASS
   - предусловия: Свежий goalId: перед повтором выполнить коллекцию 04
   - зависит от: коллекции 01, 04
-  - проверки: «HTTP 409»
+  - проверки: «HTTP 422»; «GOAL_NOT_ACTIVE»
 - [x] `PM-07-07` **07 — Отдельная цель для последовательных взносов** — `POST /v1/goals` → 201 — ✅ PASS
   - предусловия: Свежий goalId: перед повтором выполнить коллекцию 04
   - зависит от: коллекции 01
-  - записывает в env: `seqGoalId`
+  - записывает в env: `seqGoalCreateKey`, `seqGoalId`
   - проверки: «HTTP 201»; «New active goal starts at zero progress»
 - [x] `PM-07-08` **08 — Первый взнос 100 из 1000** — `POST /v1/goals/{{seqGoalId}}/contributions` → 201 — ✅ PASS
   - предусловия: Свежий goalId: перед повтором выполнить коллекцию 04
@@ -446,17 +449,17 @@ _Последовательный сценарий накопления: взн�
   - предусловия: Свежий goalId: перед повтором выполнить коллекцию 04
   - зависит от: коллекции 01
   - внутри коллекции: сначала 7. 07 — Отдельная цель для последовательных взносов; 8. 08 — Первый взнос 100 из 1000
-  - проверки: «HTTP 409»
+  - проверки: «HTTP 409»; «CONFLICT»
 - [x] `PM-07-12` **12 — Нулевая сумма на активной цели** — `POST /v1/goals/{{seqGoalId}}/contributions` → 400 — ✅ PASS
   - предусловия: Свежий goalId: перед повтором выполнить коллекцию 04
   - зависит от: коллекции 01
   - внутри коллекции: сначала 7. 07 — Отдельная цель для последовательных взносов
-  - проверки: «HTTP 400»; «Validation error points to amount»
+  - проверки: «HTTP 400»; «Validation error points to amountMinor»
 - [x] `PM-07-13` **13 — Отрицательная сумма** — `POST /v1/goals/{{seqGoalId}}/contributions` → 400 — ✅ PASS
   - предусловия: Свежий goalId: перед повтором выполнить коллекцию 04
   - зависит от: коллекции 01
   - внутри коллекции: сначала 7. 07 — Отдельная цель для последовательных взносов
-  - проверки: «HTTP 400»; «Negative amount rejected with amount error»
+  - проверки: «HTTP 400»; «Negative amount rejected with amountMinor error»
 - [x] `PM-07-14` **14 — Логин второго пользователя** — `POST /v1/auth/login` → 200 — ✅ PASS
   - предусловия: Свежий goalId: перед повтором выполнить коллекцию 04
   - записывает в env: `otherUserToken`
@@ -538,26 +541,35 @@ _Интеграционный сценарий backend ↔ Same Bank: успеш
 
 ### 09 — GET /v1/transactions
 
-_Проверка выдачи транзакций за месяц, фильтра типа и валидации параметров. Для тестовой выборки сначала выполните синхронизацию Same Bank._
+_Текущий GET /v1/transactions: cursor page of Operation (amountMinor/direction/category), limit 1..100, month, nextCursor. Фильтры type/categoryId в публичном контракте отсутствуют._
 
 **Зависит от коллекций:** 01.
 
 - [x] `PM-09-01` **01 — Транзакции за месяц** — `GET /v1/transactions?month={{month}}&limit=10` → 200 — ✅ PASS
   - зависит от: коллекции 01
-  - записывает в env: `month`, `transactionId`, `transactionVersion`, `transactionCategoryId`
-  - проверки: «HTTP 200»; «Transaction page shape»; «Seed transaction available»
-- [x] `PM-09-02` **02 — Только расходы** — `GET /v1/transactions?month={{month}}&limit=50&type=EXPENSE` → 200 — ✅ PASS
+  - записывает в env: `month`, `transactionId`, `transactionVersion`, `transactionCategoryId`, `transactionPage1Ids`, `transactionNextCursor`
+  - проверки: «HTTP 200»; «TransactionPage shape»; «Every item uses current Transaction DTO»; «Seed transaction available»
+- [x] `PM-09-02` **02 — Следующая страница по курсору** — `GET /v1/transactions?month={{month}}&limit=10&cursor={{transactionNextCursor}}` → 200 — ✅ PASS
+  - зависит от: коллекции 01
+  - внутри коллекции: сначала 1. 01 — Транзакции за месяц
+  - записывает в env: `month`
+  - проверки: «HTTP 200»; «Next page has no duplicates from first page»
+- [x] `PM-09-03` **03 — Граница limit=100** — `GET /v1/transactions?month={{month}}&limit=100` → 200 — ✅ PASS
   - зависит от: коллекции 01
   - записывает в env: `month`
-  - проверки: «HTTP 200»; «All rows are expenses»
-- [x] `PM-09-03` **03 — Неизвестный тип** — `GET /v1/transactions?month={{month}}&type=REFUND` → 400 — ✅ PASS
+  - проверки: «HTTP 200»; «Limit 100 accepted and page bounded»
+- [x] `PM-09-04` **04 — limit=101 отклоняется** — `GET /v1/transactions?month={{month}}&limit=101` → 400 — ✅ PASS
   - зависит от: коллекции 01
   - записывает в env: `month`
-  - проверки: «HTTP 400»
-- [x] `PM-09-04` **04 — Некорректный cursor** — `GET /v1/transactions?month={{month}}&cursor=bad-cursor` → 400 — ✅ PASS
+  - проверки: «HTTP 400»; «INVALID_REQUEST»
+- [x] `PM-09-05` **05 — limit=0 отклоняется** — `GET /v1/transactions?month={{month}}&limit=0` → 400 — ✅ PASS
   - зависит от: коллекции 01
   - записывает в env: `month`
-  - проверки: «HTTP 400»
+  - проверки: «HTTP 400»; «INVALID_REQUEST»
+- [x] `PM-09-06` **06 — Некорректный cursor** — `GET /v1/transactions?month={{month}}&cursor=bad-cursor` → 400 — ✅ PASS
+  - зависит от: коллекции 01
+  - записывает в env: `month`
+  - проверки: «HTTP 400»; «INVALID_REQUEST»
 
 ### 10 — GET /v1/transactions/{transactionId}
 
@@ -714,37 +726,37 @@ _Проверка успешного изменения бюджета, конт
   - зависит от: коллекции 01, 03, 12
   - проверки: «HTTP 400»
 
-### 15 — GET Same Bank /v1/users/{externalUserId}/transactions
+### 15 — GET Same Bank /v1/clients/{clientId}/users/{externalUserId}/transactions
 
 _Проверка защищённой выдачи транзакций Same Bank, пагинации по cursor, формата месяца и service token. Same Bank поднимает демо-пользователя ext-user-1 и 120 текущих записей при старте сервиса. В Postman Environment externalUserId должен быть ext-user-1._
 
-- [x] `PM-15-01` **01 — Первая страница** — `GET /v1/users/{{externalUserId}}/transactions?month={{month}}&limit=10` → 200 — ✅ PASS
+- [x] `PM-15-01` **01 — Первая страница** — `GET /v1/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions?month={{month}}&limit=10` → 200 — ✅ PASS
   - записывает в env: `month`, `sameBankCursor`, `sameBankFirstIds`
   - проверки: «HTTP 200»; «First page and cursor»
-- [x] `PM-15-02` **02 — Следующая страница** — `GET /v1/users/{{externalUserId}}/transactions?month={{month}}&limit=10&cursor={{sameBankCursor}}` → 200 — ✅ PASS
+- [x] `PM-15-02` **02 — Следующая страница** — `GET /v1/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions?month={{month}}&limit=10&cursor={{sameBankCursor}}` → 200 — ✅ PASS
   - внутри коллекции: сначала 1. 01 — Первая страница
   - записывает в env: `month`
   - проверки: «HTTP 200»; «Cursor moves to another page»
-- [x] `PM-15-03` **03 — Некорректный month** — `GET /v1/users/{{externalUserId}}/transactions?month=2026-99` → 400 — ✅ PASS
+- [x] `PM-15-03` **03 — Некорректный month** — `GET /v1/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions?month=2026-99` → 400 — ✅ PASS
   - проверки: «HTTP 400»
-- [x] `PM-15-04` **04 — Без service token** — `GET /v1/users/{{externalUserId}}/transactions?month={{month}}` → 401 — ✅ PASS
+- [x] `PM-15-04` **04 — Без service token** — `GET /v1/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions?month={{month}}` → 401 — ✅ PASS
   - записывает в env: `month`
   - проверки: «HTTP 401»
 
-### 16 — POST Same Bank /test/users/{externalUserId}/transactions
+### 16 — POST Same Bank /test/clients/{clientId}/users/{externalUserId}/transactions
 
 _Проверка тестового upsert-эндпоинта Same Bank: создание, повторная отправка, обновление по тому же id и обязательность service token. Контроллер не содержит прикладной валидации BankTransaction; HTTP 200 не доказывает сохранение всех полей. Проверяйте фактическое состояние через коллекцию 15 — GET Same Bank transactions. POST возвращает void без представления созданного объекта._
 
-- [x] `PM-16-01` **01 — Добавить операцию** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-16-01` **01 — Добавить операцию** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - записывает в env: `month`, `bankOperationAt`
   - проверки: «HTTP 200»
-- [x] `PM-16-02` **02 — Повторная отправка того же payload** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-16-02` **02 — Повторная отправка того же payload** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - внутри коллекции: сначала 1. 01 — Добавить операцию
   - проверки: «HTTP 200»
-- [x] `PM-16-03` **03 — Upsert с тем же id и другой суммой** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-16-03` **03 — Upsert с тем же id и другой суммой** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - внутри коллекции: сначала 1. 01 — Добавить операцию
   - проверки: «HTTP 200»; «Updated upsert is visible in GET result»
-- [x] `PM-16-04` **04 — Без service token** — `POST /test/users/{{externalUserId}}/transactions` → 401 — ✅ PASS
+- [x] `PM-16-04` **04 — Без service token** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 401 — ✅ PASS
   - записывает в env: `month`, `bankOperationAt`
   - проверки: «HTTP 401»
 
@@ -761,25 +773,25 @@ _Системная проверка дашборда: структура отв
 - [x] `PM-17-02` **02 — Некорректный месяц** — `GET /v1/dashboard?month=2030-13` → 400 — ✅ PASS
   - зависит от: коллекции 01
   - проверки: «HTTP 400»; «Error contract»
-- [x] `PM-17-03` **03 — Same Bank: расход A (100.00)** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-17-03` **03 — Same Bank: расход A (100.00)** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-17-04` **04 — Same Bank: расход B (250.50)** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-17-04` **04 — Same Bank: расход B (250.50)** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-17-05` **05 — Same Bank: крупный расход C (1234.56)** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-17-05` **05 — Same Bank: крупный расход C (1234.56)** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-17-06` **06 — Same Bank: доход (не входит в расходы)** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-17-06` **06 — Same Bank: доход (не входит в расходы)** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-17-07` **07 — Same Bank: PENDING-расход (не входит в расходы)** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-17-07` **07 — Same Bank: PENDING-расход (не входит в расходы)** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
 - [x] `PM-17-08` **08 — Синхронизировать выделенный месяц** — `POST /v1/sync/bank-connections/{{connectionId}}?month={{qaMonth}}` → 200 — ✅ PASS
   - предусловия: Задайте connectionId (dataset qa-run или вручную).; SQL-набор данных: активная запись bank_connections (connectionId)
   - зависит от: коллекции 01
   - записывает в env: `dashboardSyncRunId`, `dashboardSyncInserted`
   - проверки: «HTTP 200»; «Sync completed successfully»
-- [x] `PM-17-09` **09 — Найти созданные операции** — `GET /v1/transactions?month={{qaMonth}}&limit=200` → 200 — ✅ PASS
+- [x] `PM-17-09` **09 — Найти созданные операции** — `GET /v1/transactions?month={{qaMonth}}&limit=100` → 200 — ✅ PASS
   - зависит от: коллекции 01
-  - записывает в env: `dashboardExpenseAId`, `dashboardExpenseAVersion`, `dashboardExpenseCId`
-  - проверки: «HTTP 200»; «All five seeded operations are present»; «Seeded operations have expected DTO values»
+  - записывает в env: `dashboardExpenseAId`, `dashboardExpenseAVersion`, `dashboardExpenseCId`, `dashboardPendingId`
+  - проверки: «HTTP 200»; «All five seeded operations are present»; «Seeded operations have expected current DTO values»
 - [x] `PM-17-10` **10 — Дашборд после импорта: числовые значения** — `GET /v1/dashboard?month={{qaMonth}}` → 200 — ✅ PASS
   - зависит от: коллекции 01
   - внутри коллекции: сначала 1. 01 — Дашборд выделенного месяца (базовая структура); 9. 09 — Найти созданные операции
@@ -847,23 +859,23 @@ _Проверка формирования уведомлений BudgetLimitSer
   - зависит от: коллекции 01
   - записывает в env: `limitGroceriesId`, `limitTransportId`
   - проверки: «HTTP 200»; «QA categories are available»
-- [x] `PM-19-02` **02 — Same Bank: расход T1 398.00** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-19-02` **02 — Same Bank: расход T1 398.00** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-19-03` **03 — Same Bank: расход T2 3.00** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-19-03` **03 — Same Bank: расход T2 3.00** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-19-04` **04 — Same Bank: расход T3 100.00** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-19-04` **04 — Same Bank: расход T3 100.00** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-19-05` **05 — Same Bank: расход T4 50.00** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-19-05` **05 — Same Bank: расход T4 50.00** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-19-06` **06 — Same Bank: расход T5 60.00** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-19-06` **06 — Same Bank: расход T5 60.00** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-19-07` **07 — Same Bank: расход T6 300.00** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-19-07` **07 — Same Bank: расход T6 300.00** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
 - [x] `PM-19-08` **08 — Синхронизировать расходы 2030-03** — `POST /v1/sync/bank-connections/{{connectionId}}?month={{limitMonth}}` → 200 — ✅ PASS
   - предусловия: SQL-набор данных: активная запись bank_connections (connectionId)
   - зависит от: коллекции 01
   - проверки: «HTTP 200»; «Six expenses imported without classification side effects»
-- [x] `PM-19-09` **09 — Найти шесть расходов и сохранить версии** — `GET /v1/transactions?month={{limitMonth}}&limit=200` → 200 — ✅ PASS
+- [x] `PM-19-09` **09 — Найти шесть расходов и сохранить версии** — `GET /v1/transactions?month={{limitMonth}}&limit=100` → 200 — ✅ PASS
   - зависит от: коллекции 01
   - записывает в env: `limitTx`
   - проверки: «HTTP 200»; «Six prepared expenses are present and uncategorized»
@@ -973,25 +985,25 @@ _Проверка автоматической классификации, ко�
   - зависит от: коллекции 01
   - записывает в env: `classificationGroceriesId`, `classificationTransportId`
   - проверки: «HTTP 200»; «QA categories are available»
-- [x] `PM-20-02` **02 — Same Bank: MERCHANT_EQUALS (QA Coffee)** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-20-02` **02 — Same Bank: MERCHANT_EQUALS (QA Coffee)** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-20-03` **03 — Same Bank: MCC_EQUALS (5812)** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-20-03` **03 — Same Bank: MCC_EQUALS (5812)** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-20-04` **04 — Same Bank: DESCRIPTION_CONTAINS (qa-book)** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-20-04` **04 — Same Bank: DESCRIPTION_CONTAINS (qa-book)** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-20-05` **05 — Same Bank: операция без правила** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-20-05` **05 — Same Bank: операция без правила** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-20-06` **06 — Same Bank: правило на недоступную категорию** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-20-06` **06 — Same Bank: правило на недоступную категорию** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-20-07` **07 — Same Bank: невалидная сумма** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-20-07` **07 — Same Bank: невалидная сумма** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200 (mock does not validate)»
-- [x] `PM-20-08` **08 — Same Bank: невалидная валюта** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-20-08` **08 — Same Bank: невалидная валюта** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200 (mock does not validate)»
 - [x] `PM-20-09` **09 — Синхронизация запускает автоклассификацию** — `POST /v1/sync/bank-connections/{{connectionId}}?month={{classificationMonth}}` → 200 — ✅ PASS
   - предусловия: SQL-набор данных: активная запись bank_connections (connectionId)
   - зависит от: коллекции 01
   - проверки: «HTTP 200»; «Five valid operations imported, two rejected by validator»; «Unavailable category is reported as classification failure»
-- [x] `PM-20-10` **10 — Транзакции получили ожидаемые категории** — `GET /v1/transactions?month={{classificationMonth}}&limit=200` → 200 — ✅ PASS
+- [x] `PM-20-10` **10 — Транзакции получили ожидаемые категории** — `GET /v1/transactions?month={{classificationMonth}}&limit=100` → 200 — ✅ PASS
   - зависит от: коллекции 01
   - внутри коллекции: сначала 1. 01 — Категории QA (по именам)
   - записывает в env: `classificationTx4Id`, `classificationTx4Version`, `classificationTx4Amount`
@@ -1009,7 +1021,7 @@ _Проверка автоматической классификации, ко�
   - внутри коллекции: сначала 1. 01 — Категории QA (по именам); 10. 10 — Транзакции получили ожидаемые категории
   - записывает в env: `classificationTx4Version`
   - проверки: «HTTP 200»; «Manual category assigned»
-- [x] `PM-20-14` **14 — Same Bank: изменённый дубль операции** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-20-14` **14 — Same Bank: изменённый дубль операции** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
 - [x] `PM-20-15` **15 — Изменённый дубль не перезаписывает ручную категорию** — `POST /v1/sync/bank-connections/{{connectionId}}?month={{classificationMonth}}` → 200 — ✅ PASS
   - предусловия: SQL-набор данных: активная запись bank_connections (connectionId)
@@ -1041,15 +1053,15 @@ _Проверка истории изменения категорий (HistoryC
   - зависит от: коллекции 01
   - записывает в env: `historyGroceriesId`, `historyTransportId`
   - проверки: «HTTP 200»; «QA categories are available»
-- [x] `PM-21-04` **04 — Same Bank: операция 1 без изменений** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-21-04` **04 — Same Bank: операция 1 без изменений** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-21-05` **05 — Same Bank: операция 2 без изменений** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-21-05` **05 — Same Bank: операция 2 без изменений** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - проверки: «HTTP 200»
 - [x] `PM-21-06` **06 — Синхронизировать операции 2030-05** — `POST /v1/sync/bank-connections/{{connectionId}}?month={{historyMonth}}` → 200 — ✅ PASS
   - предусловия: SQL-набор данных: активная запись bank_connections (connectionId)
   - зависит от: коллекции 01
   - проверки: «HTTP 200»; «Two operations imported»
-- [x] `PM-21-07` **07 — Найти операции и сохранить id/version** — `GET /v1/transactions?month={{historyMonth}}&limit=200` → 200 — ✅ PASS
+- [x] `PM-21-07` **07 — Найти операции и сохранить id/version** — `GET /v1/transactions?month={{historyMonth}}&limit=100` → 200 — ✅ PASS
   - зависит от: коллекции 01
   - записывает в env: `historyTx1Id`, `historyTx1Version`, `historyTx2Id`
   - проверки: «HTTP 200»; «Prepared operations are present and uncategorized»
@@ -1158,40 +1170,40 @@ _Проверка автоматической синхронизации SyncSc
 
 **Зависит от коллекций:** 01.
 
-- [x] `PM-23-01` **01 — Новая операция для автоматического импорта** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-23-01` **01 — Новая операция для автоматического импорта** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - записывает в env: `schedMonth`, `schedOccurredAt`, `schedTag1`
   - проверки: «HTTP 200»
 - [x] `PM-23-02` **02 — Включить задержку Same Bank для ожидания тика** — `POST /test/faults` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-23-03` **03 — Ожидание 12 секунд (тик планировщика)** — `GET /v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200 — ✅ PASS
+- [x] `PM-23-03` **03 — Ожидание 12 секунд (тик планировщика)** — `GET /v1/clients/{{sameBankClientId}}/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200 — ✅ PASS
   - внутри коллекции: сначала 1. 01 — Новая операция для автоматического импорта
   - проверки: «HTTP 200 after controlled delay»; «Dummy user has no operations»
-- [x] `PM-23-04` **04 — Операция импортирована автоматически** — `GET /v1/transactions?month={{schedMonth}}&limit=200` → 200 — ✅ PASS
+- [x] `PM-23-04` **04 — Операция импортирована автоматически** — `GET /v1/transactions?month={{schedMonth}}&limit=100` → 200 — ✅ PASS
   - зависит от: коллекции 01
   - внутри коллекции: сначала 1. 01 — Новая операция для автоматического импорта
   - записывает в env: `schedMarker1Id`
-  - проверки: «HTTP 200»; «Scheduler imported the new operation without manual sync»; «Imported operation has source BANK and POSTED status»
+  - проверки: «HTTP 200»; «Scheduler imported the new operation without manual sync»; «Imported operation exposes current DTO fields»
 - [x] `PM-23-05` **05 — Включить задержку для второго тика** — `POST /test/faults` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-23-06` **06 — Ожидание второго тика** — `GET /v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200 — ✅ PASS
+- [x] `PM-23-06` **06 — Ожидание второго тика** — `GET /v1/clients/{{sameBankClientId}}/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200 — ✅ PASS
   - внутри коллекции: сначала 1. 01 — Новая операция для автоматического импорта
   - проверки: «HTTP 200 after controlled delay»
-- [x] `PM-23-07` **07 — После второго тика операция всё ещё одна** — `GET /v1/transactions?month={{schedMonth}}&limit=200` → 200 — ✅ PASS
+- [x] `PM-23-07` **07 — После второго тика операция всё ещё одна** — `GET /v1/transactions?month={{schedMonth}}&limit=100` → 200 — ✅ PASS
   - зависит от: коллекции 01
   - внутри коллекции: сначала 1. 01 — Новая операция для автоматического импорта; 4. 04 — Операция импортирована автоматически
   - проверки: «HTTP 200»; «Repeated scheduled sync is idempotent»; «Marker id is stable»
 - [x] `PM-23-08` **08 — Смоделировать недоступность Same Bank (HTTP 500)** — `POST /test/faults` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-23-09` **09 — Новая операция во время сбоя** — `POST /test/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
+- [x] `PM-23-09` **09 — Новая операция во время сбоя** — `POST /test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions` → 200 — ✅ PASS
   - внутри коллекции: сначала 1. 01 — Новая операция для автоматического импорта
   - записывает в env: `schedTag2`
   - проверки: «HTTP 200»
 - [x] `PM-23-10` **10 — Включить задержку для тика во время сбоя** — `POST /test/faults` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-23-11` **11 — Ожидание тика при недоступном Same Bank** — `GET /v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200 — ✅ PASS
+- [x] `PM-23-11` **11 — Ожидание тика при недоступном Same Bank** — `GET /v1/clients/{{sameBankClientId}}/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200 — ✅ PASS
   - внутри коллекции: сначала 1. 01 — Новая операция для автоматического импорта
   - проверки: «HTTP 200 after controlled delay»
-- [x] `PM-23-12` **12 — Операция не импортирована при HTTP 500** — `GET /v1/transactions?month={{schedMonth}}&limit=200` → 200 — ✅ PASS
+- [x] `PM-23-12` **12 — Операция не импортирована при HTTP 500** — `GET /v1/transactions?month={{schedMonth}}&limit=100` → 200 — ✅ PASS
   - зависит от: коллекции 01
   - внутри коллекции: сначала 9. 09 — Новая операция во время сбоя; 1. 01 — Новая операция для автоматического импорта
   - проверки: «HTTP 200»; «Scheduled sync did not import during Same Bank outage»
@@ -1199,10 +1211,10 @@ _Проверка автоматической синхронизации SyncSc
   - проверки: «HTTP 200»
 - [x] `PM-23-14` **14 — Включить задержку для восстановления** — `POST /test/faults` → 200 — ✅ PASS
   - проверки: «HTTP 200»
-- [x] `PM-23-15` **15 — Ожидание тика восстановления** — `GET /v1/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200 — ✅ PASS
+- [x] `PM-23-15` **15 — Ожидание тика восстановления** — `GET /v1/clients/{{sameBankClientId}}/users/ext-user-empty/transactions?month={{schedMonth}}&limit=1` → 200 — ✅ PASS
   - внутри коллекции: сначала 1. 01 — Новая операция для автоматического импорта
   - проверки: «HTTP 200 after controlled delay»
-- [x] `PM-23-16` **16 — Синхронизация восстановилась после сбоя** — `GET /v1/transactions?month={{schedMonth}}&limit=200` → 200 — ✅ PASS
+- [x] `PM-23-16` **16 — Синхронизация восстановилась после сбоя** — `GET /v1/transactions?month={{schedMonth}}&limit=100` → 200 — ✅ PASS
   - зависит от: коллекции 01
   - внутри коллекции: сначала 9. 09 — Новая операция во время сбоя; 1. 01 — Новая операция для автоматического импорта
   - записывает в env: `schedMarker2Id`
@@ -1236,7 +1248,7 @@ Workflow `.github/workflows/postman-newman.yml` запускается на ка
 | Отчёт | Сгенерированы report.html, junit.xml, summary.md, result.json | Отчёт открывается локально, JUnit валиден, сводка добавлена в GitHub Step Summary | postman-newman-report (14 дней) |  |
 | Очистка | `docker compose down -v` выполняется всегда | Контейнеры и volume удалены, раннер чистый | — |  |
 
-> Прогон `ci-auto-local` выполнен локально (`npm run qa`), а не через GitHub Actions, поэтому статусы CI-этапов не заполняются.
+> Прогон `final` выполнен локально (`npm run qa`), а не через GitHub Actions, поэтому статусы CI-этапов не заполняются.
 
 ## 7. Переменные Postman Environment
 
@@ -1246,6 +1258,8 @@ Workflow `.github/workflows/postman-newman.yml` запускается на ка
 |---|---|---|---|---|
 | `baseUrl` | http://localhost:8080 | CI / --base-url | Базовый URL backend | нет |
 | `sameBankBaseUrl` | http://localhost:8081 | CI / --same-bank-url | Базовый URL эмулятора Same Bank | нет |
+| `sameBankClientId` | finance-backend | — |  | нет |
+| `rateLimitClientIp` | 203.0.113.250 | — |  | нет |
 | `login` | admin@example.com | CI / .env (APP_BOOTSTRAP_USER_EMAIL) | Email QA-пользователя | нет |
 | `loginUpper` | ADMIN@EXAMPLE.COM | статическое значение | Тот же email в верхнем регистре для теста регистронезависимости | нет |
 | `password` | AdminPassword123! | CI / .env (APP_BOOTSTRAP_USER_PASSWORD) | Пароль bootstrap-пользователя | нет |
@@ -1294,7 +1308,7 @@ Workflow `.github/workflows/postman-newman.yml` запускается на ка
 
 ## 8. Журнал ручного прогона
 
-Заполнено автоматически из прогона `ci-auto-local`. Для ручной приёмки можно править статусы и комментарии; повторная генерация с `--results` перезапишет таблицу.
+Заполнено автоматически из прогона `final`. Для ручной приёмки можно править статусы и комментарии; повторная генерация с `--results` перезапишет таблицу.
 
 | ID | Шаг | Ожидаемый код | Факт. код | Статус | Комментарий / дефект |
 |---|---|---|---|---|---|
@@ -1304,6 +1318,12 @@ Workflow `.github/workflows/postman-newman.yml` запускается на ка
 | PM-01-02 | 02 — Неверный пароль | 401 | 401 | PASS |  |
 | PM-01-03 | 03 — Пустой login | 400 | 400 | PASS |  |
 | PM-01-04 | 04 — Login в верхнем регистре | 200 | 200 | PASS |  |
+| PM-01-05 | 05 — Rate limit: неудачная попытка 1 из 5 | 401 | 401 | PASS |  |
+| PM-01-06 | 06 — Rate limit: неудачная попытка 2 из 5 | 401 | 401 | PASS |  |
+| PM-01-07 | 07 — Rate limit: неудачная попытка 3 из 5 | 401 | 401 | PASS |  |
+| PM-01-08 | 08 — Rate limit: неудачная попытка 4 из 5 | 401 | 401 | PASS |  |
+| PM-01-09 | 09 — Rate limit: неудачная попытка 5 из 5 | 401 | 401 | PASS |  |
+| PM-01-10 | 10 — Rate limit: шестая попытка возвращает 429 | 429 | 429 | PASS |  |
 | PM-02-01 | 01 — Текущий пользователь | 200 | 200 | PASS |  |
 | PM-02-02 | 02 — Без токена | 401 | 401 | PASS |  |
 | PM-02-03 | 03 — Поддельный JWT | 401 | 401 | PASS |  |
@@ -1313,32 +1333,30 @@ Workflow `.github/workflows/postman-newman.yml` запускается на ка
 | PM-03-03 | 03 — Некорректный JWT | 401 | 401 | PASS |  |
 | PM-03-04 | 04 — Bearer в нижнем регистре | 200 | 200 | PASS |  |
 | PM-04-01 | 01 — Создать цель | 201 | 201 | PASS |  |
-| PM-04-02 | 02 — Нулевая сумма | 400 | 400 | PASS |  |
-| PM-04-03 | 03 — Некорректная валюта | 400 | 400 | PASS |  |
-| PM-04-04 | 04 — Прошедшая targetDate | 400 | 400 | PASS |  |
-| PM-05-01 | 01 — Список целей | 200 | 200 | PASS |  |
-| PM-05-02 | 02 — Фильтр активных целей | 200 | 200 | PASS |  |
-| PM-05-03 | 03 — Неизвестный статус (пустая страница) | 200 | 200 | PASS |  |
-| PM-05-04 | 04 — Некорректный cursor | 400 | 400 | PASS |  |
-| PM-05-05 | 05 — Создать цель для пагинации №1 | 201 | 201 | PASS |  |
-| PM-05-06 | 06 — Создать цель для пагинации №2 | 201 | 201 | PASS |  |
-| PM-05-07 | 07 — Создать цель для пагинации №3 | 201 | 201 | PASS |  |
-| PM-05-08 | 08 — Первая страница ACTIVE (limit=2) | 200 | 200 | PASS |  |
-| PM-05-09 | 09 — Следующая страница без дублей | 200 | 200 | PASS |  |
-| PM-05-10 | 10 — Создать цель для проверки статуса COMPLETED | 201 | 201 | PASS |  |
-| PM-05-11 | 11 — Завершить цель на 10 RUB | 201 | 201 | PASS |  |
-| PM-05-12 | 12 — Фильтр COMPLETED при разных статусах | 200 | 200 | PASS |  |
-| PM-05-13 | 13 — Фильтр ACTIVE исключает завершённую цель | 200 | 200 | PASS |  |
+| PM-04-02 | 02 — Нулевая targetMinor | 400 | 400 | PASS |  |
+| PM-04-03 | 03 — Пропущен deadline | 400 | 400 | PASS |  |
+| PM-04-04 | 04 — Прошедший deadline | 422 | 422 | PASS |  |
+| PM-04-05 | 05 — Без Idempotency-Key | 400 | 400 | PASS |  |
+| PM-04-06 | 06 — Повтор с тем же ключом | 201 | 201 | PASS |  |
+| PM-04-07 | 07 — Тот же ключ с другим телом | 409 | 409 | PASS |  |
+| PM-05-01 | 01 — Список целей — массив GoalView | 200 | 200 | PASS |  |
+| PM-05-02 | 02 — Создать цель для списка A | 201 | 201 | PASS |  |
+| PM-05-03 | 03 — Создать цель для списка B | 201 | 201 | PASS |  |
+| PM-05-04 | 04 — Создать цель для списка C | 201 | 201 | PASS |  |
+| PM-05-05 | 05 — Все созданные цели присутствуют | 200 | 200 | PASS |  |
+| PM-05-06 | 06 — Пополнить цель C до ACHIEVED | 201 | 201 | PASS |  |
+| PM-05-07 | 07 — Список отражает ACHIEVED | 200 | 200 | PASS |  |
+| PM-05-08 | 08 — Без JWT | 401 | 401 | PASS |  |
 | PM-06-01 | 01 — Получить созданную цель | 200 | 200 | PASS |  |
 | PM-06-02 | 02 — Несуществующая цель | 404 | 404 | PASS |  |
 | PM-06-03 | 03 — Некорректный UUID | 400 | 400 | PASS |  |
 | PM-06-04 | 04 — Без токена | 401 | 401 | PASS |  |
 | PM-07-01 | 01 — Малое пополнение | 201 | 201 | PASS |  |
-| PM-07-02 | 02 — Повтор с тем же Idempotency-Key | 200 | 200 | PASS |  |
+| PM-07-02 | 02 — Повтор с тем же Idempotency-Key | 201 | 201 | PASS |  |
 | PM-07-03 | 03 — Некорректная сумма | 400 | 400 | PASS |  |
 | PM-07-04 | 04 — Пополнение больше остатка | 422 | 422 | PASS |  |
 | PM-07-05 | 05 — Довести цель до выполнения | 201 | 201 | PASS |  |
-| PM-07-06 | 06 — Пополнение завершённой цели | 409 | 409 | PASS |  |
+| PM-07-06 | 06 — Пополнение завершённой цели | 422 | 422 | PASS |  |
 | PM-07-07 | 07 — Отдельная цель для последовательных взносов | 201 | 201 | PASS |  |
 | PM-07-08 | 08 — Первый взнос 100 из 1000 | 201 | 201 | PASS |  |
 | PM-07-09 | 09 — Второй взнос 200 (накоплено 300) | 201 | 201 | PASS |  |
@@ -1363,9 +1381,11 @@ Workflow `.github/workflows/postman-newman.yml` запускается на ка
 | PM-08-12 | 12 — Данные после частичной ошибки не повреждены | 200 | 200 | PASS |  |
 | PM-08-13 | 13 — Повторная частичная синхронизация без дублей | 200 | 200 | PASS |  |
 | PM-09-01 | 01 — Транзакции за месяц | 200 | 200 | PASS |  |
-| PM-09-02 | 02 — Только расходы | 200 | 200 | PASS |  |
-| PM-09-03 | 03 — Неизвестный тип | 400 | 400 | PASS |  |
-| PM-09-04 | 04 — Некорректный cursor | 400 | 400 | PASS |  |
+| PM-09-02 | 02 — Следующая страница по курсору | 200 | 200 | PASS |  |
+| PM-09-03 | 03 — Граница limit=100 | 200 | 200 | PASS |  |
+| PM-09-04 | 04 — limit=101 отклоняется | 400 | 400 | PASS |  |
+| PM-09-05 | 05 — limit=0 отклоняется | 400 | 400 | PASS |  |
+| PM-09-06 | 06 — Некорректный cursor | 400 | 400 | PASS |  |
 | PM-10-01 | 01 — Получить транзакцию | 200 | 200 | PASS |  |
 | PM-10-02 | 02 — Несуществующий UUID | 404 | 404 | PASS |  |
 | PM-10-03 | 03 — Некорректный UUID | 400 | 400 | PASS |  |

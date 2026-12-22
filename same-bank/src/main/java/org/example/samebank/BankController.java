@@ -1,12 +1,13 @@
 package org.example.samebank;
 
+import jakarta.servlet.http.HttpServletRequest;
 import org.example.samebank.BankModels.BankTransaction;
 import org.example.samebank.BankModels.Page;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -22,8 +23,9 @@ class BankController {
     private final BankStore store;
     BankController(BankStore store) { this.store = store; }
 
-    @GetMapping("/v1/users/{externalUserId}/transactions")
-    Page transactions(@PathVariable String externalUserId,
+    @GetMapping("/v1/clients/{clientId}/users/{externalUserId}/transactions")
+    Page transactions(@PathVariable String clientId,
+                      @PathVariable String externalUserId,
                       @RequestParam(required = false) String month,
                       @RequestParam(required = false) String cursor,
                       @RequestParam(defaultValue = "50") int limit) {
@@ -54,23 +56,24 @@ class BankController {
             }
         }
 
-        if (!store.hasUser(externalUserId))
+        String scoped = clientId + ":" + externalUserId;
+        String key = store.hasUser(scoped) ? scoped : (store.hasUser(externalUserId) ? externalUserId : null);
+        if (key == null)
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "unknown externalUserId");
-        try { return store.page(externalUserId, ym, cursor, limit); }
+        try { return store.page(key, ym, cursor, limit); }
         catch (IllegalArgumentException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "invalid cursor");
         }
     }
 
-    @PostMapping("/test/users/{externalUserId}/transactions")
-    void upsert(@PathVariable String externalUserId, @RequestBody BankTransaction t) {
-        store.upsert(externalUserId, t);
+    @PostMapping("/test/clients/{clientId}/users/{externalUserId}/transactions")
+    void upsert(@PathVariable String clientId, @PathVariable String externalUserId, @RequestBody BankTransaction t) {
+        String scoped = clientId + ":" + externalUserId;
+        store.seedScopedUser(scoped, externalUserId);
+        store.upsert(scoped, t);
     }
 
-    /**
-     * QA-only управление сбоями внешнего API (HTTP 500 / задержка).
-     * Защищён тем же X-Service-Token, что и остальные endpoint Same Bank.
-     */
+    /** QA-only управление сбоями (HTTP 500 / задержка). Защищён X-Service-Token. */
     @PostMapping("/test/faults")
     void setFault(@RequestBody FaultRequest request) {
         if (request == null || request.mode() == null

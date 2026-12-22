@@ -1,7 +1,7 @@
 {
   "info": {
     "_postman_id": "0a4560cc-7306-55c9-b941-60bc99cf0d3d",
-    "name": "15 — GET Same Bank /v1/users/{externalUserId}/transactions",
+    "name": "15 — GET Same Bank /v1/clients/{clientId}/users/{externalUserId}/transactions",
     "description": "Проверка защищённой выдачи транзакций Same Bank, пагинации по cursor, формата месяца и service token.\n\nSame Bank поднимает демо-пользователя ext-user-1 и 120 текущих записей при старте сервиса. В Postman Environment externalUserId должен быть ext-user-1.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -24,7 +24,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/v1/users/{{externalUserId}}/transactions?month={{month}}&limit=10"
+        "url": "{{sameBankBaseUrl}}/v1/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions?month={{month}}&limit=10"
       },
       "event": [
         {
@@ -65,7 +65,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/v1/users/{{externalUserId}}/transactions?month={{month}}&limit=10&cursor={{sameBankCursor}}"
+        "url": "{{sameBankBaseUrl}}/v1/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions?month={{month}}&limit=10&cursor={{sameBankCursor}}"
       },
       "event": [
         {
@@ -106,7 +106,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/v1/users/{{externalUserId}}/transactions?month=2026-99"
+        "url": "{{sameBankBaseUrl}}/v1/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions?month=2026-99"
       },
       "event": [
         {
@@ -130,7 +130,7 @@
             "value": "application/json"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/v1/users/{{externalUserId}}/transactions?month={{month}}"
+        "url": "{{sameBankBaseUrl}}/v1/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions?month={{month}}"
       },
       "event": [
         {

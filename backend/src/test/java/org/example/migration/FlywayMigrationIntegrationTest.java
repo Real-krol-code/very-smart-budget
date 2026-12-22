@@ -63,8 +63,8 @@ class FlywayMigrationIntegrationTest extends PostgresIntegrationTest {
         );
 
         assertEquals(0, failed, "в истории Flyway не должно быть неуспешных миграций");
-        assertTrue(applied >= 12, "ожидались все миграции V1..V12, применено: " + applied);
-        assertEquals("12", latestVersion);
+        assertTrue(applied >= 13, "ожидались все миграции V1..V12, применено: " + applied);
+        assertEquals("13", latestVersion);
     }
 
     @Test

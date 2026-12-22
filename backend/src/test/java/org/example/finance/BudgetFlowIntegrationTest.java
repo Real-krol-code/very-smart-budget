@@ -55,9 +55,9 @@ class BudgetFlowIntegrationTest {
     private static final String EXTERNAL_URL = System.getenv("BUDGET_TEST_DB_URL");
     private static final PostgreSQLContainer DATABASE = EXTERNAL_URL == null
             ? new PostgreSQLContainer(DockerImageName.parse("postgres:16-alpine"))
-                    .withDatabaseName("budget_test")
-                    .withUsername("budget_test")
-                    .withPassword("budget_test_password")
+            .withDatabaseName("budget_test")
+            .withUsername("budget_test")
+            .withPassword("budget_test_password")
             : null;
 
     static {
@@ -200,6 +200,11 @@ class BudgetFlowIntegrationTest {
                 "{\"categoryId\":\"" + target + "\",\"version\":" + version + "}", status);
     }
 
+    private static String categoryIdOf(JsonNode tx) {
+        JsonNode c = tx.get("category");
+        return c == null || c.isNull() ? null : c.get("id").asString();
+    }
+
     @Test
     @Story("Импорт и категоризация")
     @DisplayName("Импорт, смена категории и снапшоты после удаления категорий")
@@ -212,7 +217,7 @@ class BudgetFlowIntegrationTest {
         var tx = add(op);
         assertEquals(TransactionImportService.Outcome.UNCHANGED,
                 app.getBean(TransactionImportService.class).importOne(user, bank, op));
-        assertEquals(food.toString(), get("/transactions/" + tx).get("categoryId").asString());
+        assertEquals(food.toString(), categoryIdOf(get("/transactions/" + tx)));
         assertEquals("LIMIT_80", get("/notifications").at("/items/0/type").asString());
         move(other, tx, taxi, 2, 404);
         move(user, tx, category(other, "Private"), 2, 422);
@@ -256,22 +261,22 @@ class BudgetFlowIntegrationTest {
         var shop = add(operation(1, "CAFE", "5812", "Dinner"));
         var mcc = add(operation(1, "Cafe City", "5812", "dinner"));
         var keyword = add(operation(1, null, null, "late DINNER at home"));
-        assertEquals(food.toString(), get("/transactions/" + shop).get("categoryId").asString());
-        assertEquals(taxi.toString(), get("/transactions/" + mcc).get("categoryId").asString());
-        assertEquals(food.toString(), get("/transactions/" + keyword).get("categoryId").asString());
+        assertEquals(food.toString(), categoryIdOf(get("/transactions/" + shop)));
+        assertEquals(taxi.toString(), categoryIdOf(get("/transactions/" + mcc)));
+        assertEquals(food.toString(), categoryIdOf(get("/transactions/" + keyword)));
 
         var income = add(new BankTransactionDto(UUID.randomUUID().toString(), BigDecimal.TEN, "RUB",
                 "INCOME", "Cafe", "5812", "Dinner", month.atDay(8).atTime(10, 0)
                 .atOffset(ZoneOffset.UTC), "POSTED"));
-        assertTrue(get("/transactions/" + income).get("categoryId").isNull());
+        assertTrue(get("/transactions/" + income).get("category").isNull());
 
         var noMatch = add(operation(5, "Other", null, "None"));
-        assertTrue(get("/transactions/" + noMatch).get("categoryId").isNull());
+        assertTrue(get("/transactions/" + noMatch).get("category").isNull());
         move(user, noMatch, taxi, 1, 200);
         rule(food, "MERCHANT_EQUALS", "Other", 1);
         var service = app.getBean(CategoryAssignmentService.class);
         assertEquals(OperationClassifier.Status.NO_MATCH, service.automatic(user, noMatch, 1));
-        assertEquals(taxi.toString(), get("/transactions/" + noMatch).get("categoryId").asString());
+        assertEquals(taxi.toString(), categoryIdOf(get("/transactions/" + noMatch)));
 
         jdbc.sql("UPDATE categories SET is_active = false WHERE id = ?").param(food).update();
         var blocked = operation(4, "Cafe", "5812", "Dinner");
@@ -417,8 +422,7 @@ class BudgetFlowIntegrationTest {
             assertEquals(OperationClassifier.Status.NO_MATCH, auto.get(10, TimeUnit.SECONDS));
         }
         var current = get("/transactions/" + tx);
-        assertEquals(taxi.toString(), current.get("categoryId").asString());
-        assertEquals("MANUAL", current.get("classificationMethod").asString());
+        assertEquals(taxi.toString(), categoryIdOf(current));
         assertEquals(2, current.get("version").asInt());
         assertEquals(1, get("/history").get("items").size());
     }
@@ -506,7 +510,7 @@ class BudgetFlowIntegrationTest {
             var result = app.getBean(TransactionImportService.class).importOne(user, bank, op);
             assertEquals(TransactionImportService.Outcome.CLASSIFICATION_FAILED, result);
             var tx = get("/transactions").at("/items/0");
-            assertTrue(tx.get("categoryId").isNull());
+            assertTrue(tx.get("category").isNull());
             assertEquals(1, tx.get("version").asInt());
             move(user, UUID.fromString(tx.get("id").asString()), food, 1, 500);
             assertEquals(0, get("/history").get("items").size());

@@ -1,5 +1,6 @@
 plugins {
     id 'java'
+    id 'jacoco'
     id 'org.springframework.boot' version '4.1.3'
     id 'io.spring.dependency-management' version '1.1.7'
 }
@@ -34,4 +35,128 @@ test {
 
 springBoot {
     mainClass = 'org.example.FinanceApplication'
+}
+
+// Cross-module reports make the aggregate quality gate explicit. Each module
+// still owns its own 100% thresholds and separate unit/integration reports.
+def coveredModules = [':backend', ':same-bank', ':same-notification']
+
+def aggregateClassDirs = files(
+        'backend/build/classes/java/main',
+        'same-bank/build/classes/java/main',
+        'same-notification/build/classes/java/main'
+)
+def aggregateSourceDirs = files(
+        'backend/src/main/java',
+        'same-bank/src/main/java',
+        'same-notification/src/main/java'
+)
+def aggregateUnitExec = files(
+        'backend/build/jacoco/test.exec',
+        'same-bank/build/jacoco/test.exec',
+        'same-notification/build/jacoco/test.exec'
+)
+def aggregateIntegrationExec = files('backend/build/jacoco/integrationTest.exec')
+def aggregateCombinedExec = files(
+        'backend/build/jacoco/test.exec',
+        'backend/build/jacoco/integrationTest.exec',
+        'same-bank/build/jacoco/test.exec',
+        'same-notification/build/jacoco/test.exec'
+)
+def aggregateUnitTasks = [
+        ':backend:test', ':same-bank:test', ':same-notification:test'
+]
+def aggregateTestTasks = aggregateUnitTasks + [':backend:integrationTest']
+// Report tasks read classes/java/main directly, so Gradle needs an explicit
+// compile dependency even when tests are excluded with `-x test -x integrationTest`
+// in the always-run reporting step of CI.
+def aggregateCompileTasks = [
+        ':backend:compileJava', ':same-bank:compileJava', ':same-notification:compileJava'
+]
+
+tasks.register('jacocoAggregateUnitReport', JacocoReport) {
+    group = 'verification'
+    description = 'Root HTML/XML JaCoCo report for unit tests of all covered modules.'
+    dependsOn aggregateCompileTasks + aggregateUnitTasks
+    executionData.setFrom(aggregateUnitExec)
+    sourceDirectories.setFrom(aggregateSourceDirs)
+    classDirectories.setFrom(aggregateClassDirs)
+    reports {
+        html.required = true
+        xml.required = true
+        csv.required = false
+        html.outputLocation = layout.buildDirectory.dir('reports/jacoco/aggregate/unit/html')
+        xml.outputLocation = layout.buildDirectory.file('reports/jacoco/aggregate/unit/jacocoAggregateUnitReport.xml')
+    }
+}
+
+tasks.register('jacocoAggregateIntegrationReport', JacocoReport) {
+    group = 'verification'
+    description = 'Root HTML/XML JaCoCo report for integration tests (backend PostgreSQL suite).'
+    dependsOn aggregateCompileTasks + [':backend:integrationTest']
+    executionData.setFrom(aggregateIntegrationExec)
+    sourceDirectories.setFrom(aggregateSourceDirs)
+    classDirectories.setFrom(aggregateClassDirs)
+    reports {
+        html.required = true
+        xml.required = true
+        csv.required = false
+        html.outputLocation = layout.buildDirectory.dir('reports/jacoco/aggregate/integration/html')
+        xml.outputLocation = layout.buildDirectory.file('reports/jacoco/aggregate/integration/jacocoAggregateIntegrationReport.xml')
+    }
+}
+
+tasks.register('jacocoAggregateReport', JacocoReport) {
+    group = 'verification'
+    description = 'Root HTML/XML JaCoCo report for all unit and PostgreSQL integration tests.'
+    dependsOn aggregateCompileTasks + aggregateTestTasks
+    executionData.setFrom(aggregateCombinedExec)
+    sourceDirectories.setFrom(aggregateSourceDirs)
+    classDirectories.setFrom(aggregateClassDirs)
+    reports {
+        html.required = true
+        xml.required = true
+        csv.required = false
+        html.outputLocation = layout.buildDirectory.dir('reports/jacoco/aggregate/combined/html')
+        xml.outputLocation = layout.buildDirectory.file('reports/jacoco/aggregate/combined/jacocoAggregateReport.xml')
+    }
+}
+
+tasks.register('jacocoAggregateCoverageVerification', JacocoCoverageVerification) {
+    group = 'verification'
+    description = 'Blocking aggregate gate: 100% instructions, branches, lines, methods and classes.'
+    dependsOn aggregateCompileTasks + aggregateTestTasks
+    finalizedBy tasks.named('jacocoAggregateReport')
+    executionData.setFrom(aggregateCombinedExec)
+    sourceDirectories.setFrom(aggregateSourceDirs)
+    classDirectories.setFrom(aggregateClassDirs)
+    violationRules {
+        failOnViolation = true
+        rule {
+            element = 'BUNDLE'
+            limit { counter = 'INSTRUCTION'; value = 'COVEREDRATIO'; minimum = 1.0 }
+            limit { counter = 'BRANCH'; value = 'COVEREDRATIO'; minimum = 1.0 }
+            limit { counter = 'LINE'; value = 'COVEREDRATIO'; minimum = 1.0 }
+            limit { counter = 'METHOD'; value = 'COVEREDRATIO'; minimum = 1.0 }
+            limit { counter = 'CLASS'; value = 'COVEREDRATIO'; minimum = 1.0 }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('jacocoAggregateCoverageVerification')
+}
+
+tasks.register('coverage') {
+    group = 'verification'
+    description = 'Runs all covered-module tests, writes separate/combined/aggregate reports and verifies 100%.'
+    dependsOn aggregateTestTasks + [
+            ':backend:jacocoUnitTestReport', ':backend:jacocoIntegrationTestReport',
+            ':same-bank:jacocoUnitTestReport', ':same-notification:jacocoUnitTestReport',
+            ':backend:jacocoTestReport', ':same-bank:jacocoTestReport',
+            ':same-notification:jacocoTestReport',
+            tasks.named('jacocoAggregateUnitReport'),
+            tasks.named('jacocoAggregateIntegrationReport'),
+            tasks.named('jacocoAggregateCoverageVerification')
+    ]
 }

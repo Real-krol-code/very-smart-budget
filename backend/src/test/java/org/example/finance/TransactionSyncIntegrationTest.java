@@ -82,11 +82,11 @@ class TransactionSyncIntegrationTest extends PostgresIntegrationTest {
                 .syncManual(userId, connectionId, month)
                 .orElseThrow();
 
-        assertEquals(SyncStatus.PARTIAL_SUCCESS, result.status());
-        assertEquals(3, result.fetched());
-        assertEquals(2, result.inserted());
-        assertEquals(1, result.invalid());
-        assertEquals("PARTIAL_SUCCESS", runStatus(result.runId()));
+        assertEquals(SyncStatus.PARTIAL, result.status());
+        assertEquals(3, result.received());
+        assertEquals(2, result.added());
+        assertEquals(1, result.rejected());
+        assertEquals("PARTIAL", runStatus(result.runId()));
         assertEquals("MANUAL", syncType(result.runId()));
         assertNull(lastSyncedAt(connectionId));
         assertTrue(runErrorDetails(result.runId()).contains("sync-bad"));
@@ -115,11 +115,11 @@ class TransactionSyncIntegrationTest extends PostgresIntegrationTest {
                 .syncManual(userId, connectionId, month)
                 .orElseThrow();
 
-        assertEquals(SyncStatus.SUCCESS, result.status());
-        assertEquals(1, result.fetched());
-        assertEquals(1, result.inserted());
-        assertEquals(0, result.failed());
-        assertEquals(0, result.invalid());
+        assertEquals(SyncStatus.COMPLETE, result.status());
+        assertEquals(1, result.received());
+        assertEquals(1, result.added());
+        assertEquals(0, result.unprocessed());
+        assertEquals(0, result.rejected());
         assertNotNull(lastSyncedAt(connectionId));
         assertEquals("[]", runErrorDetails(result.runId()));
     }
@@ -147,8 +147,8 @@ class TransactionSyncIntegrationTest extends PostgresIntegrationTest {
                 .syncScheduled(connectionId, month)
                 .orElseThrow();
 
-        assertEquals(SyncStatus.SUCCESS, result.status());
-        assertEquals(1, result.inserted());
+        assertEquals(SyncStatus.COMPLETE, result.status());
+        assertEquals(1, result.added());
         assertEquals("SCHEDULED", syncType(result.runId()));
         assertNotNull(lastSyncedAt(connectionId));
     }

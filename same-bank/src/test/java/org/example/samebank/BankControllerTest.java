@@ -36,7 +36,7 @@ class BankControllerTest {
     @DisplayName("Известный пользователь получает страницу операций")
     @Severity(SeverityLevel.CRITICAL)
     void returnsPageForKnownUser() {
-        var page = controller.transactions("ext-user-1", month.toString(), null, 10);
+        var page = controller.transactions("client-1", "ext-user-1", month.toString(), null, 10);
 
         assertEquals(10, page.items().size());
         assertNotNull(page.nextCursor());
@@ -47,11 +47,11 @@ class BankControllerTest {
     @DisplayName("Отсутствующий или некорректный month и limit отклоняются")
     @Severity(SeverityLevel.CRITICAL)
     void rejectsMissingAndMalformedParameters() {
-        assertEquals(400, status(() -> controller.transactions("ext-user-1", null, null, 10)));
-        assertEquals(400, status(() -> controller.transactions("ext-user-1", " ", null, 10)));
-        assertEquals(400, status(() -> controller.transactions("ext-user-1", "2026-99", null, 10)));
-        assertEquals(400, status(() -> controller.transactions("ext-user-1", month.toString(), null, 0)));
-        assertEquals(400, status(() -> controller.transactions("ext-user-1", month.toString(), null, 201)));
+        assertEquals(400, status(() -> controller.transactions("client-1", "ext-user-1", null, null, 10)));
+        assertEquals(400, status(() -> controller.transactions("client-1", "ext-user-1", " ", null, 10)));
+        assertEquals(400, status(() -> controller.transactions("client-1", "ext-user-1", "2026-99", null, 10)));
+        assertEquals(400, status(() -> controller.transactions("client-1", "ext-user-1", month.toString(), null, 0)));
+        assertEquals(400, status(() -> controller.transactions("client-1", "ext-user-1", month.toString(), null, 201)));
     }
 
     @Test
@@ -59,8 +59,8 @@ class BankControllerTest {
     @DisplayName("Неизвестный пользователь и некорректный cursor отклоняются")
     @Severity(SeverityLevel.NORMAL)
     void unknownUserAndCursorAreRejected() {
-        assertEquals(404, status(() -> controller.transactions("unknown", month.toString(), null, 10)));
-        assertEquals(400, status(() -> controller.transactions("ext-user-1", month.toString(), "bad-cursor", 10)));
+        assertEquals(404, status(() -> controller.transactions("client-1", "unknown", month.toString(), null, 10)));
+        assertEquals(400, status(() -> controller.transactions("client-1", "ext-user-1", month.toString(), "bad-cursor", 10)));
     }
 
     @Test
@@ -68,13 +68,32 @@ class BankControllerTest {
     @DisplayName("Upsert сохраняет операцию для нового пользователя")
     @Severity(SeverityLevel.CRITICAL)
     void upsertStoresOperation() {
-        controller.upsert("ext-user-new", new BankModels.BankTransaction(
+        controller.upsert("client-1", "ext-user-new", new BankModels.BankTransaction(
                 "new-1", java.math.BigDecimal.TEN, "RUB", "EXPENSE", "Shop", "5411",
                 "test", month.atDay(1).atTime(12, 0).atOffset(ZoneOffset.UTC), "POSTED"));
 
-        var page = controller.transactions("ext-user-new", month.toString(), null, 10);
+        var page = controller.transactions("client-1", "ext-user-new", month.toString(), null, 10);
         assertEquals(1, page.items().size());
         assertEquals("new-1", page.items().getFirst().id());
+    }
+
+    @Test
+    @Story("Upsert операции")
+    @DisplayName("Первый клиентский upsert сохраняет демо-операции и изолирован от другого клиента")
+    @Severity(SeverityLevel.CRITICAL)
+    void upsertPreservesSeededOperationsInClientNamespace() {
+        controller.upsert("finance-backend", "ext-user-1", new BankModels.BankTransaction(
+                "client-extra", java.math.BigDecimal.TEN, "RUB", "EXPENSE", "Shop", "5411",
+                "client scoped", month.atDay(2).atTime(12, 0).atOffset(ZoneOffset.UTC), "POSTED"));
+
+        var own = controller.transactions("finance-backend", "ext-user-1", month.toString(), null, 200);
+        assertEquals(121, own.items().size());
+        assertTrue(own.items().stream().anyMatch(t -> "client-extra".equals(t.id())));
+        assertEquals(120, own.items().stream().filter(t -> t.id().startsWith("txn-")).count());
+
+        var otherClient = controller.transactions("demo-client", "ext-user-1", month.toString(), null, 200);
+        assertEquals(120, otherClient.items().size());
+        assertTrue(otherClient.items().stream().noneMatch(t -> "client-extra".equals(t.id())));
     }
 
     @Test
@@ -84,8 +103,8 @@ class BankControllerTest {
     void injectedHttp500IsConsumedOnce() {
         controller.setFault(new BankController.FaultRequest("HTTP_500", null, 1, "ext-user-1"));
 
-        assertEquals(500, status(() -> controller.transactions("ext-user-1", month.toString(), null, 10)));
-        var page = controller.transactions("ext-user-1", month.toString(), null, 10);
+        assertEquals(500, status(() -> controller.transactions("client-1", "ext-user-1", month.toString(), null, 10)));
+        var page = controller.transactions("client-1", "ext-user-1", month.toString(), null, 10);
         assertEquals(10, page.items().size());
     }
 
@@ -96,9 +115,9 @@ class BankControllerTest {
     void faultCountIsDecrementedUntilExhausted() {
         controller.setFault(new BankController.FaultRequest("HTTP_500", null, 2, "ext-user-1"));
 
-        assertEquals(500, status(() -> controller.transactions("ext-user-1", month.toString(), null, 10)));
-        assertEquals(500, status(() -> controller.transactions("ext-user-1", month.toString(), null, 10)));
-        assertEquals(10, controller.transactions("ext-user-1", month.toString(), null, 10).items().size());
+        assertEquals(500, status(() -> controller.transactions("client-1", "ext-user-1", month.toString(), null, 10)));
+        assertEquals(500, status(() -> controller.transactions("client-1", "ext-user-1", month.toString(), null, 10)));
+        assertEquals(10, controller.transactions("client-1", "ext-user-1", month.toString(), null, 10).items().size());
     }
 
     @Test
@@ -108,9 +127,9 @@ class BankControllerTest {
     void faultIsScopedToExternalUser() {
         controller.setFault(new BankController.FaultRequest("HTTP_500", null, 1, "ext-user-empty"));
 
-        assertEquals(10, controller.transactions("ext-user-1", month.toString(), null, 10).items().size());
-        assertEquals(500, status(() -> controller.transactions("ext-user-empty", month.toString(), null, 10)));
-        assertTrue(controller.transactions("ext-user-empty", month.toString(), null, 10).items().isEmpty());
+        assertEquals(10, controller.transactions("client-1", "ext-user-1", month.toString(), null, 10).items().size());
+        assertEquals(500, status(() -> controller.transactions("client-1", "ext-user-empty", month.toString(), null, 10)));
+        assertTrue(controller.transactions("client-1", "ext-user-empty", month.toString(), null, 10).items().isEmpty());
     }
 
     @Test
@@ -120,7 +139,7 @@ class BankControllerTest {
     void delayFaultStillReturnsPage() {
         controller.setFault(new BankController.FaultRequest("DELAY", 1L, 1, null));
 
-        var page = controller.transactions("ext-user-1", month.toString(), null, 5);
+        var page = controller.transactions("client-1", "ext-user-1", month.toString(), null, 5);
         assertEquals(5, page.items().size());
     }
 
@@ -134,7 +153,7 @@ class BankControllerTest {
         try {
             ResponseStatusException exception = assertThrows(
                     ResponseStatusException.class,
-                    () -> controller.transactions("ext-user-1", month.toString(), null, 10)
+                    () -> controller.transactions("client-1", "ext-user-1", month.toString(), null, 10)
             );
 
             assertEquals(503, exception.getStatusCode().value());
@@ -152,7 +171,7 @@ class BankControllerTest {
     void unknownFaultModeIsIgnored() {
         store.setFault("UNKNOWN", 0L, 1, "ext-user-1");
 
-        var page = controller.transactions("ext-user-1", month.toString(), null, 10);
+        var page = controller.transactions("client-1", "ext-user-1", month.toString(), null, 10);
 
         assertEquals(10, page.items().size());
     }
@@ -164,8 +183,8 @@ class BankControllerTest {
     void nullFaultCountDefaultsToOne() {
         controller.setFault(new BankController.FaultRequest("HTTP_500", null, null, "ext-user-1"));
 
-        assertEquals(500, status(() -> controller.transactions("ext-user-1", month.toString(), null, 10)));
-        assertEquals(10, controller.transactions("ext-user-1", month.toString(), null, 10).items().size());
+        assertEquals(500, status(() -> controller.transactions("client-1", "ext-user-1", month.toString(), null, 10)));
+        assertEquals(10, controller.transactions("client-1", "ext-user-1", month.toString(), null, 10).items().size());
     }
 
     @Test
@@ -186,10 +205,10 @@ class BankControllerTest {
     @Severity(SeverityLevel.CRITICAL)
     void clearFaultsRestoresNormalOperation() {
         controller.setFault(new BankController.FaultRequest("HTTP_500", null, 100, null));
-        assertEquals(500, status(() -> controller.transactions("ext-user-1", month.toString(), null, 10)));
+        assertEquals(500, status(() -> controller.transactions("client-1", "ext-user-1", month.toString(), null, 10)));
 
         controller.clearFaults();
-        assertEquals(10, controller.transactions("ext-user-1", month.toString(), null, 10).items().size());
+        assertEquals(10, controller.transactions("client-1", "ext-user-1", month.toString(), null, 10).items().size());
     }
 
     private static int status(org.junit.jupiter.api.function.Executable call) {

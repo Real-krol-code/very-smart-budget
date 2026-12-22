@@ -1,7 +1,7 @@
 {
   "info": {
     "_postman_id": "f47e9271-d1e6-538a-9c03-66885ac3730f",
-    "name": "16 — POST Same Bank /test/users/{externalUserId}/transactions",
+    "name": "16 — POST Same Bank /test/clients/{clientId}/users/{externalUserId}/transactions",
     "description": "Проверка тестового upsert-эндпоинта Same Bank: создание, повторная отправка, обновление по тому же id и обязательность service token.\n\nКонтроллер не содержит прикладной валидации BankTransaction; HTTP 200 не доказывает сохранение всех полей. Проверяйте фактическое состояние через коллекцию 15 — GET Same Bank transactions. POST возвращает void без представления созданного объекта.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -24,7 +24,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-postman-upsert-001\",\n  \"amount\": 125.5,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Shop\",\n  \"mcc\": \"5411\",\n  \"description\": \"Postman upsert test\",\n  \"occurredAt\": \"{{bankOperationAt}}\",\n  \"status\": \"POSTED\"\n}",
@@ -41,7 +41,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "const now=new Date();pm.environment.set(\"month\",now.toISOString().slice(0,7));pm.environment.set(\"bankOperationAt\",now.toISOString());"
+              "const month=new Date().toISOString().slice(0,7);pm.environment.set(\"month\",month);pm.environment.set(\"bankOperationAt\",month + \"-01T00:00:00Z\");"
             ]
           }
         },
@@ -74,7 +74,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-postman-upsert-001\",\n  \"amount\": 125.5,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Shop\",\n  \"mcc\": \"5411\",\n  \"description\": \"Postman upsert test\",\n  \"occurredAt\": \"{{bankOperationAt}}\",\n  \"status\": \"POSTED\"\n}",
@@ -115,7 +115,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-postman-upsert-001\",\n  \"amount\": 199.99,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Shop\",\n  \"mcc\": \"5411\",\n  \"description\": \"Postman upsert updated\",\n  \"occurredAt\": \"{{bankOperationAt}}\",\n  \"status\": \"POSTED\"\n}",
@@ -134,7 +134,7 @@
             "exec": [
               "pm.test(\"HTTP 200\",function(){pm.response.to.have.status(200);});",
               "const base=pm.environment.get(\"sameBankBaseUrl\");const user=pm.environment.get(\"externalUserId\");const month=pm.environment.get(\"month\") || new Date().toISOString().slice(0,7);const token=pm.environment.get(\"sameBankToken\");",
-              "pm.sendRequest({url:base+\"/v1/users/\"+user+\"/transactions?month=\"+month+\"&limit=200\",method:\"GET\",header:{\"X-Service-Token\":token}},function(err,res){pm.test(\"Updated upsert is visible in GET result\",function(){pm.expect(err).to.eql(null);pm.expect(res.code).to.eql(200);const rows=res.json().items;const found=rows.find(x=>x.id===\"qa-postman-upsert-001\");pm.expect(found).to.exist;pm.expect(Number(found.amount)).to.eql(199.99);pm.expect(found.description).to.eql(\"Postman upsert updated\");});});"
+              "pm.sendRequest({url:base+\"/v1/clients/\"+pm.environment.get(\"sameBankClientId\")+\"/users/\"+user+\"/transactions?month=\"+month+\"&limit=100\",method:\"GET\",header:{\"X-Service-Token\":token}},function(err,res){pm.test(\"Updated upsert is visible in GET result\",function(){pm.expect(err).to.eql(null);pm.expect(res.code).to.eql(200);const rows=res.json().items;const found=rows.find(x=>x.id===\"qa-postman-upsert-001\");pm.expect(found).to.exist;pm.expect(Number(found.amount)).to.eql(199.99);pm.expect(found.description).to.eql(\"Postman upsert updated\");});});"
             ]
           }
         }
@@ -154,7 +154,7 @@
             "value": "application/json"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-postman-upsert-001\",\n  \"amount\": 125.5,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Shop\",\n  \"mcc\": \"5411\",\n  \"description\": \"Postman upsert test\",\n  \"occurredAt\": \"{{bankOperationAt}}\",\n  \"status\": \"POSTED\"\n}",
@@ -171,7 +171,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "const now=new Date();pm.environment.set(\"month\",now.toISOString().slice(0,7));pm.environment.set(\"bankOperationAt\",now.toISOString());"
+              "const month=new Date().toISOString().slice(0,7);pm.environment.set(\"month\",month);pm.environment.set(\"bankOperationAt\",month + \"-01T00:00:00Z\");"
             ]
           }
         },

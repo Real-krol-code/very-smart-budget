@@ -58,7 +58,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-limit-1\",\n  \"amount\": 398.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Limit Shop 1\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-limit-t1\",\n  \"occurredAt\": \"2030-03-01T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -99,7 +99,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-limit-2\",\n  \"amount\": 3.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Limit Shop 2\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-limit-t2\",\n  \"occurredAt\": \"2030-03-02T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -140,7 +140,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-limit-3\",\n  \"amount\": 100.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Limit Shop 3\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-limit-t3\",\n  \"occurredAt\": \"2030-03-03T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -181,7 +181,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-limit-4\",\n  \"amount\": 50.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Limit Shop 4\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-limit-t4\",\n  \"occurredAt\": \"2030-03-04T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -222,7 +222,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-limit-5\",\n  \"amount\": 60.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Limit Shop 5\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-limit-t5\",\n  \"occurredAt\": \"2030-03-05T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -263,7 +263,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-limit-6\",\n  \"amount\": 300.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Limit Shop 6\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-limit-t6\",\n  \"occurredAt\": \"2030-03-06T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -311,10 +311,10 @@
               "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
               "const d = pm.response.json();",
               "pm.test('Six expenses imported without classification side effects', function () {",
-              "  pm.expect(d.status).to.eql('SUCCESS');",
-              "  pm.expect(d.inserted).to.eql(6);",
-              "  pm.expect(d.invalid).to.eql(0);",
-              "  pm.expect(d.failed).to.eql(0);",
+              "  pm.expect(d.status).to.eql('COMPLETE');",
+              "  pm.expect(d.added).to.eql(6);",
+              "  pm.expect(d.rejected).to.eql(0);",
+              "  pm.expect(d.unprocessed).to.eql(0);",
               "  pm.expect(d.classificationFailed).to.eql(0);",
               "});"
             ]
@@ -336,7 +336,7 @@
             "value": "Bearer {{token}}"
           }
         ],
-        "url": "{{baseUrl}}/v1/transactions?month={{limitMonth}}&limit=200"
+        "url": "{{baseUrl}}/v1/transactions?month={{limitMonth}}&limit=100"
       },
       "event": [
         {
@@ -350,8 +350,7 @@
               "  for (let i = 1; i <= 6; i++) {",
               "    const t = d.items.find(x => x.description === 'qa-limit-t' + i);",
               "    pm.expect(t, 'qa-limit-t' + i).to.exist;",
-              "    pm.expect(t.categoryId).to.eql(null);",
-              "    pm.expect(t.classificationMethod).to.eql('NONE');",
+              "    pm.expect(t.category).to.eql(null);",
               "    pm.expect(t.version).to.eql(1);",
               "    pm.environment.set('limitTx' + i + 'Id', t.id);",
               "    pm.environment.set('limitTx' + i + 'Version', String(t.version));",

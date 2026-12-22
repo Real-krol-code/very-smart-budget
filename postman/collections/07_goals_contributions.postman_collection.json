@@ -2,7 +2,7 @@
   "info": {
     "_postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42",
     "name": "07 — POST /v1/goals/{goalId}/contributions",
-    "description": "Последовательный сценарий накопления: взнос, идемпотентный повтор, валидация суммы, запрет перебора остатка, достижение цели и запрет пополнения завершённой цели. Перед запуском сначала выполните коллекцию 04 — POST /v1/goals, чтобы получить свежий goalId.\n\nТекущий контракт: заголовок Idempotency-Key обязателен для каждого запроса (повтор с тем же ключом и тем же телом возвращает сохранённый ответ и 200); сумма взноса не может превышать остаток до цели (422), ровно остаток — завершает цель; пополнение завершённой цели — 409.\n\nРасширение (запросы 07–16): отдельная активная цель на 1000 RUB для нескольких последовательных взносов с проверкой savedAmount/remainingAmount/progressPercent после каждого; повтор Idempotency-Key с другим телом (409); нулевая и отрицательная суммы (400); доступ к чужой цели через пополнение (404) и отсутствие побочных эффектов после него.\n\nВажно: запрос «Довести цель до выполнения» завершает цель. Для повторного прогона сначала повторно выполните коллекцию создания цели и получите новый goalId.",
+    "description": "Текущий контракт пополнения: {amountMinor}, Idempotency-Key обязателен, ответ {contributionId,amountMinor,createdAt,goal}. Повтор ключа возвращает 201; неактивная цель и превышение остатка — 422, конфликт тела ключа — 409.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -31,7 +31,7 @@
         "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+          "raw": "{\n  \"amountMinor\": 1\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -45,7 +45,7 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.environment.set(\"contributionKey\", pm.variables.replaceIn(\"{{$guid}}\"));"
+              "pm.environment.set('contributionKey', pm.variables.replaceIn('{{$guid}}'));"
             ]
           }
         },
@@ -54,12 +54,12 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+              "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
               "const d=pm.response.json();",
-              "pm.test(\"Contribution and updated goal returned\",function(){pm.expect(d.contribution.id).to.be.a(\"string\");pm.expect(Number(d.contribution.amount)).to.eql(1);pm.expect(d.goal.id).to.eql(pm.environment.get(\"goalId\"));});",
-              "pm.environment.set(\"contributionId\",d.contribution.id);",
-              "pm.environment.set(\"remainingAmount\",String(Number(d.goal.remainingAmount)));",
-              "pm.environment.set(\"overRemainingAmount\",String(Number(d.goal.remainingAmount)+1));"
+              "pm.test('ContributionResult DTO',function(){pm.expect(d.contributionId).to.be.a('string');pm.expect(d.amountMinor).to.eql(1);pm.expect(Date.parse(d.createdAt)).to.be.a('number');pm.expect(d.goal.id).to.eql(pm.environment.get('goalId'));pm.expect(d.goal.savedMinor).to.eql(1);pm.expect(d.goal.remainingMinor).to.eql(99999);pm.expect(d.goal.progressBasisPoints).to.eql(0);});",
+              "pm.environment.set('contributionId',d.contributionId);",
+              "pm.environment.set('remainingAmount',String(d.goal.remainingMinor));",
+              "pm.environment.set('overRemainingAmount',String(Number(d.goal.remainingMinor)+1));"
             ]
           }
         }
@@ -90,7 +90,7 @@
         "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"amount\": 1,\n  \"note\": \"Первый тестовый взнос\"\n}",
+          "raw": "{\n  \"amountMinor\": 1\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -104,9 +104,9 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 200 на повтор\",function(){pm.response.to.have.status(200);});",
+              "pm.test('HTTP 201 on replay',function(){pm.response.to.have.status(201);});",
               "const d=pm.response.json();",
-              "pm.test(\"Replay returns the same contribution\",function(){pm.expect(d.contribution.id).to.eql(pm.environment.get(\"contributionId\"));pm.expect(Number(d.goal.savedAmount)).to.eql(1);});"
+              "pm.test('Replay returns the same contribution',function(){pm.expect(d.contributionId).to.eql(pm.environment.get('contributionId'));pm.expect(d.goal.savedMinor).to.eql(1);});"
             ]
           }
         }
@@ -137,7 +137,7 @@
         "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"amount\": 0,\n  \"note\": \"Invalid amount\"\n}",
+          "raw": "{\n  \"amountMinor\": 0\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -151,7 +151,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 400\", function () { pm.response.to.have.status(400); });"
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+              "pm.test('Schema points to amountMinor', function () { const d=pm.response.json(); pm.expect(d.code).to.eql('INVALID_REQUEST'); pm.expect(d.details.some(x=>x.field==='amountMinor')).to.eql(true); });"
             ]
           }
         }
@@ -182,7 +183,7 @@
         "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"amount\": {{overRemainingAmount}},\n  \"note\": \"Больше остатка до цели\"\n}",
+          "raw": "{\n  \"amountMinor\": {{overRemainingAmount}}\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -196,8 +197,9 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 422\", function () { pm.response.to.have.status(422); });",
-              "pm.test(\"Goal is not completed by oversized contribution\", function () { pm.expect(pm.response.json().status).to.eql(422); });"
+              "pm.test('HTTP 422', function () { pm.response.to.have.status(422); });",
+              "const d=pm.response.json();",
+              "pm.test('Oversized contribution is rejected with reason', function () { pm.expect(d.code).to.eql('VALIDATION_FAILED'); pm.expect(d.details.some(x=>x.reason==='AMOUNT_EXCEEDS_REMAINING')).to.eql(true); });"
             ]
           }
         }
@@ -228,7 +230,7 @@
         "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"amount\": {{remainingAmount}},\n  \"note\": \"Достижение целевой суммы\"\n}",
+          "raw": "{\n  \"amountMinor\": {{remainingAmount}}\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -242,9 +244,9 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 201\",function(){pm.response.to.have.status(201);});",
+              "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
               "const d=pm.response.json();",
-              "pm.test(\"Goal completed when target reached\",function(){pm.expect(d.goal.achieved).to.eql(true);pm.expect(d.goal.status).to.eql(\"COMPLETED\");pm.expect(Number(d.goal.savedAmount)).to.be.at.least(Number(d.goal.targetAmount));pm.expect(Number(d.goal.remainingAmount)).to.eql(0);});"
+              "pm.test('Goal is ACHIEVED at target',function(){pm.expect(d.goal.status).to.eql('ACHIEVED');pm.expect(d.goal.savedMinor).to.eql(d.goal.targetMinor);pm.expect(d.goal.remainingMinor).to.eql(0);pm.expect(d.goal.progressBasisPoints).to.eql(10000);pm.expect(d.goal.recommendedMonthlyMinor).to.eql(0);});"
             ]
           }
         }
@@ -275,7 +277,7 @@
         "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"amount\": 1,\n  \"note\": \"Should be rejected\"\n}",
+          "raw": "{\n  \"amountMinor\": 1\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -289,7 +291,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test(\"HTTP 409\", function () { pm.response.to.have.status(409); });"
+              "pm.test('HTTP 422', function () { pm.response.to.have.status(422); });",
+              "pm.test('GOAL_NOT_ACTIVE', function () { const d=pm.response.json(); pm.expect(d.code).to.eql('VALIDATION_FAILED'); pm.expect(d.details.some(x=>x.reason==='GOAL_NOT_ACTIVE')).to.eql(true); });"
             ]
           }
         }
@@ -311,12 +314,16 @@
           {
             "key": "Authorization",
             "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{seqGoalCreateKey}}"
           }
         ],
         "url": "{{baseUrl}}/v1/goals",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"name\": \"QA последовательные взносы\",\n  \"description\": \"Проверка нескольких взносов и прогресса\",\n  \"targetAmount\": 1000,\n  \"currency\": \"RUB\",\n  \"targetDate\": \"2030-12-31\"\n}",
+          "raw": "{\n  \"name\": \"QA последовательные взносы\",\n  \"targetMinor\": 1000,\n  \"deadline\": \"2030-12-31\"\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -326,18 +333,22 @@
       },
       "event": [
         {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('seqGoalCreateKey', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
           "listen": "test",
           "script": {
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
               "const d = pm.response.json();",
-              "pm.test('New active goal starts at zero progress', function () {",
-              "  pm.expect(d.status).to.eql('ACTIVE');",
-              "  pm.expect(Number(d.savedAmount)).to.eql(0);",
-              "  pm.expect(Number(d.remainingAmount)).to.eql(1000);",
-              "  pm.expect(Number(d.progressPercent)).to.eql(0);",
-              "});",
+              "pm.test('New active goal starts at zero progress', function () { pm.expect(d.status).to.eql('ACTIVE'); pm.expect(d.targetMinor).to.eql(1000); pm.expect(d.savedMinor).to.eql(0); pm.expect(d.remainingMinor).to.eql(1000); pm.expect(d.progressBasisPoints).to.eql(0); });",
               "pm.environment.set('seqGoalId', d.id);"
             ]
           }
@@ -369,7 +380,7 @@
         "url": "{{baseUrl}}/v1/goals/{{seqGoalId}}/contributions",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"amount\": 100,\n  \"note\": \"Первый последовательный взнос\"\n}",
+          "raw": "{\n  \"amountMinor\": 100\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -394,12 +405,7 @@
             "exec": [
               "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
               "const d = pm.response.json();",
-              "pm.test('Progress recalculated after first contribution', function () {",
-              "  pm.expect(Number(d.goal.savedAmount)).to.eql(100);",
-              "  pm.expect(Number(d.goal.remainingAmount)).to.eql(900);",
-              "  pm.expect(Number(d.goal.progressPercent)).to.eql(10);",
-              "  pm.expect(Number(d.contribution.amount)).to.eql(100);",
-              "});"
+              "pm.test('Progress recalculated after first contribution', function () { pm.expect(d.goal.savedMinor).to.eql(100); pm.expect(d.goal.remainingMinor).to.eql(900); pm.expect(d.goal.progressBasisPoints).to.eql(1000); pm.expect(d.amountMinor).to.eql(100); pm.expect(d.contributionId).to.be.a('string'); });"
             ]
           }
         }
@@ -430,7 +436,7 @@
         "url": "{{baseUrl}}/v1/goals/{{seqGoalId}}/contributions",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"amount\": 200,\n  \"note\": \"Второй последовательный взнос\"\n}",
+          "raw": "{\n  \"amountMinor\": 200\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -446,12 +452,7 @@
             "exec": [
               "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
               "const d = pm.response.json();",
-              "pm.test('Cumulative progress after second contribution', function () {",
-              "  pm.expect(Number(d.goal.savedAmount)).to.eql(300);",
-              "  pm.expect(Number(d.goal.remainingAmount)).to.eql(700);",
-              "  pm.expect(Number(d.goal.progressPercent)).to.eql(30);",
-              "  pm.expect(Number(d.contribution.amount)).to.eql(200);",
-              "});"
+              "pm.test('Cumulative progress after second contribution', function () { pm.expect(d.goal.savedMinor).to.eql(300); pm.expect(d.goal.remainingMinor).to.eql(700); pm.expect(d.goal.progressBasisPoints).to.eql(3000); pm.expect(d.amountMinor).to.eql(200); });"
             ]
           }
         }
@@ -482,7 +483,7 @@
         "url": "{{baseUrl}}/v1/goals/{{seqGoalId}}/contributions",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"amount\": 300,\n  \"note\": \"Третий последовательный взнос\"\n}",
+          "raw": "{\n  \"amountMinor\": 300\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -498,13 +499,7 @@
             "exec": [
               "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
               "const d = pm.response.json();",
-              "pm.test('Cumulative progress after third contribution', function () {",
-              "  pm.expect(Number(d.goal.savedAmount)).to.eql(600);",
-              "  pm.expect(Number(d.goal.remainingAmount)).to.eql(400);",
-              "  pm.expect(Number(d.goal.progressPercent)).to.eql(60);",
-              "  pm.expect(Number(d.contribution.amount)).to.eql(300);",
-              "  pm.expect(d.goal.status).to.eql('ACTIVE');",
-              "});"
+              "pm.test('Cumulative progress after third contribution', function () { pm.expect(d.goal.savedMinor).to.eql(600); pm.expect(d.goal.remainingMinor).to.eql(400); pm.expect(d.goal.progressBasisPoints).to.eql(6000); pm.expect(d.amountMinor).to.eql(300); pm.expect(d.goal.status).to.eql('ACTIVE'); });"
             ]
           }
         }
@@ -535,7 +530,7 @@
         "url": "{{baseUrl}}/v1/goals/{{seqGoalId}}/contributions",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"amount\": 101,\n  \"note\": \"Другое тело с тем же ключом\"\n}",
+          "raw": "{\n  \"amountMinor\": 101\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -549,7 +544,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('HTTP 409', function () { pm.response.to.have.status(409); });"
+              "pm.test('HTTP 409', function () { pm.response.to.have.status(409); });",
+              "pm.test('CONFLICT', function () { pm.expect(pm.response.json().code).to.eql('CONFLICT'); });"
             ]
           }
         }
@@ -580,7 +576,7 @@
         "url": "{{baseUrl}}/v1/goals/{{seqGoalId}}/contributions",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"amount\": 0,\n  \"note\": \"Нулевой взнос\"\n}",
+          "raw": "{\n  \"amountMinor\": 0\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -596,10 +592,7 @@
             "exec": [
               "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
               "const d = pm.response.json();",
-              "pm.test('Validation error points to amount', function () {",
-              "  pm.expect(d.errors).to.be.an('array');",
-              "  pm.expect(d.errors.some(e => e.field === 'amount')).to.eql(true);",
-              "});"
+              "pm.test('Validation error points to amountMinor', function () { pm.expect(d.code).to.eql('INVALID_REQUEST'); pm.expect(d.details.some(e => e.field === 'amountMinor')).to.eql(true); });"
             ]
           }
         }
@@ -630,7 +623,7 @@
         "url": "{{baseUrl}}/v1/goals/{{seqGoalId}}/contributions",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"amount\": -100,\n  \"note\": \"Отрицательный взнос\"\n}",
+          "raw": "{\n  \"amountMinor\": -100\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -645,10 +638,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
-              "const d = pm.response.json();",
-              "pm.test('Negative amount rejected with amount error', function () {",
-              "  pm.expect(d.errors.some(e => e.field === 'amount')).to.eql(true);",
-              "});"
+              "pm.test('Negative amount rejected with amountMinor error', function () { const d=pm.response.json(); pm.expect(d.details.some(e => e.field === 'amountMinor')).to.eql(true); });"
             ]
           }
         }
@@ -666,6 +656,10 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "X-Forwarded-For",
+            "value": "qa-{{$guid}}"
           }
         ],
         "url": "{{baseUrl}}/v1/auth/login",
@@ -717,7 +711,7 @@
         "url": "{{baseUrl}}/v1/goals/{{seqGoalId}}/contributions",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"amount\": 10,\n  \"note\": \"Чужой взнос\"\n}",
+          "raw": "{\n  \"amountMinor\": 10\n}",
           "options": {
             "raw": {
               "language": "json"
@@ -761,12 +755,7 @@
             "exec": [
               "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
               "const d = pm.response.json();",
-              "pm.test('No side effects after rejected contributions', function () {",
-              "  pm.expect(Number(d.savedAmount)).to.eql(600);",
-              "  pm.expect(Number(d.remainingAmount)).to.eql(400);",
-              "  pm.expect(Number(d.progressPercent)).to.eql(60);",
-              "  pm.expect(d.status).to.eql('ACTIVE');",
-              "});"
+              "pm.test('No side effects after rejected contributions', function () { pm.expect(d.savedMinor).to.eql(600); pm.expect(d.remainingMinor).to.eql(400); pm.expect(d.progressBasisPoints).to.eql(6000); pm.expect(d.status).to.eql('ACTIVE'); });"
             ]
           }
         }

@@ -1,6 +1,7 @@
 package org.example.common.api;
 
 import org.example.auth.application.InvalidCredentialsException;
+import org.example.auth.application.RateLimitExceededException;
 import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.TransientDataAccessResourceException;
@@ -57,6 +58,19 @@ public class GlobalExceptionHandler {
                         "UNAUTHORIZED",
                         "Недействительные учётные данные или токен",
                         List.of()
+                ));
+    }
+
+    @ExceptionHandler(RateLimitExceededException.class)
+    public ResponseEntity<ApiError> handleRateLimit(
+            RateLimitExceededException exception
+    ) {
+        return ResponseEntity.status(exception.status())
+                .header("Retry-After", String.valueOf(exception.retryAfterSeconds()))
+                .body(new ApiError(
+                        exception.code(),
+                        exception.getMessage(),
+                        exception.details()
                 ));
     }
 

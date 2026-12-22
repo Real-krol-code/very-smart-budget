@@ -26,8 +26,9 @@ import static io.gatling.javaapi.http.HttpDsl.status;
  * GET /v1/transactions, GET /v1/transactions/{transactionId}.
  *
  * <p>Contract verified against TransactionController and TransactionDtos:
- * query params {@code month=YYYY-MM, cursor, limit=1..200, categoryId, type};
- * response {@code {items, nextCursor, limit}}. The detail request needs an
+ * query params {@code month=YYYY-MM, cursor, limit=1..100};
+ * response {@code {items, nextCursor}} where an item is an Operation
+ * (amountMinor, direction, category object, version). The detail request needs an
  * existing transaction: PERF_TRANSACTION_ID, or the first item of the month
  * page. If the month is empty the detail step is skipped (and the report shows
  * it) instead of inventing an id.</p>
@@ -47,7 +48,6 @@ public class TransactionSimulation extends Simulation {
                 .queryParam("limit", limit))
                 .check(status().is(200))
                 .check(jsonPath("$.items").ofList().exists())
-                .check(jsonPath("$.limit").ofInt().is(limit))
                 .check(jsonPath("$.nextCursor").ofString().optional().saveAs("nextCursor"))
                 .check(jsonPath("$.items[0].id").ofString().optional().saveAs("firstTransactionId"));
 
@@ -59,7 +59,6 @@ public class TransactionSimulation extends Simulation {
                         .queryParam("cursor", session -> session.getString("nextCursor")))
                         .check(status().is(200))
                         .check(jsonPath("$.items").ofList().exists())
-                        .check(jsonPath("$.limit").ofInt().is(limit))
                         .check(jsonPath("$.nextCursor").ofString().optional()));
 
         HttpRequestActionBuilder previousMonthPage = authorized(http("GET /v1/transactions — previous month filter")
@@ -67,28 +66,7 @@ public class TransactionSimulation extends Simulation {
                 .queryParam("month", previousMonth)
                 .queryParam("limit", limit))
                 .check(status().is(200))
-                .check(jsonPath("$.items").ofList().exists())
-                .check(jsonPath("$.limit").ofInt().is(limit));
-
-        HttpRequestActionBuilder typeFilter = authorized(http("GET /v1/transactions — type=EXPENSE filter")
-                .get("/v1/transactions")
-                .queryParam("month", month)
-                .queryParam("type", "EXPENSE")
-                .queryParam("limit", limit))
-                .check(status().is(200))
-                .check(jsonPath("$.items").ofList().exists())
-                .check(jsonPath("$.limit").ofInt().is(limit));
-
-        ChainBuilder categoryAndTypeFilter = doIf(session -> hasText(session.getString("categoryFilter")))
-                .then(authorized(http("GET /v1/transactions — categoryId + type=EXPENSE filter")
-                        .get("/v1/transactions")
-                        .queryParam("month", month)
-                        .queryParam("type", "EXPENSE")
-                        .queryParam("limit", limit)
-                        .queryParam("categoryId", session -> session.getString("categoryFilter")))
-                        .check(status().is(200))
-                        .check(jsonPath("$.items").ofList().exists())
-                        .check(jsonPath("$.limit").ofInt().is(limit)));
+                .check(jsonPath("$.items").ofList().exists());
 
         ChainBuilder detail = doIf(session -> hasText(session.getString("transactionId")))
                 .then(authorized(http("GET /v1/transactions/{transactionId}")
@@ -98,28 +76,16 @@ public class TransactionSimulation extends Simulation {
                         .check(jsonPath("$.occurredAt").ofString().notNull())
                         .check(jsonPath("$.version").ofLong().gt(0L)));
 
-        ScenarioBuilder scenario = scenario("Transactions — list, pagination, filters, detail")
+        ScenarioBuilder scenario = scenario("Transactions — list, pagination, detail")
                 .feed(PerfFeeders.usersCircular())
                 .exec(session -> session
-                        .set("transactionId", configuredTransactionId)
-                        .set("categoryFilter", blankToEmpty(settings.categoryId())))
+                .set("transactionId", configuredTransactionId))
                 .exec(PerfSteps.login())
-                // The category id is discovered from the real categories route
-                // unless PERF_CATEGORY_ID was supplied.
-                .exec(authorized(http("GET /v1/categories — resolve category filter")
-                        .get("/v1/categories"))
-                        .check(status().is(200))
-                        .check(jsonPath("$").ofList().exists())
-                        .check(jsonPath("$[0].id").ofString().optional().saveAs("discoveredCategoryId")))
-                .exec(session -> session.set("categoryFilter",
-                        prefer(session.getString("categoryFilter"), session.getString("discoveredCategoryId"))))
                 .exec(firstPage)
                 .exec(session -> session.set("transactionId",
                         prefer(session.getString("transactionId"), session.getString("firstTransactionId"))))
                 .exec(nextPage)
                 .exec(previousMonthPage)
-                .exec(typeFilter)
-                .exec(categoryAndTypeFilter)
                 .exec(detail)
                 .exec(PerfSteps.thinkTime());
 

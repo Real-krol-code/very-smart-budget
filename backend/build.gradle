@@ -21,6 +21,7 @@ dependencies {
     implementation 'org.flywaydb:flyway-core'
     implementation 'org.flywaydb:flyway-database-postgresql'
     implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.0'
+    implementation 'commons-codec:commons-codec:1.21.0'
     runtimeOnly 'org.postgresql:postgresql'
 
     implementation 'org.springframework.boot:spring-boot-starter-security'
@@ -46,8 +47,8 @@ allure {
     }
 }
 
-// Артефакт CI должен открываться как один HTML-файл: многофайловый отчёт
-// не работает из file:// из-за загрузки data/*.json и assets/*.
+// CI opens one self-contained HTML file: a multi-file report cannot load its
+// data/assets through file:// URLs.
 tasks.named('allureReport') {
     singleFile.set(true)
     clean.set(true)
@@ -57,12 +58,15 @@ jacoco {
     toolVersion = '0.8.14'
 }
 
+def unitExec = layout.buildDirectory.file('jacoco/test.exec')
+def integrationExec = layout.buildDirectory.file('jacoco/integrationTest.exec')
+def combinedExec = files(unitExec, integrationExec)
+
 tasks.named('test') {
     useJUnitPlatform {
         excludeTags 'integration'
     }
-    // Единый отчёт JaCoCo строится после тестов; finalizer срабатывает и при падении теста.
-    finalizedBy tasks.named('jacocoTestReport')
+    finalizedBy tasks.named('jacocoUnitTestReport')
 }
 
 tasks.register('integrationTest', Test) {
@@ -74,56 +78,90 @@ tasks.register('integrationTest', Test) {
         includeTags 'integration'
     }
     shouldRunAfter tasks.named('test')
-    finalizedBy tasks.named('jacocoTestReport')
+    finalizedBy tasks.named('jacocoIntegrationTestReport')
 }
 
-def jacocoExecutionData = files(
-        layout.buildDirectory.file('jacoco/test.exec'),
-        layout.buildDirectory.file('jacoco/integrationTest.exec')
-)
-
-tasks.named('jacocoTestReport') {
-    executionData.setFrom(jacocoExecutionData)
+tasks.register('jacocoUnitTestReport', JacocoReport) {
+    group = 'verification'
+    description = 'JaCoCo report for unit tests only.'
+    dependsOn tasks.named('test')
+    executionData.setFrom(files(unitExec))
+    sourceDirectories.setFrom(sourceSets.main.allSource.srcDirs)
+    classDirectories.setFrom(sourceSets.main.output)
     reports {
         html.required = true
         xml.required = true
         csv.required = false
+        html.outputLocation = layout.buildDirectory.dir('reports/jacoco/unit/html')
+        xml.outputLocation = layout.buildDirectory.file('reports/jacoco/unit/jacocoUnitTestReport.xml')
+    }
+}
+
+tasks.register('jacocoIntegrationTestReport', JacocoReport) {
+    group = 'verification'
+    description = 'JaCoCo report for integration tests only.'
+    dependsOn tasks.named('integrationTest')
+    executionData.setFrom(files(integrationExec))
+    sourceDirectories.setFrom(sourceSets.main.allSource.srcDirs)
+    classDirectories.setFrom(sourceSets.main.output)
+    reports {
+        html.required = true
+        xml.required = true
+        csv.required = false
+        html.outputLocation = layout.buildDirectory.dir('reports/jacoco/integration/html')
+        xml.outputLocation = layout.buildDirectory.file('reports/jacoco/integration/jacocoIntegrationTestReport.xml')
+    }
+}
+
+tasks.named('jacocoTestReport') {
+    group = 'verification'
+    description = 'Combined unit + integration JaCoCo report.'
+    dependsOn tasks.named('test'), tasks.named('integrationTest')
+    executionData.setFrom(combinedExec)
+    sourceDirectories.setFrom(sourceSets.main.allSource.srcDirs)
+    classDirectories.setFrom(sourceSets.main.output)
+    reports {
+        html.required = true
+        xml.required = true
+        csv.required = false
+        html.outputLocation = layout.buildDirectory.dir('reports/jacoco/combined/html')
+        xml.outputLocation = layout.buildDirectory.file('reports/jacoco/combined/jacocoTestReport.xml')
     }
 }
 
 tasks.named('jacocoTestCoverageVerification') {
-    description = 'Checks combined unit + integration coverage against 80% thresholds.'
+    description = 'Checks combined unit + integration coverage against 100% thresholds.'
     dependsOn tasks.named('test'), tasks.named('integrationTest')
-    executionData.setFrom(jacocoExecutionData)
+    finalizedBy tasks.named('jacocoTestReport')
+    executionData.setFrom(combinedExec)
     violationRules {
-        // Нарушение любого порога должно останавливать сборку.
         failOnViolation = true
         rule {
             element = 'BUNDLE'
             limit {
                 counter = 'INSTRUCTION'
                 value = 'COVEREDRATIO'
-                minimum = 0.80
+                minimum = 1.0
             }
             limit {
                 counter = 'BRANCH'
                 value = 'COVEREDRATIO'
-                minimum = 0.80
+                minimum = 1.0
             }
             limit {
                 counter = 'LINE'
                 value = 'COVEREDRATIO'
-                minimum = 0.80
+                minimum = 1.0
             }
             limit {
                 counter = 'METHOD'
                 value = 'COVEREDRATIO'
-                minimum = 0.80
+                minimum = 1.0
             }
             limit {
                 counter = 'CLASS'
                 value = 'COVEREDRATIO'
-                minimum = 0.80
+                minimum = 1.0
             }
         }
     }
@@ -135,7 +173,8 @@ tasks.named('check') {
 
 tasks.register('coverage') {
     group = 'verification'
-    description = 'Runs unit and integration tests, builds the JaCoCo report and verifies coverage thresholds.'
+    description = 'Runs unit and integration tests and builds separate and combined JaCoCo reports.'
     dependsOn tasks.named('test'), tasks.named('integrationTest'),
+            tasks.named('jacocoUnitTestReport'), tasks.named('jacocoIntegrationTestReport'),
             tasks.named('jacocoTestReport'), tasks.named('jacocoTestCoverageVerification')
 }

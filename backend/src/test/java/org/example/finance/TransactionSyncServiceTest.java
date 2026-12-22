@@ -10,6 +10,7 @@ import org.example.finance.BankDtos.BankTransactionDto;
 import org.example.finance.TransactionSyncService.SyncResult;
 import org.example.finance.TransactionSyncService.SyncStatus;
 import org.example.finance.TransactionSyncService.SyncType;
+import org.example.finance.TransactionSyncRepository.ActiveConnection;
 import org.example.finance.TransactionSyncRepository.Connection;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -97,13 +98,13 @@ class TransactionSyncServiceTest {
 
         SyncResult result = service.syncManual(userId, connectionId, MONTH).orElseThrow();
 
-        assertEquals(SyncStatus.SUCCESS, result.status());
-        assertEquals(1, result.fetched());
-        assertEquals(1, result.inserted());
-        assertEquals(0, result.unchanged());
+        assertEquals(SyncStatus.COMPLETE, result.status());
+        assertEquals(1, result.received());
+        assertEquals(1, result.added());
+        assertEquals(0, result.skipped());
         assertEquals(0, result.changedDuplicates());
-        assertEquals(0, result.invalid());
-        assertEquals(0, result.failed());
+        assertEquals(0, result.rejected());
+        assertEquals(0, result.unprocessed());
         assertEquals(0, result.classificationFailed());
         verify(repository).finish(result, 1, null, "[]");
         verify(repository).markSynced(connectionId, userId);
@@ -125,10 +126,10 @@ class TransactionSyncServiceTest {
 
         SyncResult result = service.syncManual(userId, connectionId, MONTH).orElseThrow();
 
-        assertEquals(SyncStatus.SUCCESS, result.status());
-        assertEquals(2, result.fetched());
-        assertEquals(0, result.inserted());
-        assertEquals(1, result.unchanged());
+        assertEquals(SyncStatus.COMPLETE, result.status());
+        assertEquals(2, result.received());
+        assertEquals(0, result.added());
+        assertEquals(2, result.skipped());
         assertEquals(1, result.changedDuplicates());
         verify(repository).markSynced(connectionId, userId);
     }
@@ -146,10 +147,10 @@ class TransactionSyncServiceTest {
 
         SyncResult result = service.syncManual(userId, connectionId, MONTH).orElseThrow();
 
-        assertEquals(SyncStatus.SUCCESS, result.status());
-        assertEquals(1, result.inserted());
+        assertEquals(SyncStatus.COMPLETE, result.status());
+        assertEquals(1, result.added());
         assertEquals(1, result.classificationFailed());
-        assertEquals(0, result.failed());
+        assertEquals(0, result.unprocessed());
     }
 
     @Test
@@ -165,9 +166,9 @@ class TransactionSyncServiceTest {
         SyncResult result = service.syncManual(userId, connectionId, MONTH).orElseThrow();
 
         assertEquals(SyncStatus.FAILED, result.status());
-        assertEquals(2, result.fetched());
-        assertEquals(2, result.invalid());
-        assertEquals(0, result.inserted());
+        assertEquals(2, result.received());
+        assertEquals(2, result.rejected());
+        assertEquals(0, result.added());
         verify(importer, never()).importOne(any(), any(), any());
         verify(repository, never()).markSynced(any(), any());
     }
@@ -188,10 +189,32 @@ class TransactionSyncServiceTest {
 
         SyncResult result = service.syncManual(userId, connectionId, MONTH).orElseThrow();
 
-        assertEquals(SyncStatus.PARTIAL_SUCCESS, result.status());
-        assertEquals(2, result.fetched());
-        assertEquals(1, result.inserted());
-        assertEquals(1, result.failed());
+        assertEquals(SyncStatus.PARTIAL, result.status());
+        assertEquals(2, result.received());
+        assertEquals(1, result.added());
+        assertEquals(1, result.unprocessed());
+        verify(repository, never()).markSynced(any(), any());
+    }
+
+    @Test
+    @Story("Синхронизация с Same Bank")
+    @DisplayName("Отклонённая операция при наличии добавленной даёт PARTIAL, а не FAILED")
+    @Severity(SeverityLevel.NORMAL)
+    void validAndRejectedOperationsGivePartial() {
+        BankTransactionDto second = withId("external-2");
+        when(client.fetchPage("external-user", MONTH, null))
+                .thenReturn(new BankPage(List.of(operation, second), null));
+        when(validator.validate(operation, MONTH)).thenReturn(List.of());
+        when(validator.validate(second, MONTH)).thenReturn(List.of("bad amount"));
+        when(importer.importOne(userId, connectionId, operation))
+                .thenReturn(TransactionImportService.Outcome.INSERTED);
+
+        SyncResult result = service.syncManual(userId, connectionId, MONTH).orElseThrow();
+
+        assertEquals(SyncStatus.PARTIAL, result.status());
+        assertEquals(2, result.received());
+        assertEquals(1, result.added());
+        assertEquals(1, result.rejected());
         verify(repository, never()).markSynced(any(), any());
     }
 
@@ -226,9 +249,9 @@ class TransactionSyncServiceTest {
 
         SyncResult result = service.syncManual(userId, connectionId, MONTH).orElseThrow();
 
-        assertEquals(SyncStatus.SUCCESS, result.status());
-        assertEquals(2, result.fetched());
-        assertEquals(2, result.inserted());
+        assertEquals(SyncStatus.COMPLETE, result.status());
+        assertEquals(2, result.received());
+        assertEquals(2, result.added());
         verify(repository).finish(result, 2, null, "[]");
     }
 
@@ -245,7 +268,7 @@ class TransactionSyncServiceTest {
         SyncResult result = service.syncManual(userId, connectionId, MONTH).orElseThrow();
 
         assertEquals(SyncStatus.FAILED, result.status());
-        assertEquals(0, result.fetched());
+        assertEquals(0, result.received());
         verify(repository).finish(
                 eq(result),
                 eq(2),
@@ -288,8 +311,28 @@ class TransactionSyncServiceTest {
 
         SyncResult result = service.syncScheduled(connectionId, MONTH).orElseThrow();
 
-        assertEquals(SyncStatus.SUCCESS, result.status());
+        assertEquals(SyncStatus.COMPLETE, result.status());
         verify(repository).markSynced(connectionId, userId);
+    }
+
+    @Test
+    @Story("Синхронизация с Same Bank")
+    @DisplayName("Планировщик передаёт активное подключение без повторного запроса владельца")
+    @Severity(SeverityLevel.NORMAL)
+    void scheduledSyncAcceptsLoadedActiveConnection() {
+        ActiveConnection active = new ActiveConnection(connectionId, userId, "external-user");
+        when(repository.start(any(), eq(connectionId), eq(userId), eq(MONTH), eq(SyncType.SCHEDULED)))
+                .thenReturn(true);
+        when(client.fetchPage("external-user", MONTH, null))
+                .thenReturn(new BankPage(List.of(operation), null));
+        when(validator.validate(operation, MONTH)).thenReturn(List.of());
+        when(importer.importOne(userId, connectionId, operation))
+                .thenReturn(TransactionImportService.Outcome.INSERTED);
+
+        SyncResult result = service.syncScheduled(active, MONTH).orElseThrow();
+
+        assertEquals(SyncStatus.COMPLETE, result.status());
+        verify(repository, never()).activeConnection(any(), any());
     }
 
     private BankTransactionDto withId(String id) {

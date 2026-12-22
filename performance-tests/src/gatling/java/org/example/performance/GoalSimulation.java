@@ -23,108 +23,106 @@ import static io.gatling.javaapi.http.HttpDsl.status;
 /**
  * Bounded write workload for goals. Actual controller contract:
  * <ul>
- *   <li>POST /v1/goals — body name, description, targetAmount, currency,
- *       targetDate; no Idempotency-Key is required or read by the controller;</li>
+ *   <li>POST /v1/goals — body name, targetMinor, deadline and required
+ *       Idempotency-Key header;</li>
  *   <li>POST /v1/goals/{goalId}/contributions — required Idempotency-Key header,
- *       body amount, note; first call 201, replay 200, same body required;</li>
- *   <li>GET /v1/goals returns {items, nextCursor}; GET /v1/goals/{goalId} returns GoalView.</li>
+ *       body amountMinor; first call and idempotent replay both return 201;</li>
+ *   <li>GET /v1/goals returns a GoalView array; GET /v1/goals/{goalId} returns GoalView.</li>
  * </ul>
  * Every virtual user owns a separate account and a separate goal. At the end
  * the scenario checks that two parallel contributions with the same key were
- * applied exactly once (savedAmount = 10 + 5 + 7 = 22).
+ * applied exactly once (savedMinor = 10 + 5 + 7 = 22).
  */
 public class GoalSimulation extends Simulation {
 
     public GoalSimulation() {
         PerfSettings settings = PerfSettings.current();
-        int pageLimit = settings.pageLimit();
         String targetDate = settings.futureDate();
 
         HttpRequestActionBuilder createGoal = authorized(http("POST /v1/goals")
                 .post("/v1/goals")
+                .header("Idempotency-Key", session -> session.getString("goalCreateKey"))
                 .body(StringBody(session -> "{\"name\":" + JsonBody.quote(session.getString("goalName"))
-                        + ",\"description\":\"Gatling performance fixture\",\"targetAmount\":1000.00"
-                        + ",\"currency\":\"RUB\",\"targetDate\":" + JsonBody.quote(targetDate) + "}"))
+                        + ",\"targetMinor\":100000,\"deadline\":" + JsonBody.quote(targetDate) + "}"))
                 .asJson())
                 .check(status().is(201))
                 .check(jsonPath("$.id").ofString().notNull().saveAs("goalId"))
                 .check(jsonPath("$.name").ofString().is(session -> session.getString("goalName")))
                 .check(jsonPath("$.status").ofString().is("ACTIVE"))
                 .check(jsonPath("$.currency").ofString().is("RUB"))
-                .check(jsonPath("$.achieved").ofBoolean().is(false))
-                .check(jsonPath("$.savedAmount").ofDouble().is(0.0));
+                .check(jsonPath("$.targetMinor").ofLong().is(100000L))
+                .check(jsonPath("$.savedMinor").ofLong().is(0L));
 
         HttpRequestActionBuilder listGoals = authorized(http("GET /v1/goals")
-                .get("/v1/goals")
-                .queryParam("limit", pageLimit))
+                .get("/v1/goals"))
                 .check(status().is(200))
-                .check(jsonPath("$.items").ofList().exists())
-                .check(jsonPath("$.nextCursor").ofString().optional())
-                .check(jsonPath("$.items[0].id").ofString().is(session -> session.getString("goalId")));
+                .check(jsonPath("$").ofList().exists())
+                .check(jsonPath("$[0].id").ofString().is(session -> session.getString("goalId")));
 
         HttpRequestActionBuilder getGoal = authorized(http("GET /v1/goals/{goalId}")
                 .get(session -> "/v1/goals/" + session.getString("goalId")))
                 .check(status().is(200))
                 .check(jsonPath("$.id").ofString().is(session -> session.getString("goalId")))
                 .check(jsonPath("$.status").ofString().is("ACTIVE"))
-                .check(jsonPath("$.targetAmount").ofDouble().is(1000.0))
-                .check(jsonPath("$.savedAmount").ofDouble().is(0.0));
+                .check(jsonPath("$.targetMinor").ofLong().is(100000L))
+                .check(jsonPath("$.savedMinor").ofLong().is(0L));
 
         HttpRequestActionBuilder firstContribution = authorized(http("POST /v1/goals/{goalId}/contributions — first")
                 .post(session -> "/v1/goals/" + session.getString("goalId") + "/contributions")
                 .header("Idempotency-Key", session -> session.getString("firstContributionKey"))
-                .body(StringBody(session -> contributionBody(10.0, "perf contribution")))
+                .body(StringBody(session -> contributionBody(10L)))
                 .asJson())
                 .check(status().is(201))
-                .check(jsonPath("$.contribution.id").ofString().notNull().saveAs("firstContributionId"))
-                .check(jsonPath("$.contribution.amount").ofDouble().is(10.0))
-                .check(jsonPath("$.goal.savedAmount").ofDouble().is(10.0));
+                .check(jsonPath("$.contributionId").ofString().notNull().saveAs("firstContributionId"))
+                .check(jsonPath("$.amountMinor").ofLong().is(10L))
+                .check(jsonPath("$.goal.savedMinor").ofLong().is(10L));
 
         HttpRequestActionBuilder replayContribution = authorized(http("POST /v1/goals/{goalId}/contributions — idempotent replay")
                 .post(session -> "/v1/goals/" + session.getString("goalId") + "/contributions")
                 .header("Idempotency-Key", session -> session.getString("firstContributionKey"))
-                .body(StringBody(session -> contributionBody(10.0, "perf contribution")))
+                .body(StringBody(session -> contributionBody(10L)))
                 .asJson())
-                .check(status().is(200))
-                .check(jsonPath("$.contribution.id").ofString().is(session -> session.getString("firstContributionId")))
-                .check(jsonPath("$.goal.savedAmount").ofDouble().is(10.0));
+                .check(status().is(201))
+                .check(jsonPath("$.contributionId").ofString().is(session -> session.getString("firstContributionId")))
+                .check(jsonPath("$.goal.savedMinor").ofLong().is(10L));
 
         HttpRequestActionBuilder secondContribution = authorized(http("POST /v1/goals/{goalId}/contributions — second key")
                 .post(session -> "/v1/goals/" + session.getString("goalId") + "/contributions")
                 .header("Idempotency-Key", session -> session.getString("secondContributionKey"))
-                .body(StringBody(session -> contributionBody(5.0, "perf contribution 2")))
+                .body(StringBody(session -> contributionBody(5L)))
                 .asJson())
                 .check(status().is(201))
-                .check(jsonPath("$.goal.savedAmount").ofDouble().is(15.0));
+                .check(jsonPath("$.goal.savedMinor").ofLong().is(15L));
 
         HttpRequestActionBuilder parallelContribution1 = authorized(
                 http("POST /v1/goals/{goalId}/contributions — parallel same key #1")
                         .post(session -> "/v1/goals/" + session.getString("goalId") + "/contributions")
                         .header("Idempotency-Key", session -> session.getString("parallelContributionKey"))
-                        .body(StringBody(session -> contributionBody(7.0, "perf parallel contribution")))
+                        .body(StringBody(session -> contributionBody(7L)))
                         .asJson())
                 .check(status().in(200, 201))
-                .check(jsonPath("$.goal.savedAmount").ofDouble().is(22.0));
+                .check(jsonPath("$.goal.savedMinor").ofLong().is(22L));
 
         HttpRequestActionBuilder parallelContribution2 = authorized(
                 http("POST /v1/goals/{goalId}/contributions — parallel same key #2")
                         .post(session -> "/v1/goals/" + session.getString("goalId") + "/contributions")
                         .header("Idempotency-Key", session -> session.getString("parallelContributionKey"))
-                        .body(StringBody(session -> contributionBody(7.0, "perf parallel contribution")))
+                        .body(StringBody(session -> contributionBody(7L)))
                         .asJson())
                 .check(status().in(200, 201))
-                .check(jsonPath("$.goal.savedAmount").ofDouble().is(22.0));
+                .check(jsonPath("$.goal.savedMinor").ofLong().is(22L));
 
         HttpRequestActionBuilder verifyFinalState = authorized(http("GET /v1/goals/{goalId} — verify idempotent total")
                 .get(session -> "/v1/goals/" + session.getString("goalId")))
                 .check(status().is(200))
-                .check(jsonPath("$.savedAmount").ofDouble().is(22.0))
+                .check(jsonPath("$.savedMinor").ofLong().is(22L))
                 .check(jsonPath("$.status").ofString().is("ACTIVE"));
 
         ScenarioBuilder scenario = scenario("Goals — create, read, idempotent contributions, parallel race")
                 .feed(PerfFeeders.usersOnce())
                 .exec(session -> session
                         .set("goalName", "perf-goal-" + PerfIds.runId() + "-vu" + session.userId())
+                        .set("goalCreateKey", PerfIds.next("goal-create"))
                         .set("firstContributionKey", PerfIds.next("goal-contrib-a"))
                         .set("secondContributionKey", PerfIds.next("goal-contrib-b"))
                         .set("parallelContributionKey", PerfIds.next("goal-contrib-race")))
@@ -145,7 +143,7 @@ public class GoalSimulation extends Simulation {
         return request.header("Authorization", PerfHttp.bearer());
     }
 
-    private static String contributionBody(double amount, String note) {
-        return "{\"amount\":" + amount + ",\"note\":" + JsonBody.quote(note) + "}";
+    private static String contributionBody(long amountMinor) {
+        return "{\"amountMinor\":" + amountMinor + "}";
     }
 }

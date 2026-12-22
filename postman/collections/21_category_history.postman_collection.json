@@ -18,6 +18,10 @@
           {
             "key": "Content-Type",
             "value": "application/json"
+          },
+          {
+            "key": "X-Forwarded-For",
+            "value": "qa-{{$guid}}"
           }
         ],
         "url": "{{baseUrl}}/v1/auth/login",
@@ -128,7 +132,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-hist-1\",\n  \"amount\": 140.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA History Shop 1\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-hist-1\",\n  \"occurredAt\": \"2030-05-05T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -169,7 +173,7 @@
             "value": "{{sameBankToken}}"
           }
         ],
-        "url": "{{sameBankBaseUrl}}/test/users/{{externalUserId}}/transactions",
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"id\": \"qa-hist-2\",\n  \"amount\": 60.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA History Shop 2\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-hist-2\",\n  \"occurredAt\": \"2030-05-06T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
@@ -217,9 +221,10 @@
               "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
               "const d = pm.response.json();",
               "pm.test('Two operations imported', function () {",
-              "  pm.expect(d.status).to.eql('SUCCESS');",
-              "  pm.expect(d.inserted).to.eql(2);",
-              "  pm.expect(d.invalid).to.eql(0);",
+              "  pm.expect(d.status).to.eql('COMPLETE');",
+              "  pm.expect(d.added).to.eql(2);",
+              "  pm.expect(d.rejected).to.eql(0);",
+              "  pm.expect(d.unprocessed).to.eql(0);",
               "});"
             ]
           }
@@ -240,7 +245,7 @@
             "value": "Bearer {{token}}"
           }
         ],
-        "url": "{{baseUrl}}/v1/transactions?month={{historyMonth}}&limit=200"
+        "url": "{{baseUrl}}/v1/transactions?month={{historyMonth}}&limit=100"
       },
       "event": [
         {
@@ -253,7 +258,7 @@
               "const one = d.items.find(t => t.description === 'qa-hist-1');",
               "const two = d.items.find(t => t.description === 'qa-hist-2');",
               "pm.test('Prepared operations are present and uncategorized', function () {",
-              "  [one, two].forEach(t => { pm.expect(t).to.exist; pm.expect(t.categoryId).to.eql(null); pm.expect(t.version).to.eql(1); });",
+              "  [one, two].forEach(t => { pm.expect(t).to.exist; pm.expect(t.category).to.eql(null); pm.expect(t.version).to.eql(1); });",
               "});",
               "pm.environment.set('historyTx1Id', one.id);",
               "pm.environment.set('historyTx1Version', String(one.version));",

@@ -30,8 +30,6 @@ allure {
     }
 }
 
-// Артефакт CI должен открываться как один HTML-файл: многофайловый отчёт
-// не работает из file:// из-за загрузки data/*.json и assets/*.
 tasks.named('allureReport') {
     singleFile.set(true)
     clean.set(true)
@@ -43,50 +41,74 @@ jacoco {
 
 tasks.named('test') {
     useJUnitPlatform()
-    // Единый отчёт JaCoCo строится после тестов; finalizer срабатывает и при падении теста.
-    finalizedBy tasks.named('jacocoTestReport')
+    finalizedBy tasks.named('jacocoUnitTestReport')
 }
 
-tasks.named('jacocoTestReport') {
+tasks.register('jacocoUnitTestReport', JacocoReport) {
+    group = 'verification'
+    description = 'JaCoCo report for unit tests only.'
+    dependsOn tasks.named('test')
+    executionData.setFrom(layout.buildDirectory.file('jacoco/test.exec'))
+    sourceDirectories.setFrom(sourceSets.main.allSource.srcDirs)
+    classDirectories.setFrom(sourceSets.main.output)
     reports {
         html.required = true
         xml.required = true
         csv.required = false
+        html.outputLocation = layout.buildDirectory.dir('reports/jacoco/unit/html')
+        xml.outputLocation = layout.buildDirectory.file('reports/jacoco/unit/jacocoUnitTestReport.xml')
+    }
+}
+
+tasks.named('jacocoTestReport') {
+    group = 'verification'
+    description = 'Combined JaCoCo report (this module has unit tests only; no database).'
+    dependsOn tasks.named('test')
+    executionData.setFrom(layout.buildDirectory.file('jacoco/test.exec'))
+    sourceDirectories.setFrom(sourceSets.main.allSource.srcDirs)
+    classDirectories.setFrom(sourceSets.main.output)
+    reports {
+        html.required = true
+        xml.required = true
+        csv.required = false
+        html.outputLocation = layout.buildDirectory.dir('reports/jacoco/combined/html')
+        xml.outputLocation = layout.buildDirectory.file('reports/jacoco/combined/jacocoTestReport.xml')
     }
 }
 
 tasks.named('jacocoTestCoverageVerification') {
-    description = 'Checks coverage against 80% thresholds.'
+    description = 'Checks coverage against 100% thresholds.'
     dependsOn tasks.named('test')
+    finalizedBy tasks.named('jacocoTestReport')
+    executionData.setFrom(layout.buildDirectory.file('jacoco/test.exec'))
     violationRules {
-        // Нарушение любого порога должно останавливать сборку.
         failOnViolation = true
         rule {
             element = 'BUNDLE'
             limit {
                 counter = 'INSTRUCTION'
                 value = 'COVEREDRATIO'
-                minimum = 0.80
+                minimum = 1.0
             }
             limit {
                 counter = 'BRANCH'
                 value = 'COVEREDRATIO'
-                minimum = 0.80
+                minimum = 1.0
             }
             limit {
                 counter = 'LINE'
                 value = 'COVEREDRATIO'
-                minimum = 0.80
+                minimum = 1.0
             }
             limit {
                 counter = 'METHOD'
                 value = 'COVEREDRATIO'
-                minimum = 0.80
+                minimum = 1.0
             }
             limit {
                 counter = 'CLASS'
                 value = 'COVEREDRATIO'
-                minimum = 0.80
+                minimum = 1.0
             }
         }
     }
@@ -98,8 +120,9 @@ tasks.named('check') {
 
 tasks.register('coverage') {
     group = 'verification'
-    description = 'Runs tests, builds the JaCoCo report and verifies coverage thresholds.'
+    description = 'Runs tests and builds separate unit and combined JaCoCo reports.'
     dependsOn tasks.named('test'),
+            tasks.named('jacocoUnitTestReport'),
             tasks.named('jacocoTestReport'),
             tasks.named('jacocoTestCoverageVerification')
 }

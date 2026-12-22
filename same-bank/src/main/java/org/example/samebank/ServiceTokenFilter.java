@@ -8,11 +8,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 @Component
 class ServiceTokenFilter extends OncePerRequestFilter {
+    static final String CLIENT_ATTR = "sameBankClientId";
+    private static final Pattern CLIENT_PATH = Pattern.compile("^/v1/clients/([^/]+)/");
+
     private final SameBankProps props;
     ServiceTokenFilter(SameBankProps props) { this.props = props; }
 
@@ -20,20 +23,25 @@ class ServiceTokenFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
             throws ServletException, IOException {
         String uri = req.getRequestURI();
-        // документацию и health отдаём без токена; сам API — только с токеном
         if (uri.startsWith("/actuator") || uri.startsWith("/swagger-ui") || uri.startsWith("/v3/api-docs")) {
             chain.doFilter(req, res);
             return;
         }
-        String token = req.getHeader("X-Service-Token");
-        if (token == null || !MessageDigest.isEqual(
-                token.getBytes(StandardCharsets.UTF_8),
-                props.serviceToken().getBytes(StandardCharsets.UTF_8))) {
+        String clientId = props.clientForToken(req.getHeader("X-Service-Token"));
+        if (clientId == null) {
             res.setStatus(401);
             res.setContentType("application/json");
             res.getWriter().write("{\"error\":\"invalid or missing service token\"}");
             return;
         }
+        Matcher m = CLIENT_PATH.matcher(uri);
+        if (m.find() && !m.group(1).equals(clientId)) {
+            res.setStatus(403);
+            res.setContentType("application/json");
+            res.getWriter().write("{\"error\":\"token does not belong to this client\"}");
+            return;
+        }
+        req.setAttribute(CLIENT_ATTR, clientId);
         chain.doFilter(req, res);
     }
 }

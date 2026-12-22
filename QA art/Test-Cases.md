@@ -1,162 +1,89 @@
-# Тест-кейсы
+# Тест-кейсы very-smart-budget
 
-> **Актуализировано:** 15.12.2026.
-> **Объект:** бэкенд Finance App, Same Bank (эмулятор) и Same Notification Service; ветка `feature/notif-test`.
-> **Основания:** требования SRC-01, доска аналитика (UC-01…UC-16), `docs/api/client-api.openapi.yaml` и `docs/api/contracts.md`, реализация `backend/src/main`, миграции V1–V12, Postman-коллекции (24 коллекции / 228 запросов / 426 проверок), Java-тесты (173 backend unit + 63 backend integration + 29 same-bank + 10 same-notification = 275), фактическое покрытие 100% по пяти счётчикам JaCoCo во всех модулях при единых блокирующих порогах 80%.
-> **Что изменилось:** реализованы дашборд, Notification API и push-worker, API истории, автоклассификация и Same Notification Service; добавлены коллекции 17–23, обновлена применимость кейсов (39 полностью, 11 частично, 6 заблокировано) и расхождения контракта (закрыты пункты 8–11).
+> **Актуализировано:** 21.12.2026, ветка `develop`.
+> **Основание:** текущие контроллеры/DTO, Flyway V1–V13, [основной OpenAPI](../api-contract/openapi.yaml), [contracts.md](../docs/api/contracts.md), реальный Newman-прогон `postman/reports/final` и JaCoCo Combined.
 
-## 1. Легенда и правила применения
+## 1. Статусы и правила
 
-| Обозначение | Значение |
-|---|---|
-| ✅ Применим | Endpoint и логика есть в текущей ветке — кейс выполняется сейчас на API или в интеграционном тесте |
-| 🟡 Частично | Кейс проверяется только через SQL/косвенно, покрыта лишь часть шагов или остаётся контрактное расхождение |
-| ⛔ Заблокирован | Нет endpoint/модуля или отсутствуют данные; кейс выполнится после реализации/расширения объёма |
+- ✅ — реализовано и подтверждено автоматическим тестом (Postman/Newman и/или Java integration);
+- 🟡 — проверяется частично/косвенно (например, SQL-состояние или только unit);
+- ⛔ — вне реализованного объёма/контракта.
+- Устаревшие проверки удалённых возможностей не считаются дефектами: `GET /v1/goals` теперь массив без `status/limit/cursor`; `GET /v1/transactions` не имеет фильтров `type/categoryId`, `limit` — 1..100; Goal DTO — `name/targetMinor/deadline`, `GoalView` — `targetMinor/savedMinor/remainingMinor/progressBasisPoints/deadline/remainingMonths/recommendedMonthlyMinor/status`.
 
-Правила:
-1. Ожидаемый результат — по **целевому контракту** (`docs/api/contracts.md`, OpenAPI), а не по фактическому поведению. Если реализация расходится, кейс должен фиксировать расхождение, а не «подгоняться» под код.
-2. Код ответа и тело проверяются вместе: для успеха — состояние ресурса (повторное чтение или SQL-сверка), для ошибки — `code`/`reason` и отсутствие частичных изменений.
-3. Пользователи и данные — изолированные; каждый прогон начинается с чистого состояния (`postman/sql/00_prepare_dataset.sql`, `02_reset_qa_data.sql`, `03_prepare_scenarios.sql`).
-4. Ссылки `PM-xx-xx` — шаги Postman-коллекций (`QA art/Postman_Checklist.md`), названия с `Test` — Java-тесты.
+## 2. API-кейсы
 
-## 2. Сводка применимости
+### 2.1 Auth/JWT/Rate limit
 
-| Область | Всего | ✅ | 🟡 | ⛔ | Когда применима полностью |
-|---|---:|---:|---:|---:|---|
-| Бюджет и категории (BUD) | 11 | 7 | 2 | 2 | Сейчас — кроме кейсов с CRUD категорий и копированием бюджета (вне MVP v1.0); BUD-07 остаётся частичным из-за отсутствия `audit_events` |
-| Дашборд (DSH) | 7 | 6 | 1 | 0 | Сейчас — кроме DSH-06: правило учёта возвратов/отмен не определено |
-| Лимиты, алерты и пороги (ALR) | 16 | 15 | 1 | 0 | Сейчас — кроме ALR-15: в API нет операций возврата, снижение факта проверяется перекатегоризацией |
-| Цели накопления (TRGT) | 9 | 6 | 1 | 2 | Сейчас — кроме изменения и удаления цели (вне MVP v1.0); остаются контрактные расхождения по статусам и формату |
-| Автоматическая классификация (CLS) | 13 | 5 | 6 | 2 | Сейчас — кроме CRUD правил и набора 240 операций; часть сценариев требует SQL-настройки правил |
-| **Итого** | **56** | **39** | **11** | **6** | Полный набор — после закрытия контрактных расхождений и расширения объёма |
-
-**Вывод:** на 15.12.2026 применимо полностью 39 кейсов (70%), частично — 11 (20%), заблокировано — 6 (10%). Test-Cases не заменяют Postman-регресс: импорт, идемпотентность, авторизация, optimistic locking, уведомления и история проверяются коллекциями PM-00…PM-23 и Java-тестами.
-
-## 3. Расхождения контракта и реализации (вход в дефект-репорт)
-
-> Полный статус и план исправлений — в [`Contract-Code-Discrepancies.md`](Contract-Code-Discrepancies.md). Ниже — сводка по 18 пунктам.
-
-| № | Тема | Статус | Кратко |
-|---:|---|---|---|
-| 1 | Валидация цели и дедлайн в прошлом | ❌ | контракт `422` + `Error.details[].reason`; реализация `400` + `ValidationErrors{field,message}`; поля запроса не контрактные |
-| 2 | Статусы цели | ❌ | `COMPLETED` вместо `ACHIEVED`, `OVERDUE` не выставляется |
-| 3 | Дедлайн «сегодня» | ❌ | контракт разрешает «сегодня», реализация требует строго будущую дату; используется UTC |
-| 4 | Список целей и имена полей | ❌ | возвращается страница вместо массива; старые имена полей |
-| 5 | `Idempotency-Key` для создания цели и пополнения | 🟡 | пополнение исправлено, создание цели — нет |
-| 6 | Пополнение сверх остатка и неактивная цель | 🟡 | сверх остатка — `422`, неактивная цель — `409` вместо `422` |
-| 7 | Рекомендуемый взнос и оставшиеся месяцы | ❌ | `ceil(days/30)` с минимумом 1 вместо календарных месяцев `n ≥ 0` |
-| 8 | Вызов `evaluate` при импорте и перекатегоризации | ✅ | оба сценария доходят до `evaluate` через `spending.finish` |
-| 9 | Notification API и worker | ✅ | `GET /v1/notifications`, `GET /v1/notifications/{id}`, `PushWorker` и Same Notification Service; worker включён `APP_PUSH_ENABLED=true` по умолчанию в compose |
-| 10 | Дашборд, уведомления, история, клиент push | ✅ | `/v1/dashboard`, `/v1/notifications`, `/v1/history`, `/v1/transactions/{id}/history`, клиент/worker к Same Notification Service реализованы |
-| 11 | Классификатор и правила | ✅ | классификатор реализован и вызывается при импорте; CRUD правил в контракт не входит |
-| 12 | Формат транзакций | ❌ | `GET /v1/transactions` возвращает `amount/type/status/merchantName/mcc/...` вместо `amountMinor/direction/...` |
-| 13 | Лимит страницы и истёкший курсор | ❌ | для transactions/goals `1..200` вместо `1..100`; курсор без срока действия, `400` вместо `410` |
-| 14 | Статусы импорта | ❌ | `SUCCESS/PARTIAL_SUCCESS/FAILED` вместо `COMPLETE/PARTIAL/FAILED` |
-| 15 | Доли бюджета в целых базисных пунктах | ⚪ | контракт и код согласованы: целые bp, «три равные по 33,33%» невыразимы — продуктовое ограничение |
-| 16 | Уведомление при нулевом лимите | ⚪ | контракт и код согласованы: при нулевом/отсутствующем лимите уведомление не создаётся |
-| 17 | `audit_events` и `import_runs` | ❌ | таблицы созданы, но код в них не пишет; история категорий хранится в `transaction_category_history` |
-| 18 | `429` для логина | ❌ | rate limiting в реализации отсутствует |
-
-## 4. Бюджет и категории
-
-_Текущий этап: API-регресс. Создать бюджет можно на указанный месяц, изменить — только бюджет текущего месяца (`app.time-zone`, по умолчанию UTC); CRUD категорий отсутствует — категории готовятся SQL._
-
-| ID | Проверка | Ожидаемый результат (актуализировано) | Применимость | Чем проверять сейчас |
+| ID | Проверка | Ожидаемый результат | Статус | Автотест |
 |---|---|---|---|---|
-| BUD-01 | Создать бюджет: доход 100 000,00, доли 3333/3333/3334 bp | 201; `version=1`; сумма `limitMinor` = `plannedIncomeMinor` = 10 000 000; `month` = YYYY-MM | ✅ | `POST /v1/budgets`, PM-12-01; `BudgetServiceIntegrationTest` |
-| BUD-02 | Сумма долей 99% или 101% | 422 `VALIDATION_FAILED`, reason `SHARES_TOTAL_NOT_100_PERCENT`; бюджет не создан. 400 — только формат запроса | ✅ | `POST`/`PUT /v1/budgets`, PM-14-03; `BudgetLogicTest.rejectsWrongTotalAndRepeatedCategories` |
-| BUD-03 | Отрицательный процент или доход | 400 `INVALID_SHARE` (доля вне 0…10000) / `INVALID_FORMAT` (`plannedIncomeMinor ≤ 0`); данных нет | ✅ | `POST /v1/budgets`, ручной запрос |
-| BUD-04 | Три категории, доход 100 000,00 | Сумма лимитов ровно 100 000,00. При долях 3333/3333/3334: 33 330,00 + 33 330,00 + 33 340,00. **Ожидание «33 333,33 × 3» недостижимо: доли целые в bp** (расхождение № 15) | ✅ | `POST /v1/budgets`; `BudgetLogicTest.distributesRemainderByFraction` |
-| BUD-05 | Пустое название категории / дублирующая категория | Дубль категории в `allocations` → 422 `DUPLICATE_CATEGORY`. Пустое название проверить нельзя: `POST /v1/categories` отсутствует | 🟡 | Дубли — `POST/PUT /v1/budgets`; пустое имя — после CRUD категорий |
-| BUD-06 | Изменить распределение | 200; `version+1`; новые доли и лимиты сохранены, старые заменены; сумма = доход | ✅ | `PUT /v1/budgets/{id}`, PM-14-01 |
-| BUD-07 | Изменение лимита в середине периода | 200; факт по транзакциям не меняется; версия увеличена; при пересечении порога — уведомление через Notification API; записи `audit_events` нет (расхождение № 17) | 🟡 | `PUT /v1/budgets` + `GET /v1/notifications`; аудит — расхождение № 17 |
-| BUD-08 | Удаление категории с транзакциями | Архив категории, транзакции в «Без категории», история и общий факт сохранены | ⛔ | Нет `DELETE /v1/categories`; в контракте v1.0 отсутствует — вне MVP |
-| BUD-09 | Копирование бюджета на следующий месяц | 201; категории и проценты перенесены, лимиты от нового дохода, транзакции не копируются | ⛔ | Нет endpoint; в контракте v1.0 отсутствует — вне MVP |
-| BUD-10 | Несуществующий ID категории в распределении | 422 `CATEGORY_UNAVAILABLE`; изменения не сохранены | ✅ | `POST/PUT /v1/budgets`, ручной запрос; `BudgetServiceIntegrationTest` |
-| BUD-11 | Изменение лимита после 80% или 100% | 200; факт и остаток пересчитаны; новый `LIMIT_80` не создаётся; `LIMIT_100` создаётся, если порог ещё не был пересечён | ✅ | `PUT /v1/budgets` + `GET /v1/notifications`; PM-19, `BudgetLimitServiceTest` |
+| AUTH-01 | Успешный вход, верхний регистр логина | 200, `accessToken/tokenType=Bearer/expiresInSeconds`, `Cache-Control: no-store`, `/me` принимает JWT | ✅ | PM-01, PM-02; `AuthServiceTest`, `AuthenticationApiIntegrationTest` |
+| AUTH-02 | Неверный пароль, пустой логин, битый/просроченный/поддельный JWT, Basic вместо Bearer | 401 `UNAUTHORIZED`; без раскрытия существования пользователя | ✅ | PM-01/02; `AuthServiceTest`, `JwtServiceTest`, `JwtAuthenticationFilterTest` |
+| AUTH-03 | Rate limit логина | 5 попыток на клиентский ключ в 60 с; 6-я — 429 `RATE_LIMITED` + `Retry-After>0`; окно скользит, после истечения доступ восстановлен | ✅ | `LoginRateLimiterTest`, `AuthRateLimitIntegrationTest`, PM-01 (05–10) |
 
-## 5. Дашборд
+### 2.2 Goals
 
-_Текущий этап: API-регресс. `GET /v1/dashboard` реализован: бюджет на месяц, общие расходы, сумма без категории, категории с лимитами, топ-10 расходов._
-
-| ID | Проверка | Ожидаемый результат (актуализировано) | Применимость | Чем проверять сейчас |
+| ID | Проверка | Ожидаемый результат | Статус | Автотест |
 |---|---|---|---|---|
-| DSH-01 | Пользователь без бюджета и транзакций | 200; `budget=null`, нулевые суммы, пустые списки | ✅ | `GET /v1/dashboard?month={{emptyMonth}}`, PM-17-13 |
-| DSH-02 | Согласованность итогов | Сумма расходов по категориям + «Без категории» = общий факт; сумма лимитов = план | ✅ | `GET /v1/dashboard`, PM-17-01/10/12; `BudgetFlowIntegrationTest.dashboardCountsOnlyPostedExpensesAndHandlesEmptyMonths` |
-| DSH-03 | Топ расходов | Топ-10 расходов по сумме, затем по времени и ID; нулевые категории исключены | ✅ | `GET /v1/dashboard`, PM-17-10 |
-| DSH-04 | Перекатегоризация | Обе категории и общий итог пересчитаны, сумма не изменилась | ✅ | `PUT /v1/transactions/{id}/category`, PM-17-11/12 |
-| DSH-05 | Изменение лимита | Процент и остаток пересчитаны, факт не изменён | ✅ | `PUT /v1/budgets`, `GET /v1/dashboard`, ручной запрос |
-| DSH-06 | Возвраты и отмены | `REVERSED`/`DECLINED` не уменьшают факт без правила; правило возвратов не определено | 🟡 | SQL по `transaction_type`/`transaction_status`; правило требует решения |
-| DSH-07 | Корзина «Без категории» | Учитывается в общем факте и показывается отдельной строкой | ✅ | `GET /v1/dashboard`, PM-17-01/10 |
+| TRGT-01 | Создать цель `{name,targetMinor,deadline}` + `Idempotency-Key` | 201; `ACTIVE`, saved=0, remaining=target, progress=0 | ✅ | PM-04-01; `GoalServiceIntegrationTest`, `GoalApiIntegrationTest` |
+| TRGT-02 | Схема: пустое/null имя, targetMinor null/0/отрицательный, отсутствует deadline | 400 `INVALID_REQUEST`, `details[].field` | ✅ | PM-04-02/03, `GoalServiceTest`, `GoalApiIntegrationTest` |
+| TRGT-03 | Дедлайн вчера / сегодня / будущее | вчера — 422 `VALIDATION_FAILED` reason `DEADLINE_IN_PAST`; сегодня и позже разрешены; часовой пояс `app.time-zone` | ✅ | PM-04-04; `GoalServiceTest`, `GoalServiceIntegrationTest` |
+| TRGT-04 | `Idempotency-Key` обязателен (1..128); повтор того же тела и конфликт тела | без/пустой/слишком длинный — 400; повтор — 201 с тем же `id`; другой target/имя с тем же ключом — 409 | ✅ | PM-04-05..07; `GoalServiceIntegrationTest`, `GoalServiceRaceIntegrationTest` |
+| TRGT-05 | Список и чтение | `GET /v1/goals` — массив всех своих целей; `GET /v1/goals/{id}` — GoalView; чужая/несуществующая — 404; без JWT — 401 | ✅ | PM-05/06; `GoalServiceIntegrationTest`, `GoalApiIntegrationTest` |
+| TRGT-06 | Прогресс и статусы | floor basis points; `ACHIEVED` при saved>=target (progress 10000, recommended 0); `OVERDUE` после дедлайна недостигнутая (remainingMonths 0, recommended null); активная — календарные месяцы, взнос ceil(remain/max(1,n)) | ✅ | PM-05-06..08; `GoalServiceIntegrationTest` |
+| TRGT-07 | Пополнение `{amountMinor}` + Idempotency-Key | 201; `ContributionResult{contributionId,amountMinor,createdAt,goal}`; saved растёт атомарно; повтор — 201 тот же contributionId; ключ с другим телом — 409; сумма null/<=0 — 400 | ✅ | PM-07-01..13; `GoalServiceIntegrationTest`, `GoalServiceRaceIntegrationTest` |
+| TRGT-08 | Превышение остатка, завершённая/просроченная цель | 422 `VALIDATION_FAILED`: `AMOUNT_EXCEEDS_REMAINING` / `GOAL_NOT_ACTIVE`, без частичных изменений; конкурентные пополнения — ровно одно успешно | ✅ | PM-07-04..06/15/16; `GoalServiceRaceIntegrationTest`, `GoalServiceIntegrationTest` |
+| TRGT-09 | Цель без дедлайна (legacy nullable колонка) | остаётся ACTIVE, remainingMonths=0, рекомендованный платёж = остаток, пополнение допустимо | ✅ | `GoalServiceIntegrationTest.handlesLegacyGoalWithoutDeadline` |
 
-## 6. Лимиты, алерты и пороги
+### 2.3 Budgets / Categories / Dashboard / Limits
 
-_Текущий этап: API-регресс. Пороги 80/100 реализованы в `BudgetLimitService`, `evaluate` вызывается при импорте, ручной категоризации и изменении бюджета; Notification API и `PushWorker` доставляют уведомления в Same Notification Service._
-
-| ID | Проверка | Ожидаемый результат (актуализировано) | Применимость | Чем проверять сейчас |
+| ID | Проверка | Ожидаемый результат | Статус | Автотест |
 |---|---|---|---|---|
-| ALR-01 | Факт 79,99% лимита | Алерта нет | ✅ | PM-19-11/12; `BudgetLimitServiceTest.below` |
-| ALR-02 | Факт ровно 80,00% | Одна запись `LIMIT_80`, `threshold=80`, уникальность `(user, category, month, threshold)`; уведомление доступно через API, запись ставится в очередь push | ✅ | PM-19-13…15; `BudgetLimitServiceTest.cross80` |
-| ALR-03 | Факт 80,01% и дальнейший рост | `LIMIT_80` создан один раз; повторов нет | ✅ | PM-19-19/20; уникальный ключ V7 |
-| ALR-04 | Факт ровно 100,00% | Если 80% был раньше — оба алерта, порядок 80 → 100; при первом переходе сразу на 100% создаётся только `LIMIT_100` (при пересечении обоих порогов оценивается только 100%) | ✅ | PM-19-16…18; `BudgetLimitServiceTest.cross100`, `both` |
-| ALR-05 | Импорт переводит категорию с 40% сразу на 105% | Создаётся только `LIMIT_100`; `LIMIT_80` не создаётся | ✅ | `BudgetFlowIntegrationTest`; PM-19/20 |
-| ALR-06 | Дальнейший рост выше 100% | Новых алертов нет | ✅ | PM-19-19/20 |
-| ALR-07 | Перекатегоризация вводит траты в категорию и даёт 80% | `LIMIT_80` создан один раз | ✅ | PM-11/19; `BudgetFlowIntegrationTest` |
-| ALR-08 | Перекатегоризация выводит траты из категории | Новых алертов нет; исторический алерт сохраняется | ✅ | PM-19-21…24 |
-| ALR-09 | Лимит понижен ниже текущего факта | `LIMIT_100` создан, если по порогу ещё не было уведомления; повторно не создаётся | ✅ | `PUT /v1/budgets` + `GET /v1/notifications` |
-| ALR-10 | Новый период | Счётчики порогов сбрасываются: уникальность включает `period_month`; алерты создаются заново | ✅ | Создание бюджета нового месяца + `GET /v1/notifications` |
-| ALR-11 | Нулевой, удалённый или отсутствующий лимит | Алерты не создаются, деления на ноль нет | ✅ | `BudgetLimitServiceTest.noLimit`; PM-19 |
-| ALR-12 | Содержимое алерта | Есть категория (снимок), месяц, порог, факт, лимит, текст на русском; `currency` и `objectUrl` возвращаются API, при недоступности ссылки `objectUrl` = `null` | ✅ | `GET /v1/notifications/{id}`, PM-18-03, PM-19-15/18; `BudgetFlowIntegrationTest.importMoveAndReadSnapshotsAfterDeletion` |
-| ALR-13 | Ошибка push-провайдера | Алерт и запись созданы, после ретраев статус `FAILED`; уведомление остаётся доступным в центре | ✅ | `PushWorkerTest`; PM-22-06/07 |
-| ALR-14 | Категория без лимита | Алерт не создаётся | ✅ | `BudgetLimitServiceTest.noLimit`; SQL |
-| ALR-15 | Возврат снижает факт, затем повторный рост | Повторный алерт в том же периоде не создаётся | 🟡 | Операций возврата в API нет; подавление повторного пересечения проверено перекатегоризацией в PM-19-26…29 |
-| ALR-16 | Изменение лимита после отправки 80% | Новый `LIMIT_80` не создаётся; `LIMIT_100` срабатывает при достижении | ✅ | `PUT /v1/budgets` + `GET /v1/notifications` |
+| BUD-01 | Создание бюджета месяца, income, allocations 10000 bp | 201, version=1, RUB, limitMinor сумма = plannedIncomeMinor, floor/детерминированный remainder | ✅ | PM-12; `BudgetLogicTest`, `BudgetServiceIntegrationTest` |
+| BUD-02 | Сумма долей !=10000, дубли/недоступная/чужая категория, отрицательные значения | 422 с reason `SHARES_TOTAL_NOT_100_PERCENT`/`DUPLICATE_CATEGORY`/`CATEGORY_UNAVAILABLE`; схема — 400 | ✅ | PM-14; `BudgetLogicTest`, `BudgetServiceIntegrationTest` |
+| BUD-03 | GET/PUT бюджета, optimistic version | 200; новая версия и лимиты; устаревшая версия — 409; чужой/нет — 404; PUT только текущего месяца, иначе 422 `BUDGET_MONTH_LOCKED` | ✅ | PM-13/14; `BudgetServiceIntegrationTest`, `BudgetControllerTest` |
+| BUD-04 | Создание с обязательным Idempotency-Key | повтор — тот же бюджет; иное тело/ключ — 409; отсутствующий/пустой ключ — 400 | ✅ | PM-12; `BudgetServiceIntegrationTest`, `BudgetFlowIntegrationTest` |
+| DSH-01 | Dashboard месяца | `{month,currency,budget,totalSpentMinor,uncategorizedSpentMinor,categories,topExpenses}`; без бюджета budget=null; пустой месяц — нули; total = категории + без категории | ✅ | PM-17; `BudgetFlowIntegrationTest`, `DashboardControllerTest` |
+| DSH-02 | Доход/не-POSTED/CREDIT не считаются расходами; top-10 по amountMinor, времени, id | total меняется только от DEBIT POSTED EXPENSE; topExpenses — Operation, category null допустим | ✅ | PM-17; `BudgetFlowIntegrationTest` |
+| ALR-01..16 | Границы 80/100%, повторное пересечение, переход 79.99→80.00, 80.01, 100%, оба порога, смена лимита/категории, нулевой лимит, новый период | точные снимки, один алерт на (user,category,month,threshold), 100% подавляет 80%; `objectUrl` nullable после удаления | ✅ | PM-18/19; `BudgetLimitServiceTest`, `BudgetFlowIntegrationTest`, `NotificationRepositoryIntegrationTest` |
 
-## 7. Цели накопления
+### 2.4 Transactions / Sync / Same Bank / Classifier / History
 
-_Текущий этап: API-регресс. Реализованы создание, список, чтение, пополнение; изменения и удаления цели нет (и в контракте v1.0 их нет). Дедлайн — строго будущая дата, статусы `ACTIVE/COMPLETED/PAUSED/CANCELLED`._
-
-| ID | Проверка | Ожидаемый результат (актуализировано) | Применимость | Чем проверять сейчас |
+| ID | Проверка | Ожидаемый результат | Статус | Автотест |
 |---|---|---|---|---|
-| TRGT-01 | Создать цель с корректной суммой и дедлайном | 201; `status=ACTIVE`; сохранены `targetAmount/currency/targetDate`; `recommendedMonthlyContribution` рассчитан и возвращён | ✅ | `POST /v1/goals`, PM-04-01; `GoalServiceIntegrationTest` |
-| TRGT-02 | Целевая сумма 0, отрицательная, отсутствует | Контракт: 422 + `details[].reason`; реализация: 400 + `ValidationErrors{field,message}` (расхождение № 1); цель не создана | ✅ (ожидание 422 не выполняется) | `POST /v1/goals`, PM-04-02 |
-| TRGT-03 | Дедлайн в прошлом | Контракт: 422; реализация: 400 (расхождение № 1); цель не создана | ✅ (ожидание 422 не выполняется) | `POST /v1/goals`, PM-04-04 |
-| TRGT-04 | Взносы и снятия | Взносы увеличивают `savedAmount`; снятий нет; нулевой/отрицательный взнос → 400; баланс = сумма взносов | 🟡 | `POST /v1/goals/{id}/contributions`, PM-07-01/02; снятия — вне контракта |
-| TRGT-05 | Остаток 100 000,00, 3 месяца до дедлайна | Контракт: `recommendedMonthlyContribution = 33 333,34` по календарным месяцам; реализация считает `ceil(days/30)` (расхождение № 7) | ✅ | `POST /v1/goals` + чтение; PM-05/06; пересчёт вручную |
-| TRGT-06 | Изменение суммы или дедлайна | Взнос пересчитан, прогресс сохранён, запись аудита | ⛔ | Нет `PUT /v1/goals/{id}`; в контракте v1.0 отсутствует — вне MVP |
-| TRGT-07 | Накоплено больше цели | Рекомендуемый взнос 0, прогресс 100; статус `COMPLETED` (контракт — `ACHIEVED`, расхождение № 2); цель не исчезает; повторное пополнение → 409 | ✅ | `POST /contributions` до превышения, PM-07-03; `GoalServiceIntegrationTest` |
-| TRGT-08 | Несколько целей | Прогресс и взносы независимы; суммарная рекомендация не искажает каждую цель | ✅ | `POST /v1/goals` ×N, `GET /v1/goals`, PM-05-01 |
-| TRGT-09 | Удаление цели с историей взносов | 204; история аудита сохраняется | ⛔ | Нет `DELETE /v1/goals/{id}`, аудита нет; в контракте v1.0 отсутствует — вне MVP |
+| TXN-01 | `GET /v1/transactions?month&limit&cursor` | Operation DTO: amountMinor/direction/description/category(объект|null)/version, optional merchant/mcc; лимит 1..100; `limit` в ответе отсутствует | ✅ | PM-09/10; `TransactionControllerTest`, `TransactionQueryIntegrationTest` |
+| TXN-02 | Курсор/пагинация | подписанный scope cursor, без дублей, `nextCursor=null` в конце; битый — 400 `INVALID_REQUEST`; истёкший — 410 `CURSOR_EXPIRED`; фильтры type/categoryId не являются частью публичного API | ✅ | PM-09; `EventCursorTest`, `TransactionQueryIntegrationTest` |
+| TXN-03 | Ручная смена категории `{categoryId,version}` | 200 `{transaction,affectedCategories}`; версия+1; повтор той же категории — no-op; старая версия — 409; недоступная категория — 422; чужая/нет — 404 | ✅ | PM-11; `CategoryAssignmentServiceTest`, `BudgetFlowIntegrationTest` |
+| SYNC-01 | Ручной sync и scheduler | статусы `COMPLETE/PARTIAL/FAILED`; счётчики received/added/skipped/rejected/unprocessed/changedDuplicates/classificationFailed; повтор не дублирует | ✅ | PM-08/23; `TransactionSyncServiceTest`, `TransactionSyncIntegrationTest`, `SyncSchedulerTest` |
+| SYNC-02 | Внешний банк: 500/задержка/повторный cursor/невалидные записи/частичный импорт | 500 → FAILED без потерь; восстановление; repeated cursor → FAILED; 3 валидные + 4 невалидные → PARTIAL; rollback/запись ошибок | ✅ | PM-08/20/23; `SameBankClientTest`, `TransactionSyncServiceTest`, `TransactionSyncRepositoryIntegrationTest` |
+| BANK-01 | Same Bank реальные маршруты `/v1/clients/{clientId}/users/{externalUserId}/transactions`, `/test/clients/...`, `/test/faults` | без/чужой `X-Service-Token` → 401/403; limit 1..200; некорректный month/cursor → 400; unknown user → 404; fault modes HTTP_500/DELAY/count/externalUserId | ✅ | PM-15/16/23; `BankControllerTest`, `BankStoreTest`, `ServiceTokenFilterTest`, `SameBankPropsTest` |
+| BANK-02 | Клиентский upsert для seeded пользователя | первый upsert копирует 120 демо-операций в namespace клиента, добавляет/заменяет по id; другой клиент не видит чужие изменения | ✅ | `BankControllerTest.upsertPreservesSeededOperationsInClientNamespace`, PM-16 |
+| CLS-01 | Автоклассификация при импорте | приоритет MERCHANT_EQUALS → MCC_EQUALS → DESCRIPTION_CONTAINS → priority/id; регистр/пробелы; неактивная категория → CATEGORY_UNAVAILABLE, остаётся null | ✅ | PM-20; `OperationClassifierTest`, `CategoryAssignmentServiceTest`, `BudgetFlowIntegrationTest` |
+| CLS-02 | Повторный импорт/изменённый дубль/ручная категория | ручная категория не перезаписывается; changed duplicate отражается в счётчике; повтор не создаёт записей/истории | ✅ | PM-20; `TransactionSyncIntegrationTest`, `BudgetFlowIntegrationTest` |
+| HIST-01 | История категорий | `GET /v1/transactions/{id}/history`, `GET /v1/history`, `GET /v1/history/{eventId}`; summary-курсор; detail содержит снимки previous/new, initiator USER, objectUrl; чужая история 404 | ✅ | PM-21; `HistoryRepositoryIntegrationTest`, `BudgetFlowIntegrationTest` |
 
-## 8. Автоматическая классификация
+### 2.5 Notifications / Push / Same Notification
 
-_Текущий этап: движок реализован (`OperationClassifier`): активные правила `MERCHANT_EQUALS`, `MCC_EQUALS`, `DESCRIPTION_CONTAINS` в порядке «мерчант → MCC → ключевые слова», затем по приоритету и ID. Правила создаются SQL-наборами, CRUD-API правил в контракт не входит. Классификация выполняется при импорте операции._
-
-| ID | Проверка | Ожидаемый результат (актуализировано) | Применимость | Чем проверять сейчас |
+| ID | Проверка | Ожидаемый результат | Статус | Автотест |
 |---|---|---|---|---|
-| CLS-01 | Правило по точному названию мерчанта | Транзакция отнесена к целевой категории | ✅ | PM-20-02/09/10 |
-| CLS-02 | Вхождение, регистр, пробелы, «ё»/«е» | Совпадение найдено, категория назначена | 🟡 | Регистр и внешние пробелы нормализуются; нормализация «ё»/«е» не выполняется, CRUD правил нет |
-| CLS-03 | MCC: точный код, список, диапазон | Совпадение по каждому варианту; неверный MCC отклонён при создании правила | 🟡 | Поддерживается только `MCC_EQUALS`; списки/диапазоны и CRUD правил отсутствуют; PM-20-03 |
-| CLS-04 | Ключевое слово в описании | Совпадение найдено, категория назначена | ✅ | PM-20-04/09/10 |
-| CLS-05 | Конфликт «мерчант» и «MCC» | Приоритет детерминирован (мерчант → MCC → описание, затем приоритет и ID); повторный импорт даёт тот же результат | ✅ | `BudgetFlowIntegrationTest.rulesRespectOrderAvailabilityAndManualEdits` |
-| CLS-06 | Нет совпадений | Транзакция остаётся без категории, ошибки нет, импорт не прерывается | ✅ | PM-20-05/09/10; `GET /v1/dashboard` показывает uncategorized |
-| CLS-07 | Несколько MCC в одной транзакции | Применено задокументированное правило выбора | 🟡 | В модели операции один MCC; сценарий выбора из нескольких MCC не применим |
-| CLS-08 | Создание правила: пустое условие, битый regex, дубль, чужая категория | 422/409; правило не создано | ⛔ | Нет CRUD правил; правила создаются SQL-набором |
-| CLS-09 | Изменение приоритета правил | Новые импорты классифицируются по новому порядку; старые не меняются без пересчёта | 🟡 | Через SQL приоритет изменить можно; API/пересчёта нет |
-| CLS-10 | Повторный пересчёт и повторный импорт | Ручные категории не тронуты, повторных записей аудита нет | 🟡 | Повторный импорт сохраняет ручную категорию (PM-20-14/15); отдельного пересчёта и аудита нет |
-| CLS-11 | Метрика на демо-наборе | 172 из 240 авто (71,7%), ≥ 70%, расхождение API и SQL отсутствует | ⛔ | Набора 240/172 нет: демо-банк отдаёт 120 операций |
-| CLS-12 | Идемпотентность классификации одной транзакции | Повторный вызов не создаёт вторую запись и не меняет категорию | ✅ | PM-20-12/15; `CategoryAssignmentService.automatic` использует версию и `classification_method` |
-| CLS-13 | Удалённая категория в правиле | Правило отключено/переназначено, импорт не падает | 🟡 | Недоступность категории обрабатывается (`CATEGORY_UNAVAILABLE`), PM-20-06; удаления категорий через API нет |
+| NTF-01 | `GET /v1/notifications`, `GET /v1/notifications/{id}` | страница EventCursor 1..100; summary id/type/text/createdAt; detail + month/category snapshot/spentMinor/limitMinor/currency/objectUrl; чужие/нет 404; без JWT 401 | ✅ | PM-18; `NotificationTest`, `PushWorkerTest`, `NotificationRepositoryIntegrationTest` |
+| NTF-02 | PushWorker | 202 ACCEPTED сохраняет deliveryRequestId; 429/5xx/network/INVALID_ACK ретраи с тем же ключом и задержками 1/4с; 4xx REJECTED без ретраев; NO_RECIPIENT → FAILED, уведомление остаётся в API | ✅ | PM-22; `PushWorkerTest` |
+| PUSH-01 | Same Notification реальный сервис | валидный Bearer + body → 202 `{status,notificationId,deliveryRequestId}`; тот же Idempotency-Key → тот же id; без ключа — новый id; fail → 503 `UNAVAILABLE` + Retry-After; reject → 400 REJECTED; неверный Bearer → 401; `/test/delivered` только принятые | ✅ | PM-22; `PushControllerTest`, `NotifierApplicationTest` |
 
-## 9. Матрица «кейс → этап»
+## 3. Smoke-набор
 
-| Этап | Статус на 15.12.2026 | Что готово | Применимые кейсы |
-|---|---|---|---|
-| **0. Текущий API-регресс + E2E бэкенда** | Реализовано | Auth, budgets, goals, transactions, sync, dashboard, notifications + push, history, classifier, Same Bank + QA-инъекция сбоев, Same Notification Service | ✅ 39 кейсов; 🟡 11 кейсов |
-| **1. Вне MVP v1.0** | Не входит в объём | CRUD категорий, копирование бюджета, изменение/удаление цели | BUD-08, BUD-09, TRGT-06, TRGT-09 (⛔) |
-| **2. Вне контракта v1.0 / нет данных** | Открыто | CRUD правил классификации, набор 240 операций | CLS-08, CLS-11 (⛔); CLS-08 может быть закрыт SQL-фикстурой |
-| **3. Приёмка / E2E** | После закрытия контрактных расхождений | Все модули MVP реализованы; 24 Postman-коллекции, 426 проверок, 275 Java-тестов | 56 кейсов (39 ✅ + 11 🟡 + 6 ⛔) |
+| Smoke ID | Сценарий | Критерий |
+|---|---|---|
+| SMK-01 | Health backend/Same Bank | 200, `status=UP` |
+| SMK-02 | Login + JWT `/me` | 200, Bearer JWT, no-store |
+| SMK-03 | 401/403/429 auth-защита | точные коды; лимит логина возвращает Retry-After |
+| SMK-04 | Категории | 200, массив, есть EXPENSE |
+| SMK-05 | Создание и чтение цели | 201 + 200 GoalView |
+| SMK-06 | Синхронизация Same Bank | 200 COMPLETE для демо-месяца |
+| SMK-07 | Создание/чтение бюджета | 201 + 200, суммы в minor units |
+| SMK-08 | Dashboard и уведомления | 200, структуры и инварианты; массив/страница |
 
----
+Smoke реализуется `npm run qa:smoke` (`--only 00,01,02,03,04,08,12,17,18`). Он отдельно документирован и не заменяет Regression.
 
-_Артефакт актуализирован по состоянию ветки `feature/notif-test` (15.12.2026). При изменении API, миграций или контракта обновляйте колонки «Применимость» и раздел 3._
+## 4. Regression-набор
+
+`npm run qa:regression` / `node scripts/qa-run.mjs run --reset --push-test --scheduler-test` — все **24** коллекции, **234** запроса, **446** проверок, 0 падений на `postman/reports/final`. Он покрывает все строки таблиц выше, включая негативные и граничные случаи; **assertions не ослаблены**. Для повторяемости `qa-run run/ci` пересоздаёт `same-bank` (in-memory demo state) и сбрасывает same-notification; scheduler-сценарий намеренно использует дату последнего дня месяца, чтобы импортированная операция попадала в limit 100 без нарушения контракта.

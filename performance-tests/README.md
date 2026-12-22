@@ -23,7 +23,7 @@ PR. Нагрузочные прогоны запускаются отдельн�
 ошибкой из-за произвольного порога p95/p99. Gatling лишь собирает метрики.
 Единственная встроенная проверка — настраиваемый процент неуспешных запросов
 (`PERF_MAX_FAILED_PERCENT`), то есть контроль корректности, а не SLA. Baseline и
-предложение порогов — отдельный шаг после первых измерений (раздел 15).
+предложение порогов — отдельный шаг после первых измерений (раздел 14).
 
 ## 2. Архитектура модуля
 
@@ -96,9 +96,9 @@ performance-tests/
 |---|---|---|---|
 | `AuthSimulation` | read-only | `POST /v1/auth/login`, `GET /v1/auth/me` | `200`, `Cache-Control: no-store`, `accessToken`, `tokenType=Bearer`, `expiresInSeconds>0`, повторное использование JWT в `/me` |
 | `CategorySimulation` | read-only | `GET /v1/categories` | `200`, JSON-массив, поля первой категории при наличии данных |
-| `TransactionSimulation` | read-only | `GET /v1/transactions` с `month` и `limit`; следующая страница по `nextCursor`; прошлый месяц; `type=EXPENSE`; `categoryId` + `type=EXPENSE`; `GET /v1/transactions/{id}` | `200`, `items` — массив, `limit` эхом, курсор/деталь — только если есть id; фильтр по категории — если есть категория |
+| `TransactionSimulation` | read-only | `GET /v1/transactions` с `month` и `limit` (1..100); следующая страница по `nextCursor`; прошлый месяц; `GET /v1/transactions/{id}` | `200`, `items` — массив `Operation` (`amountMinor`, `direction`, `category`, `version`), `nextCursor`; устаревшие фильтры `type`/`categoryId` и поле `limit` не используются, потому что отсутствуют в текущем API |
 | `BudgetSimulation` | **write, ограниченный** | `GET /v1/categories`, `POST /v1/budgets`, повтор `POST` с тем же `Idempotency-Key`, `GET /v1/budgets/{id}`, `PUT /v1/budgets/{id}` (v1→v2), затем `PERF_BUDGET_CONCURRENT_UPDATES` параллельных `PUT` с версией 2, финальный `GET` | `201`/`201` с одинаковым id при идемпотентном повторе; `200` и version=2 после update; параллельные `PUT` — `200` или `409`; финальный `GET` — ровно version=3 и доход победившего запроса (оптимистическая блокировка) |
-| `GoalSimulation` | **write, ограниченный** | `POST /v1/goals`, `GET /v1/goals`, `GET /v1/goals/{id}`, `POST /v1/goals/{id}/contributions` (10, повтор ключа, 5, два параллельных взноса по 7 с одним новым ключом), финальный `GET`, `GET /v1/goals` | Создание одного `ACTIVE` goal на аккаунт; повтор ключа — `200` и тот же `contribution.id`; параллельные взносы с одним ключом — `200/201`; итог `savedAmount = 10 + 5 + 7 = 22`, а не 29 (ровно одно применение) |
+| `GoalSimulation` | **write, ограниченный** | `POST /v1/goals` (`name`,`targetMinor`,`deadline`,`Idempotency-Key`), `GET /v1/goals` (массив), `GET /v1/goals/{id}`, `POST /v1/goals/{id}/contributions` (`amountMinor`: 10, повтор ключа, 5, два параллельных взноса по 7 с одним новым ключом), финальный `GET` | Создание одного `ACTIVE` goal на аккаунт; повтор ключа — `201` и тот же `contributionId`; параллельные взносы с одним ключом — `201`; итог `savedMinor = 10 + 5 + 7 = 22`, а не 29 (ровно одно применение) |
 | `DashboardSimulation` | read-only | `GET /v1/dashboard?month=...` для каждого месяца из `PERF_MONTHS` | `200`, `month` эхом, `currency=RUB`, числовые суммы ≥ 0, `categories`/`topExpenses` — массивы, `budget` nullable |
 | `NotificationSimulation` | read-only | `GET /v1/notifications?limit=...`, следующая страница по курсору, `GET /v1/notifications/{id}` | `200`, `items` — массив, `nextCursor` nullable; деталь возвращает `id`, `type`, `month`, `category`, `spentMinor`, `limitMinor`; `objectUrl` nullable |
 | `FullUserJourneySimulation` | read-only | Логин → категории → транзакции (+деталь) → бюджет → цели (+деталь) → дашборд → уведомления (+деталь) | Все промежуточные `200` и структура ответов; отсутствующие опциональные данные пропускают только зависящий от них detail-запрос |
@@ -160,14 +160,37 @@ VU живёт до завершения своей сессии; при пост
 | Профиль (`PERF_PROFILE`) | `PERF_USERS` | `PERF_RAMP_SECONDS` | `PERF_HOLD_SECONDS` | `PERF_THINK_TIME_MS` | `PERF_MAX_FAILED_PERCENT` | Назначение |
 |---|---:|---:|---:|---:|---:|---|
 | `smoke` (по умолчанию) | 1 | 2 | 8 | 0 | 0 | короткая проверка корректности Gatling и приложения |
-| `normal` | 25 | 30 | 180 | 200 | 0 | постепенный выход на 25–50 VU и стабильная нагрузка |
-| `stress` | 100 | 60 | 180 | 100 | 100 | рост до 100+ VU, поиск деградации; **только выделенное окружение** |
+| `load25` (алиасы `normal`, `25`) | 25 | 30 | 180 | 200 | 0 | постепенный выход на 25 VU и стабильная нагрузка |
+| `load100` (алиасы `stress`, `100`) | 100 | 60 | 180 | 100 | 100 | рост до 100 VU, поиск деградации; **только выделенное окружение** |
+| `load1000` (алиас `1000`) | 1000 | 30 | 150 | 100 | 100 | **Load / 3 минуты всего**: 1000 VU, ramp 30 с + plateau 150 с |
+| `load5000` (алиас `5000`) | 5000 | 60 | 300 | 100 | 100 | **Stress / 6 минут всего**: 5000 VU, ramp 60 с + plateau 300 с |
+| `load10000` (алиас `10000`) | 10000 | 120 | 480 | 100 | 100 | **Spike/High-scale / 10 минут всего**: 10000 VU, ramp 120 с + plateau 480 с |
 | `soak` | 10 | 30 | 1800 | 500 | 100 | длительная нагрузка для поиска утечек/деградации |
 
-`PERF_MAX_FAILED_PERCENT=100` у stress/soak означает «не валить прогон
-автоматически по ошибкам»: цель stress — найти точку деградации, отчёт всё
+Пошаговая инструкция для `load1000`, `load5000`, `load10000` (и меньших
+`load25`/`load100`) — в
+[RUNBOOK.md](RUNBOOK.md).
+
+Профили `load1000`/`load5000`/`load10000` требуют `PERF_CONFIRM_NON_PROD=true`.
+Они рассчитаны на выделенный не-production стенд с отдельным, желательно
+распределённым load generator: на одном ноутбуке backend, PostgreSQL, Docker
+и Gatling конкурируют за RAM/CPU/сеть, поэтому результаты не являются
+capacity-оценкой backend. Для больших профилей heap Gatling по умолчанию 1 ГБ
+можно увеличить переменной `PERF_GATLING_HEAP` (например, `4G` или больше); это не
+гарантия, что один JVM выдержит 10000 VU — при OOM/GC-паузах генератора
+увеличьте heap или используйте несколько генераторов.
+
+Бюджет длительности задан как **ramp + hold**:
+`load1000 = 30 + 150 = 180 с`, `load5000 = 60 + 300 = 360 с`,
+`load10000 = 120 + 480 = 600 с`. Это ровно 3, 6 и 10 минут соответственно.
+Параметры можно переопределить через `PERF_RAMP_SECONDS`/`PERF_HOLD_SECONDS`,
+но тогда итоговая длительность изменится.
+
+`PERF_MAX_FAILED_PERCENT=100` у `load100`/`load1000`/`load5000`/`load10000`/`soak`
+означает «не валить прогон
+автоматически по ошибкам»: цель нагрузочного профиля — найти точку деградации, отчёт всё
 равно покажет KO/ошибки. Это значение можно переопределить, чтобы получить
-gate в конкретном эксперименте. Для smoke/normal по умолчанию 0 — любые
+gate в конкретном эксперименте. Для `smoke`/`load25` по умолчанию 0 — любые
 неожидаемые 4xx/5xx/проверки считаются ошибкой корректности.
 
 ## 5. Предварительные требования
@@ -182,10 +205,10 @@ gate в конкретном эксперименте. Для smoke/normal по 
 - тестовый аккаунт с известным паролем (создаётся bootstrap или SQL-скриптом);
 - отключённые push/sync на тестовом backend: `APP_PUSH_ENABLED=false` и
   `SYNC_CRON` в далёкое будущее (например, `0 0 0 1 1 *`);
-- для stress/soak — отдельный стенд, достаточные ресурсы load generator,
+- для `load100`/`soak` — отдельный стенд, достаточные ресурсы load generator,
   мониторинг и подтверждение `PERF_CONFIRM_NON_PROD=true`;
-- никогда не запускать stress/soak на production; встроенные guardrails
-  (раздел 9) — дополнительная, а не единственная защита.
+- никогда не запускать `load100`/`soak` на production; встроенные guardrails
+  (раздел 8) — дополнительная, а не единственная защита.
 
 ## 6. Запуск приложения для нагрузочного теста
 
@@ -208,45 +231,73 @@ gate в конкретном эксперименте. Для smoke/normal по 
   `SYNC_CRON` в далёком будущем), публикует порты только на `127.0.0.1`;
 - использует отдельную БД `smart_budget_perf` и пользователя `perf_user`.
 
-Обязательные переменные окружения для compose (не коммитьте значения):
+Для compose рекомендуется постоянный локальный env-файл
+`performance-tests/performance.env` (он в `.gitignore`). В нём обязательные
 `PERF_DB_PASSWORD`, `PERF_JWT_SECRET`, `PERF_BOOTSTRAP_EMAIL`,
-`PERF_BOOTSTRAP_PASSWORD`. Необязательные: `PERF_DB_NAME` (по умолчанию
+`PERF_BOOTSTRAP_PASSWORD`; необязательные `PERF_DB_NAME` (по умолчанию
 `smart_budget_perf`), `PERF_DB_USER` (`perf_user`), `PERF_DB_PORT` (`55432`),
 `PERF_BACKEND_PORT` (`18080`). Корневой `.env` не требуется и не изменяется.
+Пример структуры — `performance-tests/performance.env.example`.
+
+**Важно:** PostgreSQL применяет пароль только при первой инициализации
+volume. Не генерируйте новый `PERF_DB_PASSWORD`, пока существует volume
+`very-smart-budget-performance_perf_postgres_data`: backend завершится с
+`FATAL: password authentication failed for user "perf_user"`. Скрипты ниже не
+перезаписывают существующий файл без явного `-Force`/`--force`, поэтому
+повторный запуск безопасен.
 
 Linux/macOS:
 
 ```bash
-export PERF_DB_PASSWORD="$(openssl rand -hex 12)"
-export PERF_JWT_SECRET="$(openssl rand -base64 32 | tr -d '\n')"
-export PERF_BOOTSTRAP_EMAIL="perf-read@example.test"
-export PERF_BOOTSTRAP_PASSWORD="$(openssl rand -hex 16)"
-
-docker compose -f docker-compose.performance.yml up -d --build --wait --wait-timeout 420
-docker compose -f docker-compose.performance.yml ps
+bash performance-tests/scripts/init-performance-env.sh
+docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml up -d --build --wait --wait-timeout 420
+docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml ps
 ```
 
 Windows PowerShell:
 
 ```powershell
-$env:PERF_DB_PASSWORD = -join ((1..24) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
-$env:PERF_BOOTSTRAP_EMAIL = "perf-read@example.test"
-$env:PERF_BOOTSTRAP_PASSWORD = -join ((1..32) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
-$bytes = New-Object byte[] 32
-[System.Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
-$env:PERF_JWT_SECRET = [Convert]::ToBase64String($bytes)
-
-docker compose -f docker-compose.performance.yml up -d --build --wait --wait-timeout 420
-docker compose -f docker-compose.performance.yml ps
+powershell -NoProfile -ExecutionPolicy Bypass -File .\performance-tests\scripts\init-performance-env.ps1
+docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml up -d --build --wait --wait-timeout 420
+docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml ps
 ```
+
+`-ExecutionPolicy Bypass` нужен только для запуска этого скрипта, если
+Windows PowerShell запрещает выполнение локальных `.ps1`; системная политика
+не меняется.
+
+Если вы ранее экспортировали `PERF_DB_PASSWORD`/`PERF_JWT_SECRET`/
+`PERF_BOOTSTRAP_EMAIL`/`PERF_BOOTSTRAP_PASSWORD` в текущую оболочку, они имеют
+приоритет над `--env-file`. Очистите их или откройте новое окно терминала:
+в PowerShell — `Remove-Item Env:PERF_DB_PASSWORD, Env:PERF_JWT_SECRET,
+Env:PERF_BOOTSTRAP_EMAIL, Env:PERF_BOOTSTRAP_PASSWORD -ErrorAction SilentlyContinue`,
+в bash — `unset PERF_DB_PASSWORD PERF_JWT_SECRET PERF_BOOTSTRAP_EMAIL PERF_BOOTSTRAP_PASSWORD`.
+
+**Если Gatling пишет `Configure either PERF_USERS_FILE or PERF_LOGIN/PERF_PASSWORD, not both`**:
+в текущей оболочке остался `PERF_USERS_FILE` от write-сценария, при этом
+заданы `PERF_LOGIN/PERF_PASSWORD`. Для read-only запуска очистите CSV-переменную:
+в PowerShell — `Remove-Item Env:PERF_USERS_FILE -ErrorAction SilentlyContinue`,
+в bash — `unset PERF_USERS_FILE`. Для write-прогона с пулом аккаунтов, наоборот,
+очистите `PERF_LOGIN` и `PERF_PASSWORD` и оставьте только `PERF_USERS_FILE`.
 
 Backend будет доступен на `http://127.0.0.1:18080` (`PERF_BACKEND_PORT`),
 health — `/actuator/health`. После прогона:
-`docker compose -f docker-compose.performance.yml down -v` — это удалит
-**только** volume и сеть performance-проекта; запущенный dev-стек останется
-нетронутым. Значение `$env:PERF_BOOTSTRAP_PASSWORD` (или
-`PERF_BOOTSTRAP_PASSWORD`) используйте как `PERF_PASSWORD` для read-аккаунта
-`perf-read@example.test`.
+`docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml down -v`
+— это удалит **только** volume и сеть performance-проекта
+(`very-smart-budget-performance_*`); запущенный dev-стек останется нетронутым.
+
+**Если backend завершился с `FATAL: password authentication failed for user
+"perf_user"`**, значит, volume уже был создан с другим паролем. Для выделенной
+тестовой БД пересоздайте только её volume и повторите запуск:
+
+```powershell
+docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml down -v
+docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml up -d --build --wait --wait-timeout 420
+```
+
+Учётные данные read-аккаунта хранятся в `performance-tests/performance.env`
+как `PERF_BOOTSTRAP_EMAIL` и `PERF_BOOTSTRAP_PASSWORD`; как загрузить их для
+Gatling — см. раздел 9.
 
 Если ранее использовалась ранняя версия инструкции с `-p finance-perf` и
 возник конфликт имён с dev-контейнерами, удалите только остатки того проекта
@@ -279,7 +330,7 @@ Flyway создаст схему при первом старте.
 ### 7.1 Read-only пользователь и фикстуры
 
 Пользователь `perf-read@example.test` создаётся bootstrap-механизмом backend
-из раздела 7. Затем создайте для него детерминированный набор: 2 категории,
+из раздела 6. Затем создайте для него детерминированный набор: 2 категории,
 бюджет на месяц, 24 операции (20 EXPENSE + 4 INCOME), цель и 3 уведомления.
 
 Linux/macOS:
@@ -287,7 +338,7 @@ Linux/macOS:
 ```bash
 export PERF_READ_EMAIL="perf-read@example.test"
 export PERF_MONTH="$(date -u +%Y-%m)"
-docker compose -f docker-compose.performance.yml exec -T postgres sh -c \
+docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml exec -T postgres sh -c \
   'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
    -v perf_email='"${PERF_READ_EMAIL}"' -v perf_month='"${PERF_MONTH}"' -f -' \
   < performance-tests/sql/seed-read-fixtures.sql
@@ -298,8 +349,8 @@ Windows PowerShell:
 ```powershell
 $env:PERF_READ_EMAIL = "perf-read@example.test"
 $env:PERF_MONTH = (Get-Date).ToUniversalTime().ToString("yyyy-MM")
-docker compose -f docker-compose.performance.yml cp performance-tests/sql/seed-read-fixtures.sql postgres:/tmp/seed-read-fixtures.sql
-docker compose -f docker-compose.performance.yml exec -T -e PERF_EMAIL=$env:PERF_READ_EMAIL -e PERF_MONTH=$env:PERF_MONTH postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v perf_email="$PERF_EMAIL" -v perf_month="$PERF_MONTH" -f /tmp/seed-read-fixtures.sql'
+docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml cp performance-tests/sql/seed-read-fixtures.sql postgres:/tmp/seed-read-fixtures.sql
+docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml exec -T -e PERF_EMAIL=$env:PERF_READ_EMAIL -e PERF_MONTH=$env:PERF_MONTH postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v perf_email="$PERF_EMAIL" -v perf_month="$PERF_MONTH" -f /tmp/seed-read-fixtures.sql'
 ```
 
 Скрипт идемпотентен: повторно пересоздаёт только свои операции с
@@ -322,7 +373,7 @@ Linux/macOS:
 
 ```bash
 export PERF_WRITE_PASSWORD="$(openssl rand -hex 16)"
-docker compose -f docker-compose.performance.yml exec -T -e PERF_WRITE_PASSWORD="${PERF_WRITE_PASSWORD}" postgres sh -c \
+docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml exec -T -e PERF_WRITE_PASSWORD="${PERF_WRITE_PASSWORD}" postgres sh -c \
   'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
    -v perf_email_prefix=perf-write -v perf_user_count=25 \
    -v perf_password="$PERF_WRITE_PASSWORD" -f -' \
@@ -342,8 +393,8 @@ Windows PowerShell:
 
 ```powershell
 $env:PERF_WRITE_PASSWORD = -join ((1..32) | ForEach-Object { '{0:x}' -f (Get-Random -Max 16) })
-docker compose -f docker-compose.performance.yml cp performance-tests/sql/provision-perf-users.sql postgres:/tmp/provision-perf-users.sql
-docker compose -f docker-compose.performance.yml exec -T -e PERF_WRITE_PASSWORD=$env:PERF_WRITE_PASSWORD postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v perf_email_prefix=perf-write -v perf_user_count=25 -v perf_password="$PERF_WRITE_PASSWORD" -f /tmp/provision-perf-users.sql'
+docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml cp performance-tests/sql/provision-perf-users.sql postgres:/tmp/provision-perf-users.sql
+docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml exec -T -e PERF_WRITE_PASSWORD=$env:PERF_WRITE_PASSWORD postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v perf_email_prefix=perf-write -v perf_user_count=25 -v perf_password="$PERF_WRITE_PASSWORD" -f /tmp/provision-perf-users.sql'
 $lines = @('login,password')
 1..25 | ForEach-Object { $lines += ('perf-write{0:D3}@example.test,{1}' -f $_, $env:PERF_WRITE_PASSWORD) }
 $env:PERF_USERS_FILE = Join-Path $env:TEMP 'vsb-perf-users.csv'
@@ -365,7 +416,7 @@ Set-Content -Path $env:PERF_USERS_FILE -Value $lines -Encoding ASCII
 Linux/macOS:
 
 ```bash
-docker compose -f docker-compose.performance.yml exec -T postgres sh -c \
+docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml exec -T postgres sh -c \
   'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 \
    -v perf_email_prefix=perf-write -f -' \
   < performance-tests/sql/cleanup-performance-data.sql
@@ -374,8 +425,8 @@ docker compose -f docker-compose.performance.yml exec -T postgres sh -c \
 Windows PowerShell:
 
 ```powershell
-docker compose -f docker-compose.performance.yml cp performance-tests/sql/cleanup-performance-data.sql postgres:/tmp/cleanup-performance-data.sql
-docker compose -f docker-compose.performance.yml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v perf_email_prefix=perf-write -f /tmp/cleanup-performance-data.sql'
+docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml cp performance-tests/sql/cleanup-performance-data.sql postgres:/tmp/cleanup-performance-data.sql
+docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml exec -T postgres sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v perf_email_prefix=perf-write -f /tmp/cleanup-performance-data.sql'
 ```
 
 Очистку `perf-write` нужно выполнять перед повторным `BudgetSimulation` и после
@@ -387,8 +438,9 @@ write-прогонов. Read-fixtures живут под `perf-read`; если о
 
 | Переменная | По умолчанию | Назначение |
 |---|---|---|
-| `PERF_PROFILE` | `smoke` | `smoke`, `normal`, `stress`, `soak`; выбирает пресет из `performance-profiles.properties` |
+| `PERF_PROFILE` | `smoke` | `smoke`, `load25`, `load100`, `load1000`, `load5000`, `load10000`, `soak` (алиасы `normal`/`stress`/`25`/`100`/`1000`/`5000`/`10000`); выбирает пресет из `performance-profiles.properties` |
 | `PERF_BASE_URL` | `http://localhost:8080` | Базовый URL backend под тестом (без пути/query) |
+| `PERF_GATLING_HEAP` | `1G` | Java heap для JVM Gatling (`-Xmx`), читается при конфигурации Gradle; для `load1000+` обычно нужно увеличить (например, `4G`/`8G`), см. RUNBOOK |
 | `PERF_TARGET_ENV` | `local` | Только `local`, `test`, `staging`; production отклоняется |
 | `PERF_USERS` | из профиля | Read: число одновременных VU на plateau. Write: число одноразовых VU (аккаунтов) |
 | `PERF_RAMP_SECONDS` | из профиля | Длительность ramp |
@@ -399,11 +451,11 @@ write-прогонов. Read-fixtures живут под `perf-read`; если о
 | `PERF_USERS_FILE` | нет | Путь к CSV `login,password`; взаимоисключающе с `PERF_LOGIN/PASSWORD`; для write при `PERF_USERS>1` обязателен и первые N логинов должны быть различны |
 | `PERF_ALLOW_WRITES` | `false` | Обязательное явное разрешение для `BudgetSimulation`/`GoalSimulation` |
 | `PERF_ALLOW_REMOTE_TARGET` | `false` | Разрешает не-local/private/test хост (например, выделенный staging) |
-| `PERF_CONFIRM_NON_PROD` | `false` | Обязательное подтверждение для тяжёлых `stress`/`soak` |
+| `PERF_CONFIRM_NON_PROD` | `false` | Обязательное подтверждение для тяжёлых `load100`/`load1000`/`load5000`/`load10000`/`soak` |
 | `PERF_MONTH` | текущий UTC-месяц | Месяц read-фильтров (`YYYY-MM`) |
 | `PERF_CURRENT_MONTH` | текущий UTC-месяц | «Текущий месяц» для budget write; должен совпадать с `app.time-zone` backend |
 | `PERF_MONTHS` | `PERF_MONTH` и предыдущий месяц | Список месяцев для дашборда/полного сценария через запятую |
-| `PERF_TRANSACTION_LIMIT` | 50 | `limit` списка транзакций, 1..200 |
+| `PERF_TRANSACTION_LIMIT` | 50 | `limit` списка транзакций, 1..100 (фактический максимум Client API) |
 | `PERF_PAGE_LIMIT` | 50 | `limit` целей/уведомлений, 1..100 |
 | `PERF_BUDGET_CONCURRENT_UPDATES` | 2 | Число параллельных PUT с одной версией, 2..8 (при 8 часть ждёт свободного соединения при лимите Gatling 6 на хост) |
 | `PERF_TRANSACTION_ID`, `PERF_CATEGORY_ID`, `PERF_BUDGET_ID`, `PERF_GOAL_ID`, `PERF_NOTIFICATION_ID` | нет | Необязательные id для детальных запросов/фильтра; иначе берутся из реальных list/dashboard-ответов |
@@ -415,7 +467,7 @@ write-прогонов. Read-fixtures живут под `perf-read`; если о
 2. `PERF_TARGET_ENV` вне `local/test/staging` отклоняется; хост, содержащий
    `prod`, отклоняется;
 3. не-local хост требует `PERF_ALLOW_REMOTE_TARGET=true`;
-4. `stress`/`soak` требуют `PERF_CONFIRM_NON_PROD=true`;
+4. `load100`/`load1000`/`load5000`/`load10000`/`soak` (и алиасы `stress`/`100`/`1000`/`5000`/`10000`) требуют `PERF_CONFIRM_NON_PROD=true`;
 5. write-симуляции требуют `PERF_ALLOW_WRITES=true`;
 6. при write с `PERF_USERS>1` проверяется наличие минимум N различных логинов
    в начале CSV.
@@ -426,13 +478,21 @@ production ответственность за отдельный тестовы
 
 ## 9. Команды запуска симуляций
 
-Один раз задайте окружение в текущей оболочке. Пример для Linux/macOS:
+Один раз задайте окружение в текущей оболочке. Если используется
+performance-compose из раздела 6, возьмите тестовые учётные данные из
+`performance-tests/performance.env` (не дублируйте их в коде и не коммитьте).
+
+Linux/macOS:
 
 ```bash
-export PERF_BASE_URL="http://127.0.0.1:8080"
+set -a
+. performance-tests/performance.env
+set +a
+unset PERF_USERS_FILE   # read-only run: do not mix the CSV pool with PERF_LOGIN/PERF_PASSWORD
+export PERF_BASE_URL="http://127.0.0.1:${PERF_BACKEND_PORT:-18080}"
 export PERF_TARGET_ENV="local"
-export PERF_LOGIN="perf-read@example.test"
-export PERF_PASSWORD="$PERF_READ_PASSWORD"   # из вашего хранилища секретов
+export PERF_LOGIN="$PERF_BOOTSTRAP_EMAIL"
+export PERF_PASSWORD="$PERF_BOOTSTRAP_PASSWORD"
 export PERF_PROFILE="smoke"
 export PERF_MONTH="$(date -u +%Y-%m)"
 export PERF_CURRENT_MONTH="$PERF_MONTH"
@@ -441,10 +501,17 @@ export PERF_CURRENT_MONTH="$PERF_MONTH"
 Windows PowerShell:
 
 ```powershell
-$env:PERF_BASE_URL = "http://127.0.0.1:8080"
+$perfEnv = @{}
+Get-Content performance-tests\performance.env | Where-Object { $_ -and $_ -notmatch '^\s*#' } | ForEach-Object {
+    $key, $value = $_ -split '=', 2
+    $perfEnv[$key] = $value
+}
+if (-not $perfEnv.ContainsKey('PERF_BACKEND_PORT')) { $perfEnv['PERF_BACKEND_PORT'] = '18080' }
+Remove-Item Env:PERF_USERS_FILE -ErrorAction SilentlyContinue  # read-only run: do not mix the CSV pool with PERF_LOGIN/PERF_PASSWORD
+$env:PERF_BASE_URL = "http://127.0.0.1:$($perfEnv['PERF_BACKEND_PORT'])"
 $env:PERF_TARGET_ENV = "local"
-$env:PERF_LOGIN = "perf-read@example.test"
-$env:PERF_PASSWORD = "<пароль из вашего хранилища секретов>"
+$env:PERF_LOGIN = $perfEnv['PERF_BOOTSTRAP_EMAIL']
+$env:PERF_PASSWORD = $perfEnv['PERF_BOOTSTRAP_PASSWORD']
 $env:PERF_PROFILE = "smoke"
 $env:PERF_MONTH = (Get-Date).ToUniversalTime().ToString("yyyy-MM")
 $env:PERF_CURRENT_MONTH = $env:PERF_MONTH
@@ -467,7 +534,7 @@ $env:PERF_CURRENT_MONTH = $env:PERF_MONTH
 
 ```bash
 export PERF_ALLOW_WRITES=true
-# один аккаунт: PERF_LOGIN/PERF_PASSWORD; много VU: PERF_USERS_FILE (см. 8.2)
+# один аккаунт: PERF_LOGIN/PERF_PASSWORD; много VU: PERF_USERS_FILE (см. 7.2)
 export PERF_USERS=1
 ./gradlew :performance-tests:gatlingRun --simulation=org.example.performance.BudgetSimulation
 ```
@@ -478,7 +545,7 @@ $env:PERF_USERS = "1"
 .\gradlew.bat :performance-tests:gatlingRun --simulation=org.example.performance.BudgetSimulation
 ```
 
-Перед повторным `BudgetSimulation` выполните очистку (8.3): бюджет на
+Перед повторным `BudgetSimulation` выполните очистку (7.3): бюджет на
 `PERF_CURRENT_MONTH` уже существует у аккаунта. `GoalSimulation` создаёт новую
 цель при каждом запуске, поэтому после него тоже нужна очистка, чтобы не
 накапливать записи.
@@ -491,30 +558,59 @@ $env:PERF_USERS = "1"
 
 ## 10. Запуск профилей нагрузки
 
-Профиль выбирается переменной; числовые параметры из таблицы раздела 5 можно
-переопределять. Пример normal на Linux/macOS:
+Профиль выбирается переменной; числовые параметры из таблицы раздела 4 можно
+переопределять. Пошаговая инструкция для `load1000`, `load5000`, `load10000`
+(а также меньших `load25`/`load100`) — в [RUNBOOK.md](RUNBOOK.md). После загрузки
+окружения из раздела 9:
+
+Профиль на 25 пользователей, Linux/macOS:
 
 ```bash
-export PERF_PROFILE=normal
+export PERF_PROFILE=load25
 ./gradlew :performance-tests:gatlingRun --simulation=org.example.performance.FullUserJourneySimulation
 ```
 
 Windows PowerShell:
 
 ```powershell
-$env:PERF_PROFILE = "normal"
+$env:PERF_PROFILE = "load25"
 .\gradlew.bat :performance-tests:gatlingRun --simulation=org.example.performance.FullUserJourneySimulation
 ```
 
-Stress — только на выделенном не-production стенде, после smoke/normal и с
-включённым мониторингом:
+Профиль на 100 пользователей — только на выделенном не-production стенде,
+после `smoke`/`load25` и с включённым мониторингом:
 
 ```bash
-export PERF_PROFILE=stress
+export PERF_PROFILE=load100
 export PERF_CONFIRM_NON_PROD=true
-export PERF_USERS=100            # можно изменить; это цель, а не гарантия
 ./gradlew :performance-tests:gatlingRun --simulation=org.example.performance.DashboardSimulation
 ```
+
+```powershell
+$env:PERF_PROFILE = "load100"
+$env:PERF_CONFIRM_NON_PROD = "true"
+.\gradlew.bat :performance-tests:gatlingRun --simulation=org.example.performance.DashboardSimulation
+```
+
+`normal`/`stress` и числовые значения `25`/`100` остаются алиасами
+`load25`/`load100`. Не задавайте `PERF_USERS` вместе с профилем, если нужно
+ровно 25/100 VU: переменная переопределяет значение пресета.
+
+Профили на 1000, 5000 и 10000 пользователей (3, 6 и 10 минут) — только для выделенного
+не-production стенда с отдельным/распределённым load generator и увеличенным
+heap Gatling. Пример для `load1000` в PowerShell:
+
+```powershell
+$env:PERF_PROFILE = "load1000"
+$env:PERF_CONFIRM_NON_PROD = "true"
+$env:PERF_GATLING_HEAP = "4G"
+.\gradlew.bat :performance-tests:gatlingRun --simulation=org.example.performance.FullUserJourneySimulation --console=plain
+```
+
+Для `load5000`/`load10000` замените `PERF_PROFILE` (алиасы `5000`/`10000`);
+при необходимости увеличьте `PERF_GATLING_HEAP`. Длительности и ограничения —
+в разделе 6 [RUNBOOK.md](RUNBOOK.md). Не запускайте эти профили на одном
+ноутбуке как доказательство capacity backend.
 
 Soak — длительно, на стабильном уровне:
 
@@ -527,7 +623,7 @@ export PERF_HOLD_SECONDS=1800    # 30 минут; для реального soak
 ```
 
 Для `BudgetSimulation`/`GoalSimulation` в любом профиле действует
-однопроходная модель (раздел 5): `normal` создаст 25 наборов записей, `stress`
+однопроходная модель (раздел 4): `load25` создаст 25 наборов записей, `load100`
 — 100, `soak` — 10; `PERF_HOLD_SECONDS` не влияет. Не увеличивайте write-профили
 без очистки и понимания объёма записей.
 
@@ -575,7 +671,7 @@ Gatling показывает клиентскую сторону. Во врем�
 RPS.
 
 - **CPU/RAM backend и PostgreSQL**:
-  - Docker: `docker stats` (или `docker compose -f docker-compose.performance.yml stats`) для
+  - Docker: `docker stats` (или `docker compose --env-file performance-tests/performance.env -f docker-compose.performance.yml stats`) для
     контейнеров backend/postgres; лучше снимать временной ряд (Prometheus/
     cAdvisor или скрипт), а не один срез;
   - хост/VM: `top`/`htop`/Task Manager/Performance Monitor; для контейнеров
@@ -626,7 +722,7 @@ RPS.
 ## 13. Ограничения тестирования
 
 - Нагрузочный генератор и backend на одном хосте конкурируют за CPU/RAM;
-  результаты smoke не являются capacity-оценкой. Для нормальных/stress/soak
+  результаты smoke не являются capacity-оценкой. Для `load25`/`load100`/`soak`
   измерений используйте отдельную load-generator машину и репрезентативный
   стенд.
 - Модель read-only — закрытая (concurrent users), write — ограниченная
@@ -664,9 +760,9 @@ RPS.
    сформирован, KO = 0, все ожидаемые endpoint присутствуют в Requests.
 2. Зафиксировать окружение: версия backend, конфигурация Hikari/Flyway,
    ресурсы хостов/Docker, объём тестовых данных, JIT/GC прогрев. Сделать
-   несколько baseline-прогонов `normal` (25 VU) и сохранить отчёты.
+   несколько baseline-прогонов `load25` (25 VU) и сохранить отчёты.
 3. Повышать нагрузку ступенями на **выделенном** не-production стенде:
-   например, 25 → 50 → 100 VU (профиль `normal`/`stress`), между ступенями
+   например, 25 → 50 → 100 VU (профиль `load25`/`load100`), между ступенями
    возвращать данные в исходное состояние, ждать стабилизации метрик и
    сохранять отчёты. Не менять одновременно пул, JVM и данные.
 4. На каждой ступени смотреть: error ratio/5xx/timeouts, p95/p99/max и
@@ -702,9 +798,8 @@ RPS.
   unit-тестов модуля как artifacts даже при падении (`if: always()`), затем
   удаляет стек и его volume;
 - не запускает `BudgetSimulation`/`GoalSimulation` (write) и не запускает
-  stress/soak. Полноценные нагрузочные тесты — вручную или по отдельному
+  `load100`/`soak`. Полноценные нагрузочные тесты — вручную или по отдельному
   расписанию на выделенном окружении по инструкции выше.
 
 Существующие `ci.yml`, `db-migration.yml`, `postman-newman.yml`, Postman-
 коллекции и backend-тесты не изменялись.
-

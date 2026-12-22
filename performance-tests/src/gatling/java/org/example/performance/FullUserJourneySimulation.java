@@ -46,7 +46,6 @@ public class FullUserJourneySimulation extends Simulation {
                         .queryParam("limit", transactionLimit))
                 .check(status().is(200))
                 .check(jsonPath("$.items").ofList().exists())
-                .check(jsonPath("$.limit").ofInt().is(transactionLimit))
                 .check(jsonPath("$.items[0].id").ofString().optional().saveAs("firstTransactionId"));
 
         ChainBuilder transactionDetail = doIf(session -> hasText(session.getString("transactionId")))
@@ -73,12 +72,10 @@ public class FullUserJourneySimulation extends Simulation {
                         .check(jsonPath("$.allocations").ofList().exists()));
 
         HttpRequestActionBuilder goalsList = authorized(http("Journey: GET /v1/goals")
-                .get("/v1/goals")
-                .queryParam("limit", pageLimit))
+                .get("/v1/goals"))
                 .check(status().is(200))
-                .check(jsonPath("$.items").ofList().exists())
-                .check(jsonPath("$.nextCursor").ofString().optional())
-                .check(jsonPath("$.items[0].id").ofString().optional().saveAs("discoveredGoalId"));
+                .check(jsonPath("$").ofList().exists())
+                .check(jsonPath("$[0].id").ofString().optional().saveAs("discoveredGoalId"));
 
         ChainBuilder goalDetail = doIf(session -> hasText(session.getString("goalId")))
                 .then(authorized(http("Journey: GET /v1/goals/{goalId}")
@@ -86,8 +83,8 @@ public class FullUserJourneySimulation extends Simulation {
                         .check(status().is(200))
                         .check(jsonPath("$.id").ofString().is(session -> session.getString("goalId")))
                         .check(jsonPath("$.status").ofString().notNull())
-                        .check(jsonPath("$.savedAmount").ofDouble().gte(0.0))
-                        .check(jsonPath("$.targetAmount").ofDouble().gt(0.0)));
+                        .check(jsonPath("$.savedMinor").ofLong().gte(0L))
+                        .check(jsonPath("$.targetMinor").ofLong().gt(0L)));
 
         HttpRequestActionBuilder dashboard = authorized(http("Journey: GET /v1/dashboard")
                 .get("/v1/dashboard")

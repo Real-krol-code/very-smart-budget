@@ -57,6 +57,7 @@ services:
     restart: unless-stopped
     environment:
       SAME_BANK_SERVICE_TOKEN: ${SAME_BANK_SERVICE_TOKEN:?set SAME_BANK_SERVICE_TOKEN in .env}
+      SAME_BANK_DEMO_TOKEN: ${SAME_BANK_DEMO_TOKEN:-demo-client-token}
       TZ: ${TZ:-Europe/Moscow}
     ports:
       - "127.0.0.1:${SAME_BANK_PORT:-8081}:8081"
@@ -101,6 +102,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
       SAME_BANK_BASE_URL: http://same-bank:8081
       SAME_BANK_SERVICE_TOKEN: ${SAME_BANK_SERVICE_TOKEN}
+      SAME_BANK_CLIENT_ID: ${SAME_BANK_CLIENT_ID:-finance-backend}
       SYNC_CRON: ${SYNC_CRON:-0 0 * * * *}
       JWT_SECRET_BASE64: ${JWT_SECRET_BASE64:?set JWT_SECRET_BASE64 in .env}
       JWT_ISSUER: ${JWT_ISSUER:-very-smart-budget}
