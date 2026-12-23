@@ -50,49 +50,9 @@ public class TransactionRepository {
 
     List<TransactionView> list(UUID userId, OffsetDateTime from, OffsetDateTime to, UUID categoryId,
                                String type, OffsetDateTime cursorTime, UUID cursorId, int limit) {
-        StringBuilder sql = new StringBuilder(SELECT)
-                .append("""
-                         WHERE t.user_id = :user
-                           AND t.occurred_at >= :from
-                           AND t.occurred_at < :to
-                        """);
-
-        if (categoryId != null) {
-            sql.append(" AND t.category_id = :category ");
-        }
-
-        if (type != null) {
-            sql.append(" AND t.transaction_type = :type ");
-        }
-
-        if (cursorTime != null) {
-            sql.append("""
-                     AND (t.occurred_at, t.id) < (:cursorTime, :cursorId)
-                    """);
-        }
-
-        sql.append(" ORDER BY t.occurred_at DESC, t.id DESC LIMIT :limit ");
-
-        var query = jdbc.sql(sql.toString())
-                .param("user", userId)
-                .param("from", from)
-                .param("to", to)
-                .param("limit", limit);
-
-        if (categoryId != null) {
-            query = query.param("category", categoryId);
-        }
-
-        if (type != null) {
-            query = query.param("type", type);
-        }
-
-        if (cursorTime != null) {
-            query = query.param("cursorTime", cursorTime)
-                    .param("cursorId", cursorId);
-        }
-
-        return query.query(MAPPER).list();
+        var query = TransactionQueryBuilder.list(SELECT, userId, from, to,
+                categoryId, type, cursorTime, cursorId, limit);
+        return jdbc.sql(query.sql()).params(query.params()).query(MAPPER).list();
     }
 
     Optional<TransactionView> find(UUID user, UUID id, boolean lock) {

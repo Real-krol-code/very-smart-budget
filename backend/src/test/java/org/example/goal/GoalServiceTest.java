@@ -9,7 +9,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import java.time.LocalDate;
@@ -28,7 +27,7 @@ class GoalServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new GoalService(mock(JdbcClient.class), mock(PlatformTransactionManager.class), "UTC");
+        service = new GoalService(mock(GoalRepository.class), mock(PlatformTransactionManager.class), "UTC");
     }
 
     private ApiException createFails(GoalCreate r) {

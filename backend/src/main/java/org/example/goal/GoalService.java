@@ -7,10 +7,11 @@ import org.example.goal.GoalDtos.ContributionCreate;
 import org.example.goal.GoalDtos.ContributionResult;
 import org.example.goal.GoalDtos.GoalCreate;
 import org.example.goal.GoalDtos.GoalView;
+import org.example.goal.GoalRepository.GoalRow;
+import org.example.goal.GoalRepository.SavedResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,37 +20,26 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
-import java.sql.ResultSet;
-import java.sql.SQLException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @Service
 public class GoalService {
 
-    private record GoalRow(UUID id, String name, BigDecimal target, LocalDate deadline, BigDecimal saved) {}
-    private record Idem(String hash, String body) {}
-
     private static final String OP_CREATE = "goal.create";
     private static final String OP_CONTRIB = "goal.contribution";
-    private static final String GOAL_SELECT = """
-            SELECT id, name, target_amount, target_date, saved_amount
-            FROM savings_goals
-            """;
 
-    private final JdbcClient jdbc;
+    private final GoalRepository goals;
     private final TransactionTemplate tx;
     private final ObjectMapper om = new ObjectMapper().findAndRegisterModules();
     private final ZoneId zone;
 
-    public GoalService(JdbcClient jdbc, PlatformTransactionManager tm,
+    public GoalService(GoalRepository goals, PlatformTransactionManager tm,
                        @Value("${app.time-zone:UTC}") String zone) {
-        this.jdbc = jdbc;
+        this.goals = goals;
         this.tx = new TransactionTemplate(tm);
         this.zone = ZoneId.of(zone);
     }
@@ -58,37 +48,38 @@ public class GoalService {
         requireKey(key);
         validateCreate(r);
         String hash = hash(r.name().trim() + "|" + r.targetMinor() + "|" + r.deadline());
-        var ex = findIdem(userId, OP_CREATE, "goals", key);
-        if (ex.isPresent()) return replay(ex.get(), hash, GoalView.class);
+        var saved = goals.findResponse(userId, OP_CREATE, "goals", key);
+        if (saved.isPresent()) return replay(saved.get(), hash, GoalView.class);
         try {
             return tx.execute(s -> doCreate(userId, r, key, hash));
         } catch (DataIntegrityViolationException race) {
-            return replay(findIdem(userId, OP_CREATE, "goals", key).orElseThrow(() -> race), hash, GoalView.class);
+            var winner = goals.findResponse(userId, OP_CREATE, "goals", key).orElseThrow(() -> race);
+            return replay(winner, hash, GoalView.class);
         }
     }
 
     private GoalView doCreate(UUID userId, GoalCreate r, String key, String hash) {
-        UUID id = UUID.randomUUID();
-        jdbc.sql("""
-                INSERT INTO savings_goals (id,user_id,name,target_amount,currency_code,target_date,saved_amount)
-                VALUES (:id,:u,:n,:a,'RUB',:t,0)
-                """).param("id", id).param("u", userId).param("n", r.name().trim())
-                .param("a", BigDecimal.valueOf(r.targetMinor(), 2)).param("t", r.deadline()).update();
-        GoalView v = progress(new GoalRow(id, r.name().trim(), BigDecimal.valueOf(r.targetMinor(), 2), r.deadline(), BigDecimal.ZERO));
-        saveIdem(userId, OP_CREATE, "goals", key, hash, writeJson(v));
-        return v;
+        GoalRow goal = new GoalRow(UUID.randomUUID(), r.name().trim(),
+                BigDecimal.valueOf(r.targetMinor(), 2), r.deadline(), BigDecimal.ZERO);
+        goals.insert(userId, goal);
+        GoalView result = progress(goal);
+        goals.saveResponse(userId, OP_CREATE, "goals", key, hash, writeJson(result));
+        return result;
     }
 
     @Transactional(readOnly = true)
-    public GoalView view(UUID userId, UUID goalId) { return progress(find(userId, goalId)); }
+    public GoalView view(UUID userId, UUID goalId) {
+        return progress(find(userId, goalId, false));
+    }
 
     @Transactional(readOnly = true)
     public List<GoalView> list(UUID userId) {
-        List<GoalRow> rows = jdbc.sql(GOAL_SELECT + " WHERE user_id=:u ORDER BY created_at DESC, id DESC")
-                .param("u", userId).query((rs, n) -> map(rs)).list();
-        List<GoalView> out = new ArrayList<>();
-        for (GoalRow g : rows) out.add(progress(g));
-        return out;
+        return goals.list(userId).stream().map(this::progress).toList();
+    }
+
+    private GoalRow find(UUID userId, UUID goalId, boolean lock) {
+        return goals.find(userId, goalId, lock)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Цель не найдена"));
     }
 
     public ContributionResult contribute(UUID userId, UUID goalId, String key, ContributionCreate r) {
@@ -97,19 +88,18 @@ public class GoalService {
         if (r.amountMinor() == null || r.amountMinor() < 1)
             throw ApiException.invalid("amountMinor", "MIN_1", "Сумма >= 1 копейки");
         String hash = hash(goalId + "|" + r.amountMinor());
-        var ex = findIdem(userId, OP_CONTRIB, goalId.toString(), key);
-        if (ex.isPresent()) return replay(ex.get(), hash, ContributionResult.class);
+        var saved = goals.findResponse(userId, OP_CONTRIB, goalId.toString(), key);
+        if (saved.isPresent()) return replay(saved.get(), hash, ContributionResult.class);
         try {
             return tx.execute(s -> doContribute(userId, goalId, key, r, hash));
         } catch (DataIntegrityViolationException race) {
-            return replay(findIdem(userId, OP_CONTRIB, goalId.toString(), key).orElseThrow(() -> race), hash, ContributionResult.class);
+            var winner = goals.findResponse(userId, OP_CONTRIB, goalId.toString(), key).orElseThrow(() -> race);
+            return replay(winner, hash, ContributionResult.class);
         }
     }
 
     private ContributionResult doContribute(UUID userId, UUID goalId, String key, ContributionCreate r, String hash) {
-        GoalRow g = jdbc.sql(GOAL_SELECT + " WHERE id=:id AND user_id=:u FOR UPDATE")
-                .param("id", goalId).param("u", userId).query((rs, n) -> map(rs)).optional()
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Цель не найдена"));
+        GoalRow g = find(userId, goalId, true);
         long target = minor(g.target()), saved = minor(g.saved());
         boolean achieved = saved >= target;
         boolean overdue = g.deadline() != null && g.deadline().isBefore(LocalDate.now(zone));
@@ -119,22 +109,17 @@ public class GoalService {
         if (r.amountMinor() > remaining)
             throw ApiException.violation("amountMinor", "AMOUNT_EXCEEDS_REMAINING", "Превышен остаток цели");
 
-        UUID cid = UUID.randomUUID();
-        OffsetDateTime at = jdbc.sql("""
-                INSERT INTO savings_goal_contributions (id,savings_goal_id,user_id,amount)
-                VALUES (:id,:g,:u,:a) RETURNING contributed_at
-                """).param("id", cid).param("g", goalId).param("u", userId)
-                .param("a", BigDecimal.valueOf(r.amountMinor(), 2))
-                .query((rs, n) -> rs.getObject(1, OffsetDateTime.class)).single();
+        UUID contributionId = UUID.randomUUID();
+        OffsetDateTime contributedAt = goals.insertContribution(userId, goalId, contributionId,
+                BigDecimal.valueOf(r.amountMinor(), 2));
 
         long newSaved = saved + r.amountMinor();
-        jdbc.sql("UPDATE savings_goals SET saved_amount=:s, goal_status=:st, updated_at=CURRENT_TIMESTAMP WHERE id=:id")
-                .param("s", BigDecimal.valueOf(newSaved, 2))
-                .param("st", newSaved >= target ? "COMPLETED" : "ACTIVE").param("id", goalId).update();
+        BigDecimal savedAmount = BigDecimal.valueOf(newSaved, 2);
+        goals.updateProgress(userId, goalId, savedAmount, newSaved >= target ? "COMPLETED" : "ACTIVE");
 
-        GoalView goal = progress(new GoalRow(g.id(), g.name(), g.target(), g.deadline(), BigDecimal.valueOf(newSaved, 2)));
-        ContributionResult result = new ContributionResult(cid, r.amountMinor(), at, goal);
-        saveIdem(userId, OP_CONTRIB, goalId.toString(), key, hash, writeJson(result));
+        GoalView goal = progress(new GoalRow(g.id(), g.name(), g.target(), g.deadline(), savedAmount));
+        ContributionResult result = new ContributionResult(contributionId, r.amountMinor(), contributedAt, goal);
+        goals.saveResponse(userId, OP_CONTRIB, goalId.toString(), key, hash, writeJson(result));
         return result;
     }
 
@@ -175,42 +160,11 @@ public class GoalService {
             throw ApiException.violation("deadline", "DEADLINE_IN_PAST", "Дедлайн не может быть в прошлом");
     }
 
-    private <T> T replay(Idem ex, String hash, Class<T> type) {
+    private <T> T replay(SavedResponse ex, String hash, Class<T> type) {
         if (!ex.hash().equals(hash))
             throw new ApiException(HttpStatus.CONFLICT, "CONFLICT", "Idempotency-Key использован с другим телом");
         try { return om.readValue(ex.body(), type); }
         catch (Exception e) { throw new IllegalStateException(e); }
-    }
-
-    private Optional<Idem> findIdem(UUID userId, String operation, String resourceId, String key) {
-        return jdbc.sql("""
-                SELECT request_hash, response_body::text AS body
-                FROM idempotency_records
-                WHERE user_id=:u AND operation=:op AND resource_id=:rid AND idempotency_key=:key
-                  AND expires_at > CURRENT_TIMESTAMP
-                """).param("u", userId).param("op", operation).param("rid", resourceId).param("key", key)
-                .query((rs, n) -> new Idem(rs.getString("request_hash"), rs.getString("body"))).optional();
-    }
-
-    private void saveIdem(UUID userId, String operation, String resourceId, String key, String hash, String body) {
-        jdbc.sql("""
-                INSERT INTO idempotency_records
-                    (user_id,operation,resource_id,idempotency_key,request_hash,response_status,response_body,expires_at)
-                VALUES (:u,:op,:rid,:key,:h,201,CAST(:b AS jsonb),CURRENT_TIMESTAMP + INTERVAL '24 hours')
-                """).param("u", userId).param("op", operation).param("rid", resourceId).param("key", key)
-                .param("h", hash).param("b", body).update();
-    }
-
-    private GoalRow find(UUID u, UUID id) {
-        return jdbc.sql(GOAL_SELECT + " WHERE id=:id AND user_id=:u").param("id", id).param("u", u)
-                .query((rs, n) -> map(rs)).optional()
-                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Цель не найдена"));
-    }
-
-    private GoalRow map(ResultSet rs) throws SQLException {
-        return new GoalRow(rs.getObject("id", UUID.class), rs.getString("name"),
-                rs.getBigDecimal("target_amount"), rs.getObject("target_date", LocalDate.class),
-                rs.getBigDecimal("saved_amount"));
     }
 
     private String hash(String value) {
