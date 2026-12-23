@@ -1,0 +1,180 @@
+plugins {
+    id 'java'
+    id 'jacoco'
+    id 'io.qameta.allure' version '4.3.1'
+    id 'org.springframework.boot' version '4.1.3'
+    id 'io.spring.dependency-management' version '1.1.7'
+}
+
+group = 'org.example'
+version = '0.1.0'
+
+java { toolchain { languageVersion = JavaLanguageVersion.of(25) } }
+
+repositories { mavenCentral() }
+
+dependencies {
+    implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
+    implementation 'org.springframework.boot:spring-boot-starter-actuator'
+    implementation 'org.springframework.boot:spring-boot-starter-flyway'
+    implementation 'org.flywaydb:flyway-core'
+    implementation 'org.flywaydb:flyway-database-postgresql'
+    implementation 'org.springdoc:springdoc-openapi-starter-webmvc-ui:3.1.0'
+    implementation 'commons-codec:commons-codec:1.21.0'
+    runtimeOnly 'org.postgresql:postgresql'
+
+    implementation 'org.springframework.boot:spring-boot-starter-security'
+    implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
+    runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.12.6'
+    runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.12.6'
+
+    testImplementation 'org.springframework.boot:spring-boot-starter-test'
+    testImplementation 'org.springframework.boot:spring-boot-webmvc-test'
+
+    testImplementation 'org.testcontainers:testcontainers-junit-jupiter'
+    testImplementation 'org.testcontainers:testcontainers-postgresql'
+
+    testImplementation 'io.qameta.allure:allure-jupiter:2.35.5'
+}
+
+allure {
+    version.set('2.46.2')
+    adapter {
+        allureJavaVersion.set('2.35.5')
+        aspectjWeaver.set(false)
+        autoconfigureJavadocDescriptions.set(false)
+    }
+}
+
+// CI opens one self-contained HTML file: a multi-file report cannot load its
+// data/assets through file:// URLs.
+tasks.named('allureReport') {
+    singleFile.set(true)
+    clean.set(true)
+}
+
+jacoco {
+    toolVersion = '0.8.14'
+}
+
+def unitExec = layout.buildDirectory.file('jacoco/test.exec')
+def integrationExec = layout.buildDirectory.file('jacoco/integrationTest.exec')
+def combinedExec = files(unitExec, integrationExec)
+
+tasks.named('test') {
+    useJUnitPlatform {
+        excludeTags 'integration'
+    }
+    finalizedBy tasks.named('jacocoUnitTestReport')
+}
+
+tasks.register('integrationTest', Test) {
+    group = 'verification'
+    description = 'Runs integration tests against a temporary PostgreSQL Testcontainer.'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'integration'
+    }
+    shouldRunAfter tasks.named('test')
+    finalizedBy tasks.named('jacocoIntegrationTestReport')
+}
+
+tasks.register('jacocoUnitTestReport', JacocoReport) {
+    group = 'verification'
+    description = 'JaCoCo report for unit tests only.'
+    dependsOn tasks.named('test')
+    executionData.setFrom(files(unitExec))
+    sourceDirectories.setFrom(sourceSets.main.allSource.srcDirs)
+    classDirectories.setFrom(sourceSets.main.output)
+    reports {
+        html.required = true
+        xml.required = true
+        csv.required = false
+        html.outputLocation = layout.buildDirectory.dir('reports/jacoco/unit/html')
+        xml.outputLocation = layout.buildDirectory.file('reports/jacoco/unit/jacocoUnitTestReport.xml')
+    }
+}
+
+tasks.register('jacocoIntegrationTestReport', JacocoReport) {
+    group = 'verification'
+    description = 'JaCoCo report for integration tests only.'
+    dependsOn tasks.named('integrationTest')
+    executionData.setFrom(files(integrationExec))
+    sourceDirectories.setFrom(sourceSets.main.allSource.srcDirs)
+    classDirectories.setFrom(sourceSets.main.output)
+    reports {
+        html.required = true
+        xml.required = true
+        csv.required = false
+        html.outputLocation = layout.buildDirectory.dir('reports/jacoco/integration/html')
+        xml.outputLocation = layout.buildDirectory.file('reports/jacoco/integration/jacocoIntegrationTestReport.xml')
+    }
+}
+
+tasks.named('jacocoTestReport') {
+    group = 'verification'
+    description = 'Combined unit + integration JaCoCo report.'
+    dependsOn tasks.named('test'), tasks.named('integrationTest')
+    executionData.setFrom(combinedExec)
+    sourceDirectories.setFrom(sourceSets.main.allSource.srcDirs)
+    classDirectories.setFrom(sourceSets.main.output)
+    reports {
+        html.required = true
+        xml.required = true
+        csv.required = false
+        html.outputLocation = layout.buildDirectory.dir('reports/jacoco/combined/html')
+        xml.outputLocation = layout.buildDirectory.file('reports/jacoco/combined/jacocoTestReport.xml')
+    }
+}
+
+tasks.named('jacocoTestCoverageVerification') {
+    description = 'Checks combined unit + integration coverage against 100% thresholds.'
+    dependsOn tasks.named('test'), tasks.named('integrationTest')
+    finalizedBy tasks.named('jacocoTestReport')
+    executionData.setFrom(combinedExec)
+    violationRules {
+        failOnViolation = true
+        rule {
+            element = 'BUNDLE'
+            limit {
+                counter = 'INSTRUCTION'
+                value = 'COVEREDRATIO'
+                minimum = 1.0
+            }
+            limit {
+                counter = 'BRANCH'
+                value = 'COVEREDRATIO'
+                minimum = 1.0
+            }
+            limit {
+                counter = 'LINE'
+                value = 'COVEREDRATIO'
+                minimum = 1.0
+            }
+            limit {
+                counter = 'METHOD'
+                value = 'COVEREDRATIO'
+                minimum = 1.0
+            }
+            limit {
+                counter = 'CLASS'
+                value = 'COVEREDRATIO'
+                minimum = 1.0
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn tasks.named('jacocoTestCoverageVerification')
+}
+
+tasks.register('coverage') {
+    group = 'verification'
+    description = 'Runs unit and integration tests and builds separate and combined JaCoCo reports.'
+    dependsOn tasks.named('test'), tasks.named('integrationTest'),
+            tasks.named('jacocoUnitTestReport'), tasks.named('jacocoIntegrationTestReport'),
+            tasks.named('jacocoTestReport'), tasks.named('jacocoTestCoverageVerification')
+}

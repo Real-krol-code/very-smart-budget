@@ -1,0 +1,377 @@
+{
+  "info": {
+    "_postman_id": "2b067d35-b980-52c8-b8ca-7672ec679108",
+    "name": "05 — GET /v1/goals",
+    "description": "Текущий контракт: список целей возвращает массив всех целей пользователя без фильтров и курсоров. Проверяются схема GoalView, создание, пополнение до ACHIEVED, отражение статуса в списке и защита JWT.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Список целей — массив GoalView",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d=pm.response.json();",
+              "pm.test('List is a plain array', function () { pm.expect(d).to.be.an('array'); });",
+              "pm.test('Every item has current GoalView fields', function () { d.forEach(g => { ['id','name','currency','targetMinor','savedMinor','remainingMinor','progressBasisPoints','deadline','remainingMonths','recommendedMonthlyMinor','status'].forEach(k => pm.expect(g).to.have.property(k)); pm.expect(['ACTIVE','ACHIEVED','OVERDUE']).to.include(g.status); }); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Создать цель для списка A",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{listKeyA}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"QA list goal A\",\n  \"targetMinor\": 500,\n  \"deadline\": \"2031-01-01\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('listKeyA', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "const d=pm.response.json();",
+              "pm.test('New goal is ACTIVE and independent', function () { pm.expect(d.status).to.eql('ACTIVE'); pm.expect(d.savedMinor).to.eql(0); pm.expect(d.remainingMinor).to.eql(500); });",
+              "pm.environment.set('listGoalAId', d.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Создать цель для списка B",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{listKeyB}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"QA list goal B\",\n  \"targetMinor\": 500,\n  \"deadline\": \"2031-01-01\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('listKeyB', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "const d=pm.response.json();",
+              "pm.test('New goal is ACTIVE and independent', function () { pm.expect(d.status).to.eql('ACTIVE'); pm.expect(d.savedMinor).to.eql(0); pm.expect(d.remainingMinor).to.eql(500); });",
+              "pm.environment.set('listGoalBId', d.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Создать цель для списка C",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{listKeyC}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"QA list goal C\",\n  \"targetMinor\": 500,\n  \"deadline\": \"2031-01-01\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('listKeyC', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "const d=pm.response.json();",
+              "pm.test('New goal is ACTIVE and independent', function () { pm.expect(d.status).to.eql('ACTIVE'); pm.expect(d.savedMinor).to.eql(0); pm.expect(d.remainingMinor).to.eql(500); });",
+              "pm.environment.set('listGoalCId', d.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Все созданные цели присутствуют",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d=pm.response.json();",
+              "pm.test('List contains all three created goals', function () { const ids=d.map(g=>g.id); ['listGoalAId','listGoalBId','listGoalCId'].forEach(k => pm.expect(ids).to.include(pm.environment.get(k))); });",
+              "pm.test('All goals still expose contract fields', function () { d.forEach(g => ['id','name','targetMinor','savedMinor','remainingMinor','progressBasisPoints','deadline','remainingMonths','recommendedMonthlyMinor','status'].forEach(k => pm.expect(g, k).to.have.property(k))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Пополнить цель C до ACHIEVED",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{listAchieveKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{listGoalCId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountMinor\": 500\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('listAchieveKey', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "const d=pm.response.json();",
+              "pm.test('Goal becomes ACHIEVED with full progress', function () { pm.expect(d.goal.status).to.eql('ACHIEVED'); pm.expect(d.goal.savedMinor).to.eql(500); pm.expect(d.goal.remainingMinor).to.eql(0); pm.expect(d.goal.progressBasisPoints).to.eql(10000); pm.expect(d.goal.recommendedMonthlyMinor).to.eql(0); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 — Список отражает ACHIEVED",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d=pm.response.json();",
+              "pm.test('Completed goal is still listed with ACHIEVED', function () { const g=d.find(x=>x.id===pm.environment.get('listGoalCId')); pm.expect(g).to.exist; pm.expect(g.status).to.eql('ACHIEVED'); pm.expect(g.progressBasisPoints).to.eql(10000); });",
+              "pm.test('Other goals stay ACTIVE', function () { ['listGoalAId','listGoalBId'].forEach(k => pm.expect(d.find(x=>x.id===pm.environment.get(k)).status).to.eql('ACTIVE')); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 — Без JWT",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', function () { pm.response.to.have.status(401); });",
+              "pm.test('UNAUTHORIZED', function () { pm.expect(pm.response.json().code).to.eql('UNAUTHORIZED'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sameBankBaseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}

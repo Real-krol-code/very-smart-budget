@@ -1,0 +1,139 @@
+name: Performance Smoke (Gatling)
+
+# Отдельный, необязательный для PR quality gate. Поднимает изолированный
+# Docker Compose стек docker-compose.performance.yml на эфемерном runner
+# (отдельная БД smart_budget_perf, только PostgreSQL и backend),
+# готовит read-only fixture и запускает только короткие read-only симуляции
+# профиля smoke. Stress/soak здесь не запускаются: они предназначены для
+# ручного запуска на выделенном окружении (см. performance-tests/README.md).
+#
+# Workflow намеренно не запускается на push/pull_request и не меняет
+# существующие CI, Postman E2E и миграционные workflow.
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Еженедельный smoke, понедельник 03:00 UTC.
+    - cron: '0 3 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: performance-smoke-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Gatling smoke performance (ephemeral local stack)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      - name: Set up Gradle
+        uses: actions/setup-gradle@v4
+
+      - name: Validate Gradle Wrapper
+        uses: gradle/actions/wrapper-validation@v4
+
+      - name: Prepare isolated runtime credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          PERF_PASSWORD="$(openssl rand -hex 16)"
+          PERF_DB_PASSWORD="perf_smoke_$(openssl rand -hex 12)"
+          PERF_JWT_SECRET="$(openssl rand -base64 32 | tr -d '\n')"
+          PERF_MONTH="$(date -u +%Y-%m)"
+          echo "::add-mask::${PERF_PASSWORD}"
+          echo "::add-mask::${PERF_DB_PASSWORD}"
+          echo "::add-mask::${PERF_JWT_SECRET}"
+
+          {
+            echo "PERF_DB_PASSWORD=${PERF_DB_PASSWORD}"
+            echo "PERF_JWT_SECRET=${PERF_JWT_SECRET}"
+            echo "PERF_BOOTSTRAP_EMAIL=perf-smoke@example.test"
+            echo "PERF_BOOTSTRAP_PASSWORD=${PERF_PASSWORD}"
+            echo "PERF_BACKEND_PORT=18080"
+            echo "PERF_DB_PORT=55432"
+            echo "PERF_PROFILE=smoke"
+            echo "PERF_TARGET_ENV=local"
+            echo "PERF_BASE_URL=http://127.0.0.1:18080"
+            echo "PERF_LOGIN=perf-smoke@example.test"
+            echo "PERF_PASSWORD=${PERF_PASSWORD}"
+            echo "PERF_USERS=1"
+            echo "PERF_RAMP_SECONDS=2"
+            echo "PERF_HOLD_SECONDS=5"
+            echo "PERF_THINK_TIME_MS=0"
+            echo "PERF_TRANSACTION_LIMIT=5"
+            echo "PERF_PAGE_LIMIT=2"
+            echo "PERF_MONTH=${PERF_MONTH}"
+            echo "PERF_CURRENT_MONTH=${PERF_MONTH}"
+          } >> "$GITHUB_ENV"
+
+      - name: Build and start isolated stack
+        run: |
+          docker compose -f docker-compose.performance.yml config --quiet
+          docker compose -f docker-compose.performance.yml up -d --build --wait --wait-timeout 420
+
+      - name: Show stack state
+        run: docker compose -f docker-compose.performance.yml ps
+
+      - name: Seed read-only performance fixtures in dedicated DB
+        run: |
+          set -euo pipefail
+          docker compose -f docker-compose.performance.yml exec -T postgres sh -c \
+            'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1 -v perf_email=perf-smoke@example.test -v perf_month='"${PERF_MONTH}"' -f -' \
+            < performance-tests/sql/seed-read-fixtures.sql
+
+      - name: Compile performance module and run its unit tests
+        run: ./gradlew :performance-tests:test :performance-tests:gatlingClasses --console=plain
+
+      - name: Run read-only smoke simulations
+        shell: bash
+        run: |
+          set -euo pipefail
+          for simulation in AuthSimulation CategorySimulation TransactionSimulation DashboardSimulation NotificationSimulation FullUserJourneySimulation; do
+            echo "::group::Gatling smoke: ${simulation}"
+            ./gradlew :performance-tests:gatlingRun \
+              --simulation="org.example.performance.${simulation}" \
+              --console=plain
+            echo "::endgroup::"
+          done
+
+      - name: Collect stack logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.performance.yml logs --no-color --tail=500 > performance-tests/build/docker-compose.log 2>&1 || true
+
+      - name: Upload Gatling HTML reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gatling-smoke-report
+          if-no-files-found: error
+          retention-days: 14
+          path: |
+            performance-tests/build/reports/gatling/
+            performance-tests/build/docker-compose.log
+
+      - name: Upload performance module test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: performance-module-test-results
+          if-no-files-found: warn
+          retention-days: 14
+          path: performance-tests/build/test-results/test/
+
+      - name: Stop the stack and remove its volumes
+        if: always()
+        run: docker compose -f docker-compose.performance.yml down -v --remove-orphans

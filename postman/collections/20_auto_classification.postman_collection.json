@@ -1,0 +1,709 @@
+{
+  "info": {
+    "_postman_id": "3c5e7a20-8b1d-5f42-a6c9-0e3d7b1a2c20",
+    "name": "20 — Автоматическая классификация операций",
+    "description": "Проверка автоматической классификации, которая выполняется при импорте операции из Same Bank (OperationClassifier + CategoryAssignmentService.automatic). Отдельного публичного endpoint для запуска классификации в проекте нет — предусмотренный способ запуска это POST /v1/sync/bank-connections/{connectionId}.\n\nДанные: месяц {{classificationMonth}} (2030-04). postman/sql/03_prepare_scenarios.sql создаёт правила MERCHANT_EQUALS/MCC_EQUALS/DESCRIPTION_CONTAINS и категорию QA Archived, которая деактивируется после создания правила.\n\nСценарии: MATCHED по трём типам правил, NO_MATCH, CATEGORY_UNAVAILABLE, невалидные операции (отрицательная сумма, не-RUB), повторная синхронизация без дублей и без переклассификации, сохранение ручной категории при изменённом дубле (CHANGED_DUPLICATE) и пересчёт статистики бюджета.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Категории QA (по именам)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/categories"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const groceries = d.find(c => c.name === 'QA Groceries');",
+              "const transport = d.find(c => c.name === 'QA Transport');",
+              "pm.test('QA categories are available', function () { pm.expect(groceries).to.exist; pm.expect(transport).to.exist; });",
+              "pm.environment.set('classificationGroceriesId', groceries.id);",
+              "pm.environment.set('classificationTransportId', transport.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Same Bank: MERCHANT_EQUALS (QA Coffee)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-cls-001\",\n  \"amount\": 120.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Coffee\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-cls coffee\",\n  \"occurredAt\": \"2030-04-05T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Same Bank: MCC_EQUALS (5812)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-cls-002\",\n  \"amount\": 80.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Fuel Station\",\n  \"mcc\": \"5812\",\n  \"description\": \"qa-cls fuel\",\n  \"occurredAt\": \"2030-04-06T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Same Bank: DESCRIPTION_CONTAINS (qa-book)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-cls-003\",\n  \"amount\": 45.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Bookstore\",\n  \"mcc\": \"5942\",\n  \"description\": \"qa-book purchase\",\n  \"occurredAt\": \"2030-04-07T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Same Bank: операция без правила",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-cls-004\",\n  \"amount\": 30.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Unknown\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-cls unknown\",\n  \"occurredAt\": \"2030-04-08T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Same Bank: правило на недоступную категорию",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-cls-005\",\n  \"amount\": 70.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Archived Shop\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-cls archived\",\n  \"occurredAt\": \"2030-04-09T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 — Same Bank: невалидная сумма",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-cls-bad-amount\",\n  \"amount\": -5.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Bad\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-cls bad amount\",\n  \"occurredAt\": \"2030-04-10T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 (mock does not validate)', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 — Same Bank: невалидная валюта",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-cls-bad-currency\",\n  \"amount\": 10.00,\n  \"currency\": \"USD\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Bad\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-cls bad currency\",\n  \"occurredAt\": \"2030-04-11T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200 (mock does not validate)', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 — Синхронизация запускает автоклассификацию",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/sync/bank-connections/{{connectionId}}?month={{classificationMonth}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Five valid operations imported, two rejected by validator', function () {",
+              "  pm.expect(d.received).to.eql(7);",
+              "  pm.expect(d.added).to.eql(5);",
+              "  pm.expect(d.rejected).to.eql(2);",
+              "  pm.expect(d.unprocessed).to.eql(0);",
+              "  pm.expect(d.status).to.eql('PARTIAL');",
+              "});",
+              "pm.test('Unavailable category is reported as classification failure', function () { pm.expect(d.classificationFailed).to.eql(1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 — Транзакции получили ожидаемые категории",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{classificationMonth}}&limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const byDescription = text => d.items.find(t => t.description === text);",
+              "const one = byDescription('qa-cls coffee');",
+              "const two = byDescription('qa-cls fuel');",
+              "const three = byDescription('qa-book purchase');",
+              "const four = byDescription('qa-cls unknown');",
+              "const five = byDescription('qa-cls archived');",
+              "pm.test('Five valid operations are stored', function () { [one, two, three, four, five].forEach(t => pm.expect(t).to.exist); });",
+              "pm.test('MERCHANT_EQUALS rule assigned QA Groceries', function () {",
+              "  pm.expect(one.category.id).to.eql(pm.environment.get('classificationGroceriesId'));",
+              "  pm.expect(one.version).to.eql(2);",
+              "});",
+              "pm.test('MCC_EQUALS rule assigned QA Transport', function () {",
+              "  pm.expect(two.category.id).to.eql(pm.environment.get('classificationTransportId'));",
+              "  pm.expect(two.version).to.eql(2);",
+              "});",
+              "pm.test('DESCRIPTION_CONTAINS rule assigned QA Groceries', function () {",
+              "  pm.expect(three.category.id).to.eql(pm.environment.get('classificationGroceriesId'));",
+              "  pm.expect(three.version).to.eql(2);",
+              "});",
+              "pm.test('No rule => uncategorized', function () {",
+              "  pm.expect(four.category).to.eql(null);",
+              "  pm.expect(four.version).to.eql(1);",
+              "});",
+              "pm.test('Unavailable category => transaction stays uncategorized', function () {",
+              "  pm.expect(five.category).to.eql(null);",
+              "  pm.expect(five.version).to.eql(1);",
+              "});",
+              "pm.test('Invalid operations are not imported', function () {",
+              "  pm.expect(d.items.filter(t => (t.description || '').indexOf('qa-cls bad') === 0)).to.be.empty;",
+              "});",
+              "pm.environment.set('classificationTx4Id', four.id);",
+              "pm.environment.set('classificationTx4Version', String(four.version));",
+              "pm.environment.set('classificationTx4Amount', String(four.amountMinor));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 — Статистика бюджета пересчитана после автоклассификации",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/dashboard?month={{classificationMonth}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Auto-classified spend is included in category statistics', function () {",
+              "  const g = d.categories.find(c => c.categoryId === pm.environment.get('classificationGroceriesId'));",
+              "  const t = d.categories.find(c => c.categoryId === pm.environment.get('classificationTransportId'));",
+              "  pm.expect(Number(g.spentMinor)).to.eql(16500);",
+              "  pm.expect(Number(t.spentMinor)).to.eql(8000);",
+              "  pm.expect(Number(g.limitMinor)).to.eql(1000000);",
+              "});",
+              "pm.test('Uncategorized spend contains only NO_MATCH and CATEGORY_UNAVAILABLE', function () {",
+              "  pm.expect(Number(d.uncategorizedSpentMinor)).to.eql(10000);",
+              "  pm.expect(Number(d.totalSpentMinor)).to.eql(34500);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 — Повторная синхронизация не переклассифицирует",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/sync/bank-connections/{{connectionId}}?month={{classificationMonth}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Repeat sync imports nothing and does not classify again', function () {",
+              "  pm.expect(d.added).to.eql(0);",
+              "  pm.expect(d.skipped).to.eql(5);",
+              "  pm.expect(d.classificationFailed).to.eql(0);",
+              "  pm.expect(d.rejected).to.eql(2);",
+              "  pm.expect(d.status).to.eql('PARTIAL');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 — Ручное назначение категории операции без правила",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{classificationTx4Id}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{classificationGroceriesId}}\",\n  \"version\": {{classificationTx4Version}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Manual category assigned', function () {",
+              "  pm.expect(d.transaction.category.id).to.eql(pm.environment.get('classificationGroceriesId'));",
+              "  pm.expect(d.transaction.version).to.eql(Number(pm.environment.get('classificationTx4Version')) + 1);",
+              "});",
+              "pm.environment.set('classificationTx4Version', String(d.transaction.version));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 — Same Bank: изменённый дубль операции",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-cls-004\",\n  \"amount\": 35.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Unknown\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-cls unknown changed\",\n  \"occurredAt\": \"2030-04-08T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 — Изменённый дубль не перезаписывает ручную категорию",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/sync/bank-connections/{{connectionId}}?month={{classificationMonth}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Changed duplicate is reported, not re-imported', function () {",
+              "  pm.expect(d.added).to.eql(0);",
+              "  pm.expect(d.changedDuplicates).to.eql(1);",
+              "  pm.expect(d.skipped).to.eql(5);",
+              "  pm.expect(d.status).to.eql('PARTIAL');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 — Ручная категория и сумма сохранены",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{classificationTx4Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Manual classification survives repeated processing', function () {",
+              "  pm.expect(d.category.id).to.eql(pm.environment.get('classificationGroceriesId'));",
+              "  pm.expect(Number(d.amountMinor)).to.eql(Number(pm.environment.get('classificationTx4Amount')));",
+              "  pm.expect(d.version).to.eql(Number(pm.environment.get('classificationTx4Version')));",
+              "  pm.expect(d.description).to.eql('qa-cls unknown');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 — Дашборд учитывает ручное назначение",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/dashboard?month={{classificationMonth}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Manual category shifts 3000 minor from uncategorized', function () {",
+              "  const g = d.categories.find(c => c.categoryId === pm.environment.get('classificationGroceriesId'));",
+              "  pm.expect(Number(g.spentMinor)).to.eql(19500);",
+              "  pm.expect(Number(d.uncategorizedSpentMinor)).to.eql(7000);",
+              "  pm.expect(Number(d.totalSpentMinor)).to.eql(34500);",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sameBankBaseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}

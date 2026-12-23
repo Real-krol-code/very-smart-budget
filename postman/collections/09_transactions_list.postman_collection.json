@@ -1,0 +1,277 @@
+{
+  "info": {
+    "_postman_id": "47c97374-65c4-5ab7-b023-59b4a648a786",
+    "name": "09 — GET /v1/transactions",
+    "description": "Текущий GET /v1/transactions: cursor page of Operation (amountMinor/direction/category), limit 1..100, month, nextCursor. Фильтры type/categoryId в публичном контракте отсутствуют.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Транзакции за месяц",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{month}}&limit=10"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now=new Date();pm.environment.set('month',now.toISOString().slice(0,7));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
+              "const d=pm.response.json();",
+              "pm.test('TransactionPage shape',function(){pm.expect(d.items).to.be.an('array');pm.expect(d).to.have.property('nextCursor');pm.expect(d).not.to.have.property('limit');});",
+              "pm.test('Every item uses current Transaction DTO',function(){d.items.forEach(t=>{['id','occurredAt','amountMinor','currency','direction','description','category','version'].forEach(k=>pm.expect(t,k).to.have.property(k));pm.expect(t.amountMinor).to.be.a('number').and.at.least(1);pm.expect(t.currency).to.eql('RUB');pm.expect(['DEBIT','CREDIT']).to.include(t.direction);pm.expect(t.version).to.be.at.least(1);pm.expect(t).not.to.have.property('amount');if(t.category!==null){pm.expect(t.category.id).to.be.a('string');pm.expect(t.category.name).to.be.a('string');}});});",
+              "pm.test('Seed transaction available',function(){pm.expect(d.items.length).to.be.above(0);});",
+              "if(d.items.length){const t=d.items[0];pm.environment.set('transactionId',t.id);pm.environment.set('transactionVersion',String(t.version));pm.environment.set('transactionCategoryId',t.category?t.category.id:'');pm.environment.set('transactionPage1Ids',JSON.stringify(d.items.map(x=>x.id)));} if(d.nextCursor) pm.environment.set('transactionNextCursor',d.nextCursor);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Следующая страница по курсору",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{month}}&limit=10&cursor={{transactionNextCursor}}"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now=new Date();pm.environment.set('month',now.toISOString().slice(0,7));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
+              "const d=pm.response.json();const first=JSON.parse(pm.environment.get('transactionPage1Ids')||'[]');",
+              "pm.test('Next page has no duplicates from first page',function(){pm.expect(d.items).to.be.an('array').and.not.empty;d.items.forEach(t=>pm.expect(first).not.to.include(t.id));});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Граница limit=100",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{month}}&limit=100"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now=new Date();pm.environment.set('month',now.toISOString().slice(0,7));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200',function(){pm.response.to.have.status(200);});",
+              "const d=pm.response.json();pm.test('Limit 100 accepted and page bounded',function(){pm.expect(d.items).to.be.an('array');pm.expect(d.items.length).to.be.at.most(100);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — limit=101 отклоняется",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{month}}&limit=101"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now=new Date();pm.environment.set('month',now.toISOString().slice(0,7));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400',function(){pm.response.to.have.status(400);});",
+              "pm.test('INVALID_REQUEST',function(){pm.expect(pm.response.json().code).to.eql('INVALID_REQUEST');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — limit=0 отклоняется",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{month}}&limit=0"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now=new Date();pm.environment.set('month',now.toISOString().slice(0,7));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400',function(){pm.response.to.have.status(400);});",
+              "pm.test('INVALID_REQUEST',function(){pm.expect(pm.response.json().code).to.eql('INVALID_REQUEST');});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Некорректный cursor",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{month}}&cursor=bad-cursor"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const now=new Date();pm.environment.set('month',now.toISOString().slice(0,7));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+              "pm.test('INVALID_REQUEST', function () { pm.expect(pm.response.json().code).to.eql('INVALID_REQUEST'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sameBankBaseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}

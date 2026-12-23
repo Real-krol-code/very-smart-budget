@@ -1,0 +1,29 @@
+{
+  "name": "finance-app-postman-qa",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Автоматизация QA-прогона Postman: SQL-набор данных, коллекции newman по порядку номеров, HTML/JUnit/Markdown-отчёт.",
+  "type": "module",
+  "scripts": {
+    "ci": "node scripts/qa-run.mjs ci --push-test --scheduler-test",
+    "qa": "node scripts/qa-run.mjs run --push-test --scheduler-test",
+    "check:collections": "node scripts/check-collections.mjs",
+    "check:environment": "node scripts/check-environment.mjs",
+    "qa:dataset": "node scripts/qa-run.mjs dataset",
+    "qa:test": "node scripts/qa-run.mjs test",
+    "qa:smoke": "node scripts/qa-run.mjs run --reset --only 00,01,02,03,04,08,12,17,18 --out reports/smoke",
+    "qa:regression": "node scripts/qa-run.mjs run --reset --push-test --scheduler-test --out reports/regression",
+    "qa:report": "node scripts/qa-run.mjs report",
+    "qa:list": "node scripts/qa-run.mjs list",
+    "checklist": "node scripts/qa-run.mjs checklist",
+    "qa:push": "node scripts/qa-run.mjs run --only 01,22 --push-test --reset",
+    "qa:scheduler": "node scripts/qa-run.mjs run --only 01,23 --scheduler-test --reset",
+    "mock:push": "node mocks/same-notification-mock.mjs"
+  },
+  "devDependencies": {
+    "newman": "6.2.3"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

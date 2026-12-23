@@ -1,2 +1,11 @@
-rootProject.name = 'finance'
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+        mavenCentral()
+    }
+}
 
+rootProject.name = 'very-smart-budget'
+include 'backend', 'same-bank'
+include 'same-notification'
+include 'performance-tests'

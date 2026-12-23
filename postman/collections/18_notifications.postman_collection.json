@@ -1,0 +1,364 @@
+{
+  "info": {
+    "_postman_id": "7b2c4d18-3e5f-5a6b-8c91-4d2e0f7a1b18",
+    "name": "18 — GET /v1/notifications",
+    "description": "Проверка read-API уведомлений: список, детали по id, пагинация, структура, пустой список у другого пользователя, изоляция доступа, отсутствие JWT и несуществующее уведомление.\n\nДанные готовит postman/sql/03_prepare_scenarios.sql: три уведомления с фиксированными id за {{notificationMonth}} (2030-02) и второй пользователь qa-other@example.com без уведомлений. Коллекция сама логинит второго пользователя и сохраняет otherUserToken.\n\nКонтракт: список возвращает EventCursor.Page {items:[{id,type,text,createdAt}], nextCursor}; детали добавляют month, category, spentMinor, limitMinor, currency, objectUrl. Пагинация проверяется limit=2: в 2030-02 ровно три живых фикстуры, поэтому вторая страница не пуста и не пересекается с первой.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Логин второго пользователя (для проверок изоляции)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Forwarded-For",
+            "value": "qa-{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"login\": \"{{otherUserLogin}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Second user token issued', function () {",
+              "  pm.expect(d.accessToken).to.be.a('string').and.not.empty;",
+              "  pm.expect(d.tokenType).to.eql('Bearer');",
+              "  pm.expect(d.expiresInSeconds).to.be.a('number').and.above(0);",
+              "});",
+              "pm.environment.set('otherUserToken', d.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Список уведомлений основного пользователя",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Notification page shape', function () {",
+              "  pm.expect(d.items).to.be.an('array');",
+              "  pm.expect(d).to.have.property('nextCursor');",
+              "});",
+              "pm.test('Every summary has id/type/text/createdAt', function () {",
+              "  d.items.forEach(n => {",
+              "    pm.expect(n.id).to.be.a('string');",
+              "    pm.expect(n.type).to.be.a('string').and.match(/^LIMIT_(80|100)$/);",
+              "    pm.expect(n.text).to.be.a('string').and.not.empty;",
+              "    pm.expect(Date.parse(n.createdAt)).to.be.a('number').and.not.eql(NaN);",
+              "  });",
+              "});",
+              "pm.test('Notifications are ordered newest first', function () {",
+              "  for (let i = 1; i < d.items.length; i++) pm.expect(Date.parse(d.items[i - 1].createdAt)).to.be.at.least(Date.parse(d.items[i].createdAt));",
+              "});",
+              "pm.test('All three fixtures are present', function () {",
+              "  const ids = d.items.map(n => n.id);",
+              "  ['notificationFixture80Id', 'notificationFixture100Id', 'notificationFixtureTransportId'].forEach(key => pm.expect(ids).to.include(pm.environment.get(key)));",
+              "});",
+              "pm.environment.set('notificationCount', String(d.items.length));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Уведомление по идентификатору (структура и значения)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications/{{notificationFixture80Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Detail contract', function () {",
+              "  ['id','type','text','createdAt','month','category','spentMinor','limitMinor','currency','objectUrl'].forEach(k => pm.expect(d, k).to.have.property(k));",
+              "});",
+              "pm.test('Detail matches prepared fixture exactly', function () {",
+              "  pm.expect(d.id).to.eql(pm.environment.get('notificationFixture80Id'));",
+              "  pm.expect(d.type).to.eql('LIMIT_80');",
+              "  pm.expect(d.month).to.eql(pm.environment.get('notificationMonth'));",
+              "  pm.expect(d.category.id).to.eql(pm.environment.get('firstCategoryId'));",
+              "  pm.expect(d.category.name).to.eql('QA Groceries');",
+              "  pm.expect(Number(d.spentMinor)).to.eql(80000);",
+              "  pm.expect(Number(d.limitMinor)).to.eql(100000);",
+              "  pm.expect(d.currency).to.eql('RUB');",
+              "  pm.expect(d.text).to.contain('QA fixture: 80% QA Groceries');",
+              "});",
+              "pm.test('objectUrl points to the budget of the notification month', function () {",
+              "  pm.expect(d.objectUrl).to.be.a('string').and.match(/^\\/v1\\/budgets\\/[0-9a-f-]{36}$/);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Первая страница пагинации (limit=2)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications?limit=2"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('First page respects limit', function () {",
+              "  pm.expect(d.items).to.be.an('array').with.length(2);",
+              "  pm.expect(d.nextCursor).to.be.a('string').and.not.empty;",
+              "});",
+              "pm.environment.set('notificationCursor', d.nextCursor);",
+              "pm.environment.set('notificationPage1Ids', JSON.stringify(d.items.map(n => n.id)));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Вторая страница пагинации",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications?limit=2&cursor={{notificationCursor}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const page1 = JSON.parse(pm.environment.get('notificationPage1Ids') || '[]');",
+              "pm.test('Second page is not empty', function () { pm.expect(d.items).to.be.an('array').and.not.empty; });",
+              "pm.test('Pages do not intersect', function () {",
+              "  d.items.forEach(n => pm.expect(page1).not.to.include(n.id));",
+              "});",
+              "pm.test('Second page does not exceed page size', function () { pm.expect(d.items.length).to.be.at.most(2); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Пустой список уведомлений другого пользователя",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{otherUserToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "if (!pm.environment.get('otherUserToken')) { throw new Error('Выполните запрос 01 — логин второго пользователя.'); }"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Other user has no notifications', function () {",
+              "  pm.expect(d.items).to.be.an('array').that.is.empty;",
+              "  pm.expect(d.nextCursor).to.eql(null);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 — Чужое уведомление недоступно",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{otherUserToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications/{{notificationFixture80Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });",
+              "const d = pm.response.json();",
+              "pm.test('Ownership is not distinguishable from absence', function () { pm.expect(d.code).to.eql('NOT_FOUND'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 — Список уведомлений без JWT",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 401', function () { pm.response.to.have.status(401); });",
+              "const d = pm.response.json();",
+              "pm.test('Unauthorized error contract', function () { pm.expect(d.code).to.eql('UNAUTHORIZED'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 — Несуществующее уведомление",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications/00000000-0000-4000-8000-000000000999"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });",
+              "const d = pm.response.json();",
+              "pm.test('Not found error contract', function () {",
+              "  pm.expect(d.code).to.eql('NOT_FOUND');",
+              "  pm.expect(d.message).to.be.a('string').and.not.empty;",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sameBankBaseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}
