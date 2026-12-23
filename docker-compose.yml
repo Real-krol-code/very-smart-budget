@@ -137,6 +137,9 @@ services:
     build: ./api-contract
     container_name: finance-app-swagger
     restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
     ports:
       - "127.0.0.1:${SWAGGER_PORT:-8090}:80"
     networks:

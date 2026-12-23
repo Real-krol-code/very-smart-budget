@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.time.ZoneId;
@@ -54,8 +55,16 @@ public class SpendingService {
         return YearMonth.from(time.atZoneSameInstant(zone));
     }
 
+    public LocalDate today() {
+        return LocalDate.now(zone);
+    }
+
     public OffsetDateTime start(YearMonth month) {
-        return month.atDay(1).atStartOfDay(zone).toOffsetDateTime();
+        return startOfDay(month.atDay(1));
+    }
+
+    public OffsetDateTime startOfDay(LocalDate date) {
+        return date.atStartOfDay(zone).toOffsetDateTime();
     }
 
     public static long minor(BigDecimal amount) {

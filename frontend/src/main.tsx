@@ -1,6 +1,6 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
-import { QueryClient, QueryClientProvider, useMutation } from '@tanstack/react-query'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import {
   Bell,
   ChartPie,
@@ -8,8 +8,6 @@ import {
   ChevronLeft,
   ChevronRight,
   CircleUserRound,
-  Eye,
-  EyeOff,
   History,
   LogOut,
   Plus,
@@ -20,8 +18,10 @@ import {
 import './styles.css'
 import './forms.css'
 import './responsive.css'
-import { ApiError, login, readSession, saveSession, useResource, type Session } from './api'
-import { Brand, ErrorMessage, Sheet } from './ui'
+import './activity.css'
+import { ApiError, readSession, saveSession, useResource, type Session } from './api'
+import { Brand, Sheet } from './ui'
+import { AuthScreen } from './AuthScreen'
 import { currentMonth, monthName, shiftMonth } from './format'
 import { NavigationContext, type Panel } from './navigation'
 import { BudgetEditor, Limits, Overview } from './Budget'
@@ -29,6 +29,7 @@ import { GoalDetails, GoalForm, Goals, TopUp } from './Goals'
 import {
   ChangeDetail,
   Changes,
+  NewTransaction,
   NoticeDetail,
   Notices,
   TransactionDetail,
@@ -46,79 +47,19 @@ const client = new QueryClient({
   },
 })
 
-function SignIn({ start, expired }: { start: (session: Session) => void; expired: boolean }) {
-  const [visible, setVisible] = useState(false)
-  const auth = useMutation({
-    mutationFn: (form: FormData) =>
-      login(String(form.get('login')).trim(), String(form.get('password'))),
-    onSuccess: start,
-  })
-  return (
-    <main className="sign-in">
-      <div className="login-art">
-        <Brand />
-        <img className="wallet" src="/wallet.webp" alt="" />
-      </div>
-      <form
-        className="stack"
-        onSubmit={(e) => {
-          e.preventDefault()
-          auth.mutate(new FormData(e.currentTarget))
-        }}
-      >
-        <h1>Вход в бюджет</h1>
-        {expired && <p className="muted">Сессия завершена. Войдите ещё раз.</p>}
-        <label>
-          Почта
-          <input
-            name="login"
-            required
-            type="email"
-            autoComplete="username"
-            placeholder="mail@example.ru"
-          />
-        </label>
-        <label>
-          Пароль
-          <span className="password">
-            <input
-              type={visible ? 'text' : 'password'}
-              name="password"
-              autoComplete="current-password"
-              required
-              placeholder="Введите пароль"
-            />
-            <button
-              className="icon"
-              aria-label={visible ? 'Скрыть пароль' : 'Показать пароль'}
-              type="button"
-              onClick={() => setVisible(!visible)}
-            >
-              {visible ? <EyeOff /> : <Eye />}
-            </button>
-          </span>
-        </label>
-        <ErrorMessage error={auth.error} />
-        <button className="btn primary" disabled={auth.isPending}>
-          {auth.isPending ? 'Входим…' : 'Войти'}
-        </button>
-      </form>
-    </main>
-  )
-}
-
 const tabs = [
   { id: 'home', name: 'Главная', icon: ChartPie },
   { id: 'operations', name: 'Операции', icon: ReceiptText },
   { id: 'goals', name: 'Цели', icon: Target },
   { id: 'history', name: 'История', icon: History },
 ] as const
-type Tab = (typeof tabs)[number]['id']
+type Tab = (typeof tabs)[number]['id'] | 'notifications'
 
 function Workspace({ session, logout }: { session: Session; logout: () => void }) {
   const [tab, setTab] = useState<Tab>('home')
   const [month, setMonth] = useState(currentMonth)
   const [category, setCategory] = useState('')
+  const [operationsVisit, setOperationsVisit] = useState(0)
   const [stack, setStack] = useState<Panel[]>([])
   const [toast, setToast] = useState('')
   const notices = useResource<Page<NoticeSummary>>('/notifications?limit=1')
@@ -141,6 +82,7 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
   }
   function navigate(next: Tab, filter = '') {
     setCategory(filter)
+    if (next === 'operations') setOperationsVisit((visit) => visit + 1)
     setTab(next)
     close()
     window.scrollTo(0, 0)
@@ -183,8 +125,8 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
         return ['История операции', <Changes id={panel.id} />] as const
       case 'change':
         return ['Изменение категории', <ChangeDetail id={panel.id} />] as const
-      case 'notices':
-        return ['Уведомления', <Notices />] as const
+      case 'newTransaction':
+        return ['Новая операция', <NewTransaction />] as const
       case 'notice':
         return ['Уведомление', <NoticeDetail id={panel.id} />] as const
     }
@@ -223,8 +165,9 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
             <button
               className="icon bell"
               aria-label="Уведомления"
+              aria-current={tab === 'notifications' ? 'page' : undefined}
               onClick={() => {
-                open({ kind: 'notices' })
+                navigate('notifications')
                 if (latest) {
                   sessionStorage.setItem('budget.seen', latest)
                   setSeen(latest)
@@ -253,6 +196,7 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
                 goals: 'Цели накопления',
                 operations: 'Операции',
                 history: 'История изменений',
+                notifications: 'Центр уведомлений',
               }[tab]
             }
           </h1>
@@ -278,6 +222,15 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
               </button>
             </div>
           )}
+          {tab === 'operations' && (
+            <button
+              className="btn primary add-transaction"
+              onClick={() => open({ kind: 'newTransaction' })}
+            >
+              <Plus />
+              Добавить операцию
+            </button>
+          )}
           {tab === 'goals' && (
             <button className="btn primary" onClick={() => open({ kind: 'newGoal' })}>
               <Plus />
@@ -286,8 +239,9 @@ function Workspace({ session, logout }: { session: Session; logout: () => void }
           )}
         </div>
         {tab === 'home' && <Overview />}
-        {tab === 'operations' && <Transactions key={category} filter={category} />}
+        {tab === 'operations' && <Transactions key={operationsVisit} filter={category} />}
         {tab === 'goals' && <Goals />}
+        {tab === 'notifications' && <Notices />}
         {tab === 'history' && (
           <section className="card">
             <Changes />
@@ -381,7 +335,7 @@ function App() {
   return session ? (
     <Workspace session={session} logout={() => signOut(false)} />
   ) : (
-    <SignIn
+    <AuthScreen
       expired={expired}
       start={(value) => {
         saveSession(value)

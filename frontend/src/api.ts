@@ -36,7 +36,9 @@ type Command = { path: string; body: object; method?: 'PUT' | 'POST'; key?: stri
 
 async function request<T>(path: string, options?: Command, signal?: AbortSignal): Promise<T> {
   const isLogin = path === '/auth/login'
-  const session = isLogin ? null : readSession()
+  const isRegistration = path === '/auth/register'
+  const publicAuth = isLogin || isRegistration
+  const session = publicAuth ? null : readSession()
   const headers = new Headers()
   if (session) headers.set('Authorization', 'Bearer ' + session.token)
   if (options) headers.set('Content-Type', 'application/json')
@@ -62,9 +64,23 @@ async function request<T>(path: string, options?: Command, signal?: AbortSignal)
   }
   if (!response.ok) {
     if (response.status === 401) {
-      if (!isLogin && readSession()?.token === session?.token)
+      if (!publicAuth && readSession()?.token === session?.token) {
         window.dispatchEvent(new Event('sessionexpired'))
-      throw new ApiError(401, isLogin ? 'Неверная почта или пароль' : 'Войдите заново')
+      }
+      const message = isLogin
+        ? 'Неверная почта или пароль'
+        : isRegistration
+          ? 'Регистрация сейчас недоступна'
+          : 'Войдите заново'
+      throw new ApiError(401, message)
+    }
+    if (response.status === 429) {
+      const seconds = Number(response.headers.get('Retry-After'))
+      const message =
+        seconds > 0
+          ? 'Слишком много попыток. Повторите через ' + seconds + ' сек.'
+          : 'Слишком много попыток. Повторите чуть позже.'
+      throw new ApiError(429, message)
     }
     const messages: Record<number, string> = {
       400: 'Проверьте введённые данные',
@@ -86,20 +102,32 @@ async function request<T>(path: string, options?: Command, signal?: AbortSignal)
   return response.json()
 }
 
-export async function login(email: string, password: string): Promise<Session> {
-  const path = '/auth/login'
-  const data = await request<{ accessToken: string; expiresInSeconds: number }>(path, {
-    path,
-    body: { login: email, password },
-  })
+type AuthResponse = { accessToken: string; expiresInSeconds: number }
+
+function sessionFrom(data: AuthResponse, email: string): Session {
   return { token: data.accessToken, login: email, expires: Date.now() + data.expiresInSeconds * 1000 }
 }
+
+export async function login(email: string, password: string): Promise<Session> {
+  const path = '/auth/login'
+  const data = await request<AuthResponse>(path, { path, body: { login: email, password } })
+  return sessionFrom(data, email)
+}
+
+export async function register(email: string, password: string): Promise<Session> {
+  const path = '/auth/register'
+  const data = await request<AuthResponse>(path, { path, body: { email, password } })
+  return sessionFrom(data, email)
+}
+
 export function useResource<T>(path: string) {
   return useQuery({ queryKey: [path], queryFn: ({ signal }) => request<T>(path, undefined, signal) })
 }
 export function usePages<T>(path: string) {
-  return useInfiniteQuery({
-    queryKey: ['pages', path],
+  const client = useQueryClient()
+  const queryKey = ['pages', path]
+  const query = useInfiniteQuery({
+    queryKey,
     initialPageParam: '',
     queryFn: ({ pageParam, signal }) => {
       const query = new URLSearchParams({ limit: '20' })
@@ -108,15 +136,16 @@ export function usePages<T>(path: string) {
     },
     getNextPageParam: (page) => page.nextCursor,
   })
+  return { ...query, restart: () => client.resetQueries({ queryKey, exact: true }) }
 }
 
 // Keep the same key for a retry of the same form after an uncertain outcome.
-export function useSave(done: () => void) {
+export function useSave<T = unknown>(done: (saved: T) => void) {
   const client = useQueryClient()
   const attempt = useRef<{ data: string; key: string } | null>(null)
   return useMutation({
     mutationFn: async (command: Command) => {
-      if (command.method === 'PUT') return request(command.path, command)
+      if (command.method === 'PUT') return request<T>(command.path, command)
       const data = JSON.stringify(command)
       if (attempt.current?.data !== data)
         attempt.current = {
@@ -125,12 +154,12 @@ export function useSave(done: () => void) {
             byte.toString(16).padStart(2, '0'),
           ).join(''),
         }
-      return request(command.path, { ...command, key: attempt.current.key })
+      return request<T>(command.path, { ...command, key: attempt.current.key })
     },
-    onSuccess: () => {
+    onSuccess: (saved) => {
       attempt.current = null
       void client.invalidateQueries()
-      done()
+      done(saved)
     },
     onError: () => {
       void client.invalidateQueries()

@@ -4,10 +4,75 @@ info:
   version: "1.0.0"
   description: "Доступ к пользовательским данным и команды UC-01–UC-16. Успешные GET можно повторять. Команды создания бюджета, цели и пополнения повторяются с исходным ключом идемпотентности и тем же телом. После неопределённого исхода команды с версией перечитайте ресурс перед новым редактированием."
 servers:
+  - url: /
+    description: API через Swagger в Docker Compose
   - url: http://localhost:8080
     description: Backend
 security: [{"UserToken":[]}]
 paths:
+  "/v1/auth/register":
+    post:
+      operationId: "register"
+      summary: "Создать аккаунт"
+      description: "Создаёт учётную запись и начальные категории расходов. Возвращает данные сессии."
+      security: []
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email: { type: string, format: email, maxLength: 320 }
+                password:
+                  type: string
+                  format: password
+                  writeOnly: true
+                  minLength: 12
+                  description: "Минимум 12 символов, максимум 72 байта в UTF-8."
+      responses:
+        "201":
+          description: "Аккаунт создан"
+          content:
+            "application/json":
+              schema:
+                type: object
+                required: [accessToken, tokenType, expiresInSeconds]
+                properties:
+                  accessToken: { type: string }
+                  tokenType: { type: string, enum: [Bearer] }
+                  expiresInSeconds: { type: integer, minimum: 1 }
+        "400":
+          description: "Некорректная почта или пароль"
+          content:
+            "application/json":
+              schema: { "$ref": "#/components/schemas/Error" }
+        "409":
+          description: "Адрес почты уже зарегистрирован"
+          content:
+            "application/json":
+              schema: { "$ref": "#/components/schemas/Error" }
+        "429":
+          description: "Достигнут лимит попыток регистрации"
+          headers:
+            Retry-After:
+              description: "Задержка перед повторной попыткой в секундах."
+              schema: { type: integer, format: int64, minimum: 0 }
+          content:
+            "application/json":
+              schema: { "$ref": "#/components/schemas/Error" }
+        "500":
+          description: "Внутренняя ошибка"
+          content:
+            "application/json":
+              schema: { "$ref": "#/components/schemas/Error" }
+        "503":
+          description: "Сервис временно недоступен"
+          content:
+            "application/json":
+              schema: { "$ref": "#/components/schemas/Error" }
   "/v1/auth/login":
     post:
       operationId: "login"
@@ -402,6 +467,57 @@ paths:
               schema:
                 "$ref": "#/components/schemas/Error"
               example: {"code":"SERVICE_UNAVAILABLE","message":"Сервис временно недоступен"}
+    post:
+      operationId: "createManualTransaction"
+      summary: "Добавить ручной доход или расход"
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              type: object
+              additionalProperties: false
+              required: [type, amountMinor, date, description]
+              properties:
+                type: { type: string, enum: [EXPENSE, INCOME] }
+                amountMinor: { type: integer, minimum: 1, maximum: 9007199254740991 }
+                date: { type: string, format: date }
+                description: { type: string, minLength: 1, maxLength: 255 }
+                categoryId:
+                  type: [string, "null"]
+                  format: uuid
+                  description: "Опциональная категория расхода."
+      responses:
+        "201":
+          description: "Операция сохранена"
+          content:
+            "application/json":
+              schema: { "$ref": "#/components/schemas/Transaction" }
+        "400":
+          description: "Некорректный запрос"
+          content:
+            "application/json":
+              schema: { "$ref": "#/components/schemas/Error" }
+        "401":
+          description: "Пользователь не авторизован"
+          content:
+            "application/json":
+              schema: { "$ref": "#/components/schemas/Error" }
+        "409":
+          description: "Ключ повтора уже связан с другими данными"
+          content:
+            "application/json":
+              schema: { "$ref": "#/components/schemas/Error" }
+        "422":
+          description: "Недопустимая дата или категория"
+          content:
+            "application/json":
+              schema: { "$ref": "#/components/schemas/Error" }
   "/v1/transactions/{transactionId}":
     get:
       operationId: "getTransaction"

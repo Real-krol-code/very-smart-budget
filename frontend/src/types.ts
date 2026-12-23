@@ -20,44 +20,32 @@ export type Dashboard = {
   totalSpentMinor: number
   uncategorizedSpentMinor: number
   categories: Usage[]
-  topExpenses: {
-    id: string
-    occurredAt: string
-    amountMinor: number
-    merchant?: string
-    description: string
-    category: Category | null
-  }[]
+  topExpenses: Transaction[]
 }
-// The list and details endpoints return decimal amounts, unlike dashboard.topExpenses.
 export type Transaction = {
   id: string
   occurredAt: string
-  amount: number
+  amountMinor: number
   currency: string
-  type: 'EXPENSE' | 'INCOME' | 'TRANSFER'
-  merchantName: string | null
-  description: string | null
-  mcc: string | null
-  categoryId: string | null
-  categoryName: string | null
+  direction: 'DEBIT' | 'CREDIT'
+  merchant?: string
+  description: string
+  mcc?: string
+  category: Category | null
   version: number
-  classificationMethod: string
 }
 export type Goal = {
   id: string
   name: string
-  description: string | null
   currency: string
-  targetAmount: number
-  savedAmount: number
-  remainingAmount: number
-  progressPercent: number
-  targetDate: string
-  recommendedMonthlyContribution: number | null
-  status: string
-  achieved: boolean
-  overdue: boolean
+  targetMinor: number
+  savedMinor: number
+  remainingMinor: number
+  progressBasisPoints: number
+  deadline: string | null
+  remainingMonths: number
+  recommendedMonthlyMinor: number | null
+  status: 'ACTIVE' | 'ACHIEVED' | 'OVERDUE'
 }
 export type NoticeSummary = { id: string; type: string; text: string; createdAt: string }
 export type Notice = NoticeSummary & {
@@ -65,6 +53,7 @@ export type Notice = NoticeSummary & {
   category: Category
   spentMinor: number
   limitMinor: number
+  objectUrl: string | null
 }
 export type ChangeSummary = { id: string; type: string; changedAt: string }
 export type Change = ChangeSummary & {

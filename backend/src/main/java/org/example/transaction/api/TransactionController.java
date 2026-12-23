@@ -13,11 +13,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.ResponseStatus;
 
 import java.time.YearMonth;
 import java.time.format.DateTimeParseException;
@@ -28,12 +31,14 @@ import java.util.UUID;
 public class TransactionController {
 
     private final TransactionQueryService service;
+    private final ManualTransactionService manual;
     private final CategoryAssignmentService assignment;
     private final SpendingService spending;
 
     public TransactionController(TransactionQueryService service, CategoryAssignmentService assignment,
-                                 SpendingService spending) {
+                                 SpendingService spending, ManualTransactionService manual) {
         this.service = service;
+        this.manual = manual;
         this.assignment = assignment;
         this.spending = spending;
     }
@@ -55,6 +60,16 @@ public class TransactionController {
             }
         }
         return service.list(actor.userId(), period, cursor, limit);
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public Operation create(
+            @AuthenticationPrincipal Actor actor,
+            @RequestHeader(value = "Idempotency-Key", required = false) String key,
+            @Valid @RequestBody CreateTransactionRequest request
+    ) {
+        return Operation.from(manual.create(actor.userId(), key, request));
     }
 
     @GetMapping("/{transactionId}")
