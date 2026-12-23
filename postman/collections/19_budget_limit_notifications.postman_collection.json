@@ -1,0 +1,1202 @@
+{
+  "info": {
+    "_postman_id": "4f6a8c19-2b7d-5e3a-9c41-6b8d0e2f3a19",
+    "name": "19 — Уведомления при достижении лимитов бюджета",
+    "description": "Проверка формирования уведомлений BudgetLimitService при пересечении порогов 80% и 100%: расходы ниже порога, достижение 80%, достижение 100%, превышение 100%, повторное достижение того же порога, отсутствие дублей, пересчёт после смены категории и сохранение уведомления (доступно через GET /v1/notifications/{id}).\n\nДанные: месяц {{limitMonth}} (2030-03), бюджет 1000 RUB, по 500 RUB на QA Groceries и QA Transport (postman/sql/03_prepare_scenarios.sql). Коллекция создаёт шесть расходов через Same Bank и синхронизирует их, затем меняет категории через публичный API.\n\nПороговые значения: 39800/50000=79.6% (ниже 80), 40100/50000=80.2% (80), 50100/50000=100.2% (100), 55100/50000=110.2% (превышение без нового уведомления). Затем расходы переносятся в QA Transport до 39800 (79.6%), и повторное достижение 80% (45800) и 100% (75800) не создаёт дублей благодаря UNIQUE (user_id, category_id, period_month, threshold).\n\nВажно: сценарий изменяет только выделенный месяц 2030-03; перед прогоном выполните 03_prepare_scenarios.sql, иначе повторный запуск не изменит расходы (синхронизация вернёт unchanged).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Категории QA (по именам)",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/categories"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const groceries = d.find(c => c.name === 'QA Groceries');",
+              "const transport = d.find(c => c.name === 'QA Transport');",
+              "pm.test('QA categories are available', function () { pm.expect(groceries, 'QA Groceries').to.exist; pm.expect(transport, 'QA Transport').to.exist; });",
+              "pm.environment.set('limitGroceriesId', groceries.id);",
+              "pm.environment.set('limitTransportId', transport.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Same Bank: расход T1 398.00",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-limit-1\",\n  \"amount\": 398.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Limit Shop 1\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-limit-t1\",\n  \"occurredAt\": \"2030-03-01T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Same Bank: расход T2 3.00",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-limit-2\",\n  \"amount\": 3.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Limit Shop 2\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-limit-t2\",\n  \"occurredAt\": \"2030-03-02T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Same Bank: расход T3 100.00",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-limit-3\",\n  \"amount\": 100.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Limit Shop 3\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-limit-t3\",\n  \"occurredAt\": \"2030-03-03T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Same Bank: расход T4 50.00",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-limit-4\",\n  \"amount\": 50.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Limit Shop 4\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-limit-t4\",\n  \"occurredAt\": \"2030-03-04T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Same Bank: расход T5 60.00",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-limit-5\",\n  \"amount\": 60.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Limit Shop 5\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-limit-t5\",\n  \"occurredAt\": \"2030-03-05T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 — Same Bank: расход T6 300.00",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Service-Token",
+            "value": "{{sameBankToken}}"
+          }
+        ],
+        "url": "{{sameBankBaseUrl}}/test/clients/{{sameBankClientId}}/users/{{externalUserId}}/transactions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"id\": \"qa-limit-6\",\n  \"amount\": 300.00,\n  \"currency\": \"RUB\",\n  \"type\": \"EXPENSE\",\n  \"merchantName\": \"QA Limit Shop 6\",\n  \"mcc\": \"5411\",\n  \"description\": \"qa-limit-t6\",\n  \"occurredAt\": \"2030-03-06T10:00:00Z\",\n  \"status\": \"POSTED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 — Синхронизировать расходы 2030-03",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/sync/bank-connections/{{connectionId}}?month={{limitMonth}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Six expenses imported without classification side effects', function () {",
+              "  pm.expect(d.status).to.eql('COMPLETE');",
+              "  pm.expect(d.added).to.eql(6);",
+              "  pm.expect(d.rejected).to.eql(0);",
+              "  pm.expect(d.unprocessed).to.eql(0);",
+              "  pm.expect(d.classificationFailed).to.eql(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 — Найти шесть расходов и сохранить версии",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions?month={{limitMonth}}&limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Six prepared expenses are present and uncategorized', function () {",
+              "  for (let i = 1; i <= 6; i++) {",
+              "    const t = d.items.find(x => x.description === 'qa-limit-t' + i);",
+              "    pm.expect(t, 'qa-limit-t' + i).to.exist;",
+              "    pm.expect(t.category).to.eql(null);",
+              "    pm.expect(t.version).to.eql(1);",
+              "    pm.environment.set('limitTx' + i + 'Id', t.id);",
+              "    pm.environment.set('limitTx' + i + 'Version', String(t.version));",
+              "  }",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 — Базовое число уведомлений",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Fixture notifications are present before scenario', function () { pm.expect(d.items.length).to.be.at.least(4); });",
+              "pm.environment.set('limitNotifBaseline', String(d.items.length));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 — T1: расходы ниже 80% (39800/50000)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{limitTx1Id}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{limitGroceriesId}}\",\n  \"version\": {{limitTx1Version}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const item = d.affectedCategories.find(c => c.categoryId === pm.environment.get('limitGroceriesId'));",
+              "pm.test('Groceries spend is 39800 minor (79.6%)', function () { pm.expect(Number(item.spentMinor)).to.eql(39800); });",
+              "pm.environment.set('limitTx1Version', String(d.transaction.version));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 — Уведомлений нет после 79.6%",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('No notification below 80%', function () { pm.expect(d.items.length).to.eql(Number(pm.environment.get('limitNotifBaseline'))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 — T2: достижение 80% (40100/50000)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{limitTx2Id}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{limitGroceriesId}}\",\n  \"version\": {{limitTx2Version}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const item = d.affectedCategories.find(c => c.categoryId === pm.environment.get('limitGroceriesId'));",
+              "pm.test('Groceries spend is 40100 minor (80.2%)', function () { pm.expect(Number(item.spentMinor)).to.eql(40100); });",
+              "pm.environment.set('limitTx2Version', String(d.transaction.version));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 — Появилось уведомление 80%",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Exactly one notification added', function () { pm.expect(d.items.length).to.eql(Number(pm.environment.get('limitNotifBaseline')) + 1); });",
+              "pm.test('Newest notification is LIMIT_80', function () { pm.expect(d.items[0].type).to.eql('LIMIT_80'); });",
+              "pm.environment.set('limitNotif80Id', d.items[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 — Уведомление 80% сохранено с верными значениями",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications/{{limitNotif80Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Threshold 80 notification snapshot', function () {",
+              "  pm.expect(d.type).to.eql('LIMIT_80');",
+              "  pm.expect(d.month).to.eql(pm.environment.get('limitMonth'));",
+              "  pm.expect(d.category.id).to.eql(pm.environment.get('limitGroceriesId'));",
+              "  pm.expect(d.category.name).to.eql('QA Groceries');",
+              "  pm.expect(Number(d.spentMinor)).to.eql(40100);",
+              "  pm.expect(Number(d.limitMinor)).to.eql(50000);",
+              "  pm.expect(d.currency).to.eql('RUB');",
+              "  pm.expect(d.text).to.contain('80%');",
+              "});",
+              "pm.test('Budget URL is resolved', function () { pm.expect(d.objectUrl).to.match(/^\\/v1\\/budgets\\/[0-9a-f-]{36}$/); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 — T3: достижение 100% (50100/50000)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{limitTx3Id}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{limitGroceriesId}}\",\n  \"version\": {{limitTx3Version}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const item = d.affectedCategories.find(c => c.categoryId === pm.environment.get('limitGroceriesId'));",
+              "pm.test('Groceries spend is 50100 minor (100.2%)', function () { pm.expect(Number(item.spentMinor)).to.eql(50100); });",
+              "pm.environment.set('limitTx3Version', String(d.transaction.version));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 — Появилось уведомление 100%",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Second notification added exactly once', function () { pm.expect(d.items.length).to.eql(Number(pm.environment.get('limitNotifBaseline')) + 2); });",
+              "pm.test('Newest notification is LIMIT_100', function () { pm.expect(d.items[0].type).to.eql('LIMIT_100'); });",
+              "pm.environment.set('limitNotif100Id', d.items[0].id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 — Уведомление 100% сохранено с верными значениями",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications/{{limitNotif100Id}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Threshold 100 notification snapshot', function () {",
+              "  pm.expect(d.type).to.eql('LIMIT_100');",
+              "  pm.expect(d.month).to.eql(pm.environment.get('limitMonth'));",
+              "  pm.expect(d.category.id).to.eql(pm.environment.get('limitGroceriesId'));",
+              "  pm.expect(Number(d.spentMinor)).to.eql(50100);",
+              "  pm.expect(Number(d.limitMinor)).to.eql(50000);",
+              "  pm.expect(d.text).to.contain('100%');",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 — T4: превышение 100% не создаёт новое уведомление",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{limitTx4Id}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{limitGroceriesId}}\",\n  \"version\": {{limitTx4Version}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const item = d.affectedCategories.find(c => c.categoryId === pm.environment.get('limitGroceriesId'));",
+              "pm.test('Groceries spend is 55100 minor (110.2%)', function () { pm.expect(Number(item.spentMinor)).to.eql(55100); });",
+              "pm.environment.set('limitTx4Version', String(d.transaction.version));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 — Дублей после превышения 100% нет",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Still exactly two notifications for the scenario', function () { pm.expect(d.items.length).to.eql(Number(pm.environment.get('limitNotifBaseline')) + 2); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21 — Перенос T3 в QA Transport",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{limitTx3Id}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{limitTransportId}}\",\n  \"version\": {{limitTx3Version}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Groceries dropped to 45100, Transport is 10000', function () {",
+              "  const g = d.affectedCategories.find(c => c.categoryId === pm.environment.get('limitGroceriesId'));",
+              "  const t = d.affectedCategories.find(c => c.categoryId === pm.environment.get('limitTransportId'));",
+              "  pm.expect(Number(g.spentMinor)).to.eql(45100);",
+              "  pm.expect(Number(t.spentMinor)).to.eql(10000);",
+              "});",
+              "pm.environment.set('limitTx3Version', String(d.transaction.version));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "22 — Перенос T4 в QA Transport",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{limitTx4Id}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{limitTransportId}}\",\n  \"version\": {{limitTx4Version}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Groceries dropped to 40100; Transport stays below 80%', function () {",
+              "  const g = d.affectedCategories.find(c => c.categoryId === pm.environment.get('limitGroceriesId'));",
+              "  const t = d.affectedCategories.find(c => c.categoryId === pm.environment.get('limitTransportId'));",
+              "  pm.expect(Number(g.spentMinor)).to.eql(40100);",
+              "  pm.expect(Number(t.spentMinor)).to.eql(15000);",
+              "});",
+              "pm.environment.set('limitTx4Version', String(d.transaction.version));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "23 — Перенос T2 в QA Transport (ниже 80%)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{limitTx2Id}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{limitTransportId}}\",\n  \"version\": {{limitTx2Version}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Groceries back below 80%: 39800', function () {",
+              "  const g = d.affectedCategories.find(c => c.categoryId === pm.environment.get('limitGroceriesId'));",
+              "  const t = d.affectedCategories.find(c => c.categoryId === pm.environment.get('limitTransportId'));",
+              "  pm.expect(Number(g.spentMinor)).to.eql(39800);",
+              "  pm.expect(Number(t.spentMinor)).to.eql(15300);",
+              "});",
+              "pm.environment.set('limitTx2Version', String(d.transaction.version));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "24 — Смена категорий не создала уведомлений",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Un-crossing thresholds does not create notifications', function () { pm.expect(d.items.length).to.eql(Number(pm.environment.get('limitNotifBaseline')) + 2); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "25 — Дашборд после смены категорий",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/dashboard?month={{limitMonth}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Dashboard totals follow category changes', function () {",
+              "  const g = d.categories.find(c => c.categoryId === pm.environment.get('limitGroceriesId'));",
+              "  const t = d.categories.find(c => c.categoryId === pm.environment.get('limitTransportId'));",
+              "  pm.expect(Number(g.spentMinor)).to.eql(39800);",
+              "  pm.expect(Number(t.spentMinor)).to.eql(15300);",
+              "  pm.expect(Number(d.totalSpentMinor)).to.eql(91100);",
+              "  pm.expect(Number(d.uncategorizedSpentMinor)).to.eql(36000);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "26 — T5: повторное достижение 80% (45800/50000)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{limitTx5Id}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{limitGroceriesId}}\",\n  \"version\": {{limitTx5Version}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const g = d.affectedCategories.find(c => c.categoryId === pm.environment.get('limitGroceriesId'));",
+              "pm.test('Groceries spend is 45800 minor (91.6%)', function () { pm.expect(Number(g.spentMinor)).to.eql(45800); });",
+              "pm.environment.set('limitTx5Version', String(d.transaction.version));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "27 — Повторное 80% не создало дубль",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('No duplicate LIMIT_80 for same category/month', function () {",
+              "  const mine = d.items.filter(n => n.id === pm.environment.get('limitNotif80Id'));",
+              "  pm.expect(mine.length).to.eql(1);",
+              "  pm.expect(d.items.length).to.eql(Number(pm.environment.get('limitNotifBaseline')) + 2);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "28 — T6: повторное достижение 100% (75800/50000)",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/transactions/{{limitTx6Id}}/category",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"categoryId\": \"{{limitGroceriesId}}\",\n  \"version\": {{limitTx6Version}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "const g = d.affectedCategories.find(c => c.categoryId === pm.environment.get('limitGroceriesId'));",
+              "pm.test('Groceries spend is 75800 minor (151.6%)', function () { pm.expect(Number(g.spentMinor)).to.eql(75800); });",
+              "pm.environment.set('limitTx6Version', String(d.transaction.version));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "29 — Повторное 100% не создало дубль",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/notifications?limit=100"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Only two scenario notifications, no duplicates', function () {",
+              "  pm.expect(d.items.length).to.eql(Number(pm.environment.get('limitNotifBaseline')) + 2);",
+              "  const ids = d.items.map(n => n.id);",
+              "  pm.expect(new Set(ids).size).to.eql(ids.length);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "30 — Финальный дашборд и инварианты",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/dashboard?month={{limitMonth}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('Final dashboard values are deterministic', function () {",
+              "  const g = d.categories.find(c => c.categoryId === pm.environment.get('limitGroceriesId'));",
+              "  const t = d.categories.find(c => c.categoryId === pm.environment.get('limitTransportId'));",
+              "  pm.expect(Number(g.spentMinor)).to.eql(75800);",
+              "  pm.expect(Number(t.spentMinor)).to.eql(15300);",
+              "  pm.expect(Number(d.totalSpentMinor)).to.eql(91100);",
+              "  pm.expect(Number(d.uncategorizedSpentMinor)).to.eql(0);",
+              "  pm.expect(Number(g.limitMinor)).to.eql(50000);",
+              "  pm.expect(Number(g.usedBasisPoints)).to.eql(15160);",
+              "});",
+              "pm.test('Totals invariant', function () {",
+              "  const categorized = d.categories.reduce((s, c) => s + Number(c.spentMinor), 0);",
+              "  pm.expect(Number(d.totalSpentMinor)).to.eql(categorized + Number(d.uncategorizedSpentMinor));",
+              "});"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sameBankBaseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}

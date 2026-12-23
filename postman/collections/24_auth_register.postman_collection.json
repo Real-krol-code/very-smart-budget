@@ -1,0 +1,496 @@
+{
+  "info": {
+    "_postman_id": "7a4d7b0e-3d2c-4d86-9f3c-5b4b6c8e2f41",
+    "name": "24 — POST /v1/auth/register",
+    "description": "Регистрация: нормализация email, BCrypt-невидимый пароль, стартовые категории, JWT, повторная регистрация и rate limiting.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Успешная регистрация",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const suffix = pm.variables.replaceIn('{{$guid}}');",
+              "const email = 'qa-reg-' + suffix + '@example.com';",
+              "const second = 'qa-reg2-' + suffix + '@example.com';",
+              "const third = 'qa-reg3-' + suffix + '@example.com';",
+              "pm.collectionVariables.set('registrationEmail', email);",
+              "pm.collectionVariables.set('registrationEmailUpper', email.toUpperCase());",
+              "pm.collectionVariables.set('registrationEmailUpperSpaced', '  ' + email.toUpperCase() + '  ');",
+              "pm.collectionVariables.set('registrationEmailSecond', second);",
+              "pm.collectionVariables.set('registrationEmailSecondLower', second.toLowerCase());",
+              "pm.collectionVariables.set('registrationEmailSecondUpper', second.toUpperCase());",
+              "pm.collectionVariables.set('registrationEmailSecondUpperSpaced', '  ' + second.toUpperCase() + '  ');",
+              "pm.collectionVariables.set('registrationEmailThird', third);",
+              "pm.collectionVariables.set('registrationPassword', 'RegistrationPass123!');",
+              "pm.collectionVariables.set('registrationPasswordOther', 'AnotherPass123!');",
+              "pm.collectionVariables.set('registrationToken', '');",
+              "pm.collectionVariables.set('registrationUserId', '');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "const d=pm.response.json();",
+              "const raw=pm.response.text();",
+              "pm.test('JWT response', function(){ pm.expect(d.accessToken).to.be.a('string').and.not.empty; pm.expect(d.tokenType).to.eql('Bearer'); pm.expect(d.expiresInSeconds).to.be.above(0); });",
+              "pm.test('No-store cache policy', function(){ pm.expect(pm.response.headers.get('Cache-Control') || '').to.include('no-store'); });",
+              "pm.test('Password and hash are not exposed', function(){ pm.expect(raw).to.not.include(pm.collectionVariables.get('registrationPassword')); pm.expect(d).to.not.have.property('password'); pm.expect(d).to.not.have.property('passwordHash'); });",
+              "if(d.accessToken) pm.collectionVariables.set('registrationToken', d.accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{registrationEmailUpperSpaced}}\",\n  \"password\": \"{{registrationPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "02 — Повторная регистрация с тем же email",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{registrationEmail}}\",\n  \"password\": \"{{registrationPasswordOther}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', function () { pm.response.to.have.status(409); });",
+              "const d=pm.response.json();",
+              "pm.test('EMAIL_ALREADY_EXISTS response', function(){ pm.expect(d.code).to.eql('EMAIL_ALREADY_EXISTS'); pm.expect(d).to.not.have.property('accessToken'); });",
+              "pm.test('Password is not echoed', function(){ pm.expect(pm.response.text()).to.not.include(pm.collectionVariables.get('registrationPasswordOther')); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Некорректный email",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"not-an-email\",\n  \"password\": \"{{registrationPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+              "pm.test('INVALID_REQUEST', function(){ const d=pm.response.json(); pm.expect(d.code).to.eql('INVALID_REQUEST'); pm.expect(d.details.some(function(x){ return x.field === 'email'; })).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Пустой пароль",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{registrationEmailThird}}\",\n  \"password\": \"\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+              "pm.test('INVALID_REQUEST', function(){ const d=pm.response.json(); pm.expect(d.code).to.eql('INVALID_REQUEST'); pm.expect(d.details.some(function(x){ return x.field === 'password'; })).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Слишком короткий пароль",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{registrationEmailThird}}\",\n  \"password\": \"short\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+              "pm.test('INVALID_PASSWORD_LENGTH', function(){ const d=pm.response.json(); pm.expect(d.code).to.eql('INVALID_REQUEST'); pm.expect(d.details.some(function(x){ return x.field === 'password' && x.reason === 'INVALID_PASSWORD_LENGTH'; })).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Попытка назначить себе роль",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{registrationEmailThird}}\",\n  \"password\": \"{{registrationPassword}}\",\n  \"role\": \"ADMIN\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+              "pm.test('Privilege field rejected', function(){ const d=pm.response.json(); pm.expect(d.code).to.eql('INVALID_REQUEST'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 — Регистрация с нормализуемым email",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{registrationEmailSecondUpperSpaced}}\",\n  \"password\": \"{{registrationPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "const d=pm.response.json();",
+              "pm.test('JWT returned', function(){ pm.expect(d.accessToken).to.be.a('string').and.not.empty; pm.expect(d.tokenType).to.eql('Bearer'); });",
+              "pm.test('Password is not echoed', function(){ pm.expect(pm.response.text()).to.not.include(pm.collectionVariables.get('registrationPassword')); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 — Вход с нормализованным email",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"login\": \"{{registrationEmailSecondLower}}\",\n  \"password\": \"{{registrationPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d=pm.response.json();",
+              "pm.test('JWT returned', function(){ pm.expect(d.accessToken).to.be.a('string').and.not.empty; });",
+              "if(d.accessToken) pm.collectionVariables.set('registrationToken', d.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 — Полученный JWT открывает /v1/auth/me",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{registrationToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/auth/me"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d=pm.response.json();",
+              "pm.test('Authenticated user returned', function(){ pm.expect(d.userId).to.be.a('string').and.not.empty; });",
+              "if(d.userId) pm.collectionVariables.set('registrationUserId', d.userId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 — Защищённые стартовые категории доступны",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{registrationToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/categories"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d=pm.response.json();",
+              "pm.test('Starter categories created exactly once', function(){ pm.expect(Array.isArray(d)).to.eql(true); pm.expect(d.length).to.eql(6); pm.expect(d.some(function(x){ return x.name === 'Продукты'; })).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 — Повторная регистрация в другом регистре",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{registrationEmailSecondUpper}}\",\n  \"password\": \"{{registrationPasswordOther}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', function () { pm.response.to.have.status(409); });",
+              "pm.test('Case-insensitive duplicate rejected', function(){ const d=pm.response.json(); pm.expect(d.code).to.eql('EMAIL_ALREADY_EXISTS'); pm.expect(d).to.not.have.property('accessToken'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 — Лимит регистрации: шестая попытка возвращает 429",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Forwarded-For",
+            "value": "203.0.113.250"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/auth/register",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{registrationEmailThird}}\",\n  \"password\": \"{{registrationPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 429', function () { pm.response.to.have.status(429); });",
+              "pm.test('Rate limit error and Retry-After', function(){ const d=pm.response.json(); pm.expect(d.code).to.eql('RATE_LIMITED'); pm.expect(Number(pm.response.headers.get('Retry-After'))).to.be.above(0); });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    }
+  ]
+}

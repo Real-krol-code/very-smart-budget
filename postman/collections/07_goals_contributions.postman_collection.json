@@ -1,0 +1,775 @@
+{
+  "info": {
+    "_postman_id": "e9e865fb-0874-56fa-bcf2-0ac39eccbb42",
+    "name": "07 — POST /v1/goals/{goalId}/contributions",
+    "description": "Текущий контракт пополнения: {amountMinor}, Idempotency-Key обязателен, ответ {contributionId,amountMinor,createdAt,goal}. Повтор ключа возвращает 201; неактивная цель и превышение остатка — 422, конфликт тела ключа — 409.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "01 — Малое пополнение",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{contributionKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountMinor\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('contributionKey', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
+              "const d=pm.response.json();",
+              "pm.test('ContributionResult DTO',function(){pm.expect(d.contributionId).to.be.a('string');pm.expect(d.amountMinor).to.eql(1);pm.expect(Date.parse(d.createdAt)).to.be.a('number');pm.expect(d.goal.id).to.eql(pm.environment.get('goalId'));pm.expect(d.goal.savedMinor).to.eql(1);pm.expect(d.goal.remainingMinor).to.eql(99999);pm.expect(d.goal.progressBasisPoints).to.eql(0);});",
+              "pm.environment.set('contributionId',d.contributionId);",
+              "pm.environment.set('remainingAmount',String(d.goal.remainingMinor));",
+              "pm.environment.set('overRemainingAmount',String(Number(d.goal.remainingMinor)+1));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 — Повтор с тем же Idempotency-Key",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{contributionKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountMinor\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201 on replay',function(){pm.response.to.have.status(201);});",
+              "const d=pm.response.json();",
+              "pm.test('Replay returns the same contribution',function(){pm.expect(d.contributionId).to.eql(pm.environment.get('contributionId'));pm.expect(d.goal.savedMinor).to.eql(1);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Некорректная сумма",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountMinor\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+              "pm.test('Schema points to amountMinor', function () { const d=pm.response.json(); pm.expect(d.code).to.eql('INVALID_REQUEST'); pm.expect(d.details.some(x=>x.field==='amountMinor')).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 — Пополнение больше остатка",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountMinor\": {{overRemainingAmount}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 422', function () { pm.response.to.have.status(422); });",
+              "const d=pm.response.json();",
+              "pm.test('Oversized contribution is rejected with reason', function () { pm.expect(d.code).to.eql('VALIDATION_FAILED'); pm.expect(d.details.some(x=>x.reason==='AMOUNT_EXCEEDS_REMAINING')).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Довести цель до выполнения",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountMinor\": {{remainingAmount}}\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201',function(){pm.response.to.have.status(201);});",
+              "const d=pm.response.json();",
+              "pm.test('Goal is ACHIEVED at target',function(){pm.expect(d.goal.status).to.eql('ACHIEVED');pm.expect(d.goal.savedMinor).to.eql(d.goal.targetMinor);pm.expect(d.goal.remainingMinor).to.eql(0);pm.expect(d.goal.progressBasisPoints).to.eql(10000);pm.expect(d.goal.recommendedMonthlyMinor).to.eql(0);});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Пополнение завершённой цели",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{goalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountMinor\": 1\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 422', function () { pm.response.to.have.status(422); });",
+              "pm.test('GOAL_NOT_ACTIVE', function () { const d=pm.response.json(); pm.expect(d.code).to.eql('VALIDATION_FAILED'); pm.expect(d.details.some(x=>x.reason==='GOAL_NOT_ACTIVE')).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 — Отдельная цель для последовательных взносов",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{seqGoalCreateKey}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"QA последовательные взносы\",\n  \"targetMinor\": 1000,\n  \"deadline\": \"2030-12-31\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('seqGoalCreateKey', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "const d = pm.response.json();",
+              "pm.test('New active goal starts at zero progress', function () { pm.expect(d.status).to.eql('ACTIVE'); pm.expect(d.targetMinor).to.eql(1000); pm.expect(d.savedMinor).to.eql(0); pm.expect(d.remainingMinor).to.eql(1000); pm.expect(d.progressBasisPoints).to.eql(0); });",
+              "pm.environment.set('seqGoalId', d.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 — Первый взнос 100 из 1000",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{seqKey1}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{seqGoalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountMinor\": 100\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.set('seqKey1', pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "const d = pm.response.json();",
+              "pm.test('Progress recalculated after first contribution', function () { pm.expect(d.goal.savedMinor).to.eql(100); pm.expect(d.goal.remainingMinor).to.eql(900); pm.expect(d.goal.progressBasisPoints).to.eql(1000); pm.expect(d.amountMinor).to.eql(100); pm.expect(d.contributionId).to.be.a('string'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 — Второй взнос 200 (накоплено 300)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{seqGoalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountMinor\": 200\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "const d = pm.response.json();",
+              "pm.test('Cumulative progress after second contribution', function () { pm.expect(d.goal.savedMinor).to.eql(300); pm.expect(d.goal.remainingMinor).to.eql(700); pm.expect(d.goal.progressBasisPoints).to.eql(3000); pm.expect(d.amountMinor).to.eql(200); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 — Третий взнос 300 (накоплено 600)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{seqGoalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountMinor\": 300\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "const d = pm.response.json();",
+              "pm.test('Cumulative progress after third contribution', function () { pm.expect(d.goal.savedMinor).to.eql(600); pm.expect(d.goal.remainingMinor).to.eql(400); pm.expect(d.goal.progressBasisPoints).to.eql(6000); pm.expect(d.amountMinor).to.eql(300); pm.expect(d.goal.status).to.eql('ACTIVE'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 — Повтор Idempotency-Key с другим телом",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{seqKey1}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{seqGoalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountMinor\": 101\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 409', function () { pm.response.to.have.status(409); });",
+              "pm.test('CONFLICT', function () { pm.expect(pm.response.json().code).to.eql('CONFLICT'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 — Нулевая сумма на активной цели",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{seqGoalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountMinor\": 0\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+              "const d = pm.response.json();",
+              "pm.test('Validation error points to amountMinor', function () { pm.expect(d.code).to.eql('INVALID_REQUEST'); pm.expect(d.details.some(e => e.field === 'amountMinor')).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 — Отрицательная сумма",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{seqGoalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountMinor\": -100\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });",
+              "pm.test('Negative amount rejected with amountMinor error', function () { const d=pm.response.json(); pm.expect(d.details.some(e => e.field === 'amountMinor')).to.eql(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 — Логин второго пользователя",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "X-Forwarded-For",
+            "value": "qa-{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/auth/login",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"login\": \"{{otherUserLogin}}\",\n  \"password\": \"{{password}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "pm.environment.set('otherUserToken', pm.response.json().accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 — Пополнение чужой цели запрещено",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{otherUserToken}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{$guid}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{seqGoalId}}/contributions",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountMinor\": 10\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404 for another user', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 — Чужой запрос не изменил цель",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/v1/goals/{{seqGoalId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const d = pm.response.json();",
+              "pm.test('No side effects after rejected contributions', function () { pm.expect(d.savedMinor).to.eql(600); pm.expect(d.remainingMinor).to.eql(400); pm.expect(d.progressBasisPoints).to.eql(6000); pm.expect(d.status).to.eql('ACTIVE'); });"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "sameBankBaseUrl",
+      "value": "http://localhost:8081"
+    }
+  ]
+}

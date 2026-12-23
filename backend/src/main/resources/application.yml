@@ -1,0 +1,70 @@
+server:
+  port: ${SERVER_PORT:8080}
+
+spring:
+  application:
+    name: very-smart-budget
+
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+      accept-float-as-int: false
+    mapper:
+      allow-coercion-of-scalars: false
+
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:${DB_URL:jdbc:postgresql://localhost:5432/smart_budget}}
+    username: ${SPRING_DATASOURCE_USERNAME:${DB_USERNAME:smart_budget}}
+    password: ${SPRING_DATASOURCE_PASSWORD:${DB_PASSWORD:local_dev_password}}
+    hikari:
+      maximum-pool-size: 10
+      connection-timeout: 5000
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+
+app:
+  rate-limit:
+    # Login attempts per (client address + normalized login).
+    max-attempts: ${APP_RATE_LIMIT_MAX_ATTEMPTS:5}
+    # All login requests per client address (protects BCrypt from floods).
+    ip-max-attempts: ${APP_RATE_LIMIT_IP_MAX_ATTEMPTS:60}
+    # Registration requests per client address.
+    registration-max-attempts: ${APP_RATE_LIMIT_REGISTRATION_MAX_ATTEMPTS:5}
+    window-seconds: ${APP_RATE_LIMIT_WINDOW_SECONDS:60}
+    # Comma-separated CIDRs of reverse proxies whose X-Forwarded-For is trusted.
+    # Empty by default: forwarding headers from direct clients are ignored.
+    trusted-proxies: ${APP_RATE_LIMIT_TRUSTED_PROXIES:}
+
+  jwt:
+    secret-base64: ${JWT_SECRET_BASE64}
+    issuer: ${JWT_ISSUER:very-smart-budget}
+    expiration-seconds: ${JWT_EXPIRATION_SECONDS:900}
+
+  bootstrap:
+    enabled: ${APP_BOOTSTRAP_ENABLED:false}
+    user:
+      email: ${APP_BOOTSTRAP_USER_EMAIL:}
+      password: ${APP_BOOTSTRAP_USER_PASSWORD:}
+
+  push:
+    enabled: ${APP_PUSH_ENABLED:false}
+    base-url: ${APP_PUSH_BASE_URL:http://localhost:8082}
+    token: ${APP_PUSH_TOKEN:dev-notification-token}
+    poll-ms: ${APP_PUSH_POLL_MS:1000}
+
+same-bank:
+  base-url: ${SAME_BANK_BASE_URL:http://localhost:8081}
+  service-token: ${SAME_BANK_SERVICE_TOKEN:dev-same-bank-token}
+  page-size: ${SAME_BANK_PAGE_SIZE:50}
+  client-id: ${SAME_BANK_CLIENT_ID:finance-backend}
+
+sync:
+  cron: "${SYNC_CRON:0 0 * * * *}"

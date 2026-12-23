@@ -1,0 +1,18 @@
+server:
+  port: 8081
+  error:
+    include-message: always
+spring:
+  application:
+    name: same-bank
+same-bank:
+  clients:
+    finance-backend:
+      token: ${SAME_BANK_SERVICE_TOKEN:dev-same-bank-token}
+    demo-client:
+      token: ${SAME_BANK_DEMO_TOKEN:demo-client-token}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

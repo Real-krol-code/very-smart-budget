@@ -1,0 +1,95 @@
+name: very-smart-budget-performance
+
+# Dedicated load-testing stack: PostgreSQL 16 + backend only.
+#
+# Why a separate file:
+#   - the dev docker-compose.yml uses fixed container_name values and cannot run
+#     next to the normal dev stack;
+#   - this file sets no container_name, so Compose prefixes resources with the
+#     separate project name and both stacks can run simultaneously;
+#   - same-bank, same-notification and swagger are intentionally absent;
+#     push-worker and the sync scheduler are disabled on the backend;
+#   - only loopback host ports are published.
+#
+# Required variables (export in the shell or put in a local, untracked env file):
+#   PERF_DB_PASSWORD          PostgreSQL password for the dedicated test DB
+#   PERF_JWT_SECRET           base64 of at least 32 random bytes
+#   PERF_BOOTSTRAP_EMAIL      read-only test user email (local profile only)
+#   PERF_BOOTSTRAP_PASSWORD   password, 12..72 bytes
+#
+# Optional: PERF_DB_NAME (smart_budget_perf), PERF_DB_USER (perf_user),
+#           PERF_DB_PORT (55432), PERF_BACKEND_PORT (18080).
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${PERF_DB_NAME:-smart_budget_perf}
+      POSTGRES_USER: ${PERF_DB_USER:-perf_user}
+      POSTGRES_PASSWORD: ${PERF_DB_PASSWORD:?set PERF_DB_PASSWORD}
+      POSTGRES_HOST_AUTH_METHOD: scram-sha-256
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${PERF_DB_PORT:-55432}:5432"
+    volumes:
+      - perf_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+      start_period: 5s
+    networks:
+      - perf-net
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    environment:
+      SERVER_PORT: 8080
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${PERF_DB_NAME:-smart_budget_perf}
+      SPRING_DATASOURCE_USERNAME: ${PERF_DB_USER:-perf_user}
+      SPRING_DATASOURCE_PASSWORD: ${PERF_DB_PASSWORD:?set PERF_DB_PASSWORD}
+      SPRING_PROFILES_ACTIVE: local
+      APP_BOOTSTRAP_ENABLED: "true"
+      APP_BOOTSTRAP_USER_EMAIL: ${PERF_BOOTSTRAP_EMAIL:?set PERF_BOOTSTRAP_EMAIL}
+      APP_BOOTSTRAP_USER_PASSWORD: ${PERF_BOOTSTRAP_PASSWORD:?set PERF_BOOTSTRAP_PASSWORD}
+      JWT_SECRET_BASE64: ${PERF_JWT_SECRET:?set PERF_JWT_SECRET}
+      JWT_ISSUER: very-smart-budget
+      JWT_EXPIRATION_SECONDS: "900"
+      # No external services during performance tests.
+      APP_PUSH_ENABLED: "false"
+      APP_PUSH_BASE_URL: http://127.0.0.1:1
+      APP_PUSH_TOKEN: perf-disabled
+      # Load generators originate from one host address. Rate limiting is a
+      # production protection; the isolated performance stack raises the
+      # thresholds explicitly instead of relying on a spoofable
+      # X-Forwarded-For header.
+      APP_RATE_LIMIT_MAX_ATTEMPTS: "100000"
+      APP_RATE_LIMIT_IP_MAX_ATTEMPTS: "100000"
+      APP_RATE_LIMIT_REGISTRATION_MAX_ATTEMPTS: "100000"
+      SAME_BANK_BASE_URL: http://127.0.0.1:1
+      SAME_BANK_SERVICE_TOKEN: perf-disabled
+      SYNC_CRON: "0 0 0 1 1 *"
+      TZ: UTC
+    ports:
+      - "127.0.0.1:${PERF_BACKEND_PORT:-18080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/actuator/health >/dev/null || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+    networks:
+      - perf-net
+
+volumes:
+  perf_postgres_data:
+
+networks:
+  perf-net:
+    driver: bridge
