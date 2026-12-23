@@ -49,7 +49,7 @@ class TransactionControllerTest {
         service = mock(TransactionQueryService.class);
         assignment = mock(CategoryAssignmentService.class);
         spending = mock(SpendingService.class);
-        controller = new TransactionController(service, assignment, spending);
+        controller = new TransactionController(service, assignment, spending, mock(ManualTransactionService.class));
         userId = UUID.randomUUID();
         transactionId = UUID.randomUUID();
     }

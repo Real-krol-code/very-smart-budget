@@ -57,7 +57,8 @@ test('Уведомления, фильтр, история, цели, выход
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const dialog = page.getByRole('dialog')
   await button('Уведомления').click()
-  await dialog
+  await expect(page.getByRole('heading', { name: 'Центр уведомлений' })).toBeVisible()
+  await page
     .getByText(/80% лимита/)
     .first()
     .click()

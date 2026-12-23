@@ -33,6 +33,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneOffset;
 import java.util.Base64;
@@ -205,6 +206,64 @@ class BudgetFlowIntegrationTest {
     private static String categoryIdOf(JsonNode tx) {
         JsonNode c = tx.get("category");
         return c == null || c.isNull() ? null : c.get("id").asString();
+    }
+
+    @Test
+    @DisplayName("Ручные операции видны в списке, расход учитывается в лимите ровно один раз")
+    void manualOperationsAffectBudgetAndAreIsolated() throws Exception {
+        budget();
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        String expense = """
+                {"type":"EXPENSE","date":"%s","amountMinor":8000,"description":"Lunch","categoryId":"%s"}
+                """.formatted(today, food);
+        String key = UUID.randomUUID().toString();
+        var saved = request(user, "POST", "/transactions", expense, 201, key);
+        String id = saved.get("id").asString();
+        assertEquals("DEBIT", saved.get("direction").asString());
+        assertEquals(8000, saved.get("amountMinor").asInt());
+        assertEquals("MANUAL", jdbc.sql("SELECT transaction_source FROM transactions WHERE id = ?")
+                .param(UUID.fromString(id)).query(String.class).single());
+        assertEquals(id, request(user, "POST", "/transactions", expense, 201, key).get("id").asString());
+        request(user, "POST", "/transactions", expense.replace("8000", "8001"), 409, key);
+        request(user, "POST", "/transactions",
+                expense.replace(food.toString(), category(other, "Private").toString()), 422);
+        request(other, "GET", "/transactions/" + id, "", 404);
+        assertEquals(id, get("/transactions?month=" + month)
+                .at("/items/0/id").asString());
+
+        request(user, "POST", "/transactions", """
+                {"type":"INCOME","date":"%s","amountMinor":20000,"description":"Salary"}
+                """.formatted(today), 201);
+        request(user, "POST", "/transactions", """
+                {"type":"EXPENSE","date":"%s","amountMinor":125,"description":"Coffee"}
+                """.formatted(today), 201);
+        request(user, "POST", "/transactions", expense.replace(today.toString(), today.plusDays(1).toString()), 422);
+
+        assertEquals(8125, get("/dashboard?month=" + month).get("totalSpentMinor").asInt());
+        assertEquals(125, get("/dashboard?month=" + month).get("uncategorizedSpentMinor").asInt());
+        assertEquals("LIMIT_80", get("/notifications").at("/items/0/type").asString());
+        assertEquals(1, get("/notifications").get("items").size());
+    }
+
+    @Test
+    @DisplayName("Некорректные данные ручной операции отклоняются без записи")
+    void rejectsInvalidManualOperations() throws Exception {
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        String expense = """
+                {"type":"EXPENSE","date":"%s","amountMinor":8000,"description":"Lunch","categoryId":"%s"}
+                """.formatted(today, food);
+        for (String key : new String[]{null, "", "a".repeat(129)}) {
+            assertEquals("INVALID_IDEMPOTENCY_KEY",
+                    request(user, "POST", "/transactions", expense, 400, key)
+                            .at("/details/0/reason").asString());
+        }
+        assertEquals("INVALID_TRANSACTION_DATE",
+                request(user, "POST", "/transactions", expense.replace(today.toString(), "0000-01-01"), 422)
+                        .at("/details/0/reason").asString());
+        assertEquals("CATEGORY_UNAVAILABLE",
+                request(user, "POST", "/transactions", expense.replace("EXPENSE", "INCOME"), 422)
+                        .at("/details/0/reason").asString());
+        assertTrue(get("/transactions?month=" + month).get("items").isEmpty());
     }
 
     @Test

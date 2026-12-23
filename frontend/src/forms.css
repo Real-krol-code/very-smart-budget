@@ -76,9 +76,6 @@ label .password {
   background: var(--yellow);
   padding: 38px 34px;
 }
-.login-art .brand img {
-  filter: grayscale(1) contrast(3) invert(1);
-}
 .login-art .wallet {
   width: 100%;
   display: block;
@@ -93,6 +90,10 @@ label .password {
 .sign-in h1 {
   margin-bottom: 10px;
   font-size: 31px;
+}
+.auth-switch {
+  align-self: center;
+  justify-content: center;
 }
 .sign-in .btn {
   margin-top: 6px;

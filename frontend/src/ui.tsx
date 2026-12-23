@@ -1,6 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useEffect, useRef, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { ApiError } from './api'
 import {
   ChevronLeft,
+  ChevronDown,
   X,
   ArrowUpRight,
   BusFront,
@@ -18,10 +20,14 @@ import {
 } from 'lucide-react'
 
 export function Brand() {
+  return <span className="brand">Умный бюджет</span>
+}
+
+export function Dropdown(props: SelectHTMLAttributes<HTMLSelectElement>) {
   return (
-    <span className="brand">
-      <img src="/mark.svg" width="34" height="36" alt="" />
-      Умный бюджет
+    <span className="dropdown">
+      <select {...props} />
+      <ChevronDown size={18} aria-hidden="true" />
     </span>
   )
 }
@@ -103,20 +109,26 @@ export function More({
     isFetchingNextPage: boolean
     isFetchNextPageError: boolean
     fetchNextPage: () => unknown
+    error: Error | null
+    restart: () => unknown
   }
 }) {
   if (!query.hasNextPage) return null
+  const expired =
+    query.isFetchNextPageError && query.error instanceof ApiError && query.error.status === 410
   return (
     <button
       className="btn secondary wide"
-      onClick={() => query.fetchNextPage()}
+      onClick={() => (expired ? query.restart() : query.fetchNextPage())}
       disabled={query.isFetchingNextPage}
     >
       {query.isFetchingNextPage
         ? 'Загружаем…'
-        : query.isFetchNextPageError
-          ? 'Не удалось загрузить. Повторить'
-          : 'Показать ещё'}
+        : expired
+          ? 'Список устарел. Обновить'
+          : query.isFetchNextPageError
+            ? 'Не удалось загрузить. Повторить'
+            : 'Показать ещё'}
     </button>
   )
 }

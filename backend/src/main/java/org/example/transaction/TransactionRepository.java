@@ -5,6 +5,7 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Repository;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -73,6 +74,21 @@ public class TransactionRepository {
                 .param("user", user).param("start", from)
                 .param("end", to)
                 .param("limit", limit).query(MAPPER).list();
+    }
+
+    void insertManual(UUID user, UUID id, OffsetDateTime date, CreateTransactionRequest request) {
+        jdbc.sql("""
+                INSERT INTO transactions (id, user_id, category_id, amount, currency_code,
+                    transaction_type, description, occurred_at, transaction_source, classification_method)
+                VALUES (:id, :user, :category, :amount, 'RUB', :type, :description, :date,
+                    'MANUAL', :classification)
+                """)
+                .param("id", id).param("user", user)
+                .param("category", request.categoryId())
+                .param("amount", BigDecimal.valueOf(request.amountMinor(), 2))
+                .param("type", request.type().name()).param("description", request.description().strip())
+                .param("date", date).param("classification", request.categoryId() == null ? "NONE" : "MANUAL")
+                .update();
     }
 
     void changeCategory(UUID user, UUID transaction, UUID category, long version) {

@@ -173,8 +173,10 @@ docker compose up -d --build swagger
 # http://localhost:8090/
 ```
 
-> Swagger UI по умолчанию закрыт Spring Security (нужен JWT), поэтому для просмотра
-> контракта используйте статическую страницу на `:8090`.
+Страница на `:8090` показывает спецификацию из `api-contract/openapi.yaml`.
+Кнопка **Try it out** отправляет запросы через тот же адрес. Для защищённых методов
+укажите токен через **Authorize**. Встроенный Swagger также доступен на порту
+`BACKEND_PORT` по пути `/swagger-ui/index.html`.
 
 ### Нативный запуск (IDE / Gradle)
 

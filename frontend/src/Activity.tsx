@@ -1,7 +1,7 @@
 import { useState } from 'react'
-import { Bell, ChevronRight, History } from 'lucide-react'
+import { Bell, ChevronRight, History, Plus } from 'lucide-react'
 import { usePages, useResource, useSave } from './api'
-import { dateLabel, money, monthName, rub } from './format'
+import { dateLabel, hundredths, isoDay, money, monthName, rub } from './format'
 import { useNavigation } from './navigation'
 import type {
   Category,
@@ -13,26 +13,28 @@ import type {
   Page,
   Transaction,
 } from './types'
-import { ErrorMessage, Merchant, More, Progress, Result } from './ui'
+import { Decimal, Dropdown, ErrorMessage, Merchant, More, Progress, Result } from './ui'
 
-const kindLabel = { EXPENSE: 'Расход', INCOME: 'Доход', TRANSFER: 'Перевод' }
+const kindLabel = { EXPENSE: 'Расход', INCOME: 'Доход' }
+
 function title(t: Transaction) {
-  return t.merchantName || t.description || kindLabel[t.type]
+  return t.merchant || t.description || (t.direction === 'DEBIT' ? 'Расход' : 'Зачисление')
 }
 function amount(t: Transaction) {
-  return (t.type === 'EXPENSE' ? '−' : t.type === 'INCOME' ? '+' : '') + money(t.amount, t.currency)
+  return (t.direction === 'DEBIT' ? '−' : '+') + money(t.amountMinor / 100, t.currency)
 }
 function TransactionRow({ t, dated = false }: { t: Transaction; dated?: boolean }) {
   const { open } = useNavigation()
   return (
     <button className="row" onClick={() => open({ kind: 'transaction', id: t.id })}>
-      <Merchant name={title(t)} category={t.categoryName || ''} />
+      <Merchant name={title(t)} category={t.category?.name || ''} />
       <span className="row-text">
         <strong>{title(t)}</strong>
-        <small>{t.categoryName || (t.type === 'EXPENSE' ? 'Без категории' : kindLabel[t.type])}</small>
+        <small>{t.category?.name || (t.direction === 'DEBIT' ? 'Без категории' : 'Зачисление')}</small>
+        {t.merchant && t.description && t.description !== t.merchant && <small>{t.description}</small>}
       </span>
       <span className="amount">
-        <b className={t.type === 'INCOME' ? 'positive' : ''}>{amount(t)}</b>
+        <b className={t.direction === 'CREDIT' ? 'positive' : ''}>{amount(t)}</b>
         {dated && (
           <small>
             {new Date(t.occurredAt).toLocaleDateString('ru-RU', {
@@ -59,27 +61,27 @@ export function Recent({ top }: { top: Dashboard['topExpenses'] }) {
           <ChevronRight />
         </button>
       </div>
-      <div className="switch">
-        <button aria-pressed={!largest} onClick={() => setLargest(false)}>
-          Последние
-        </button>
-        <button aria-pressed={largest} onClick={() => setLargest(true)}>
-          Крупные расходы
+      <div className="recent-actions">
+        <div className="switch">
+          <button aria-pressed={!largest} onClick={() => setLargest(false)}>
+            Последние
+          </button>
+          <button aria-pressed={largest} onClick={() => setLargest(true)}>
+            Крупные расходы
+          </button>
+        </div>
+        <button
+          className="icon subtle"
+          aria-label="Добавить операцию"
+          onClick={() => open({ kind: 'newTransaction' })}
+        >
+          <Plus size={20} />
         </button>
       </div>
       {largest ? (
         <div className="top-list">
           {top.length ? (
-            top.map((t) => (
-              <button className="row" key={t.id} onClick={() => open({ kind: 'transaction', id: t.id })}>
-                <Merchant name={t.merchant || t.description} category={t.category?.name || ''} />
-                <span className="row-text">
-                  <strong>{t.merchant || t.description || 'Расход'}</strong>
-                  <small>{t.category?.name || 'Без категории'}</small>
-                </span>
-                <b>−{rub(t.amountMinor)}</b>
-              </button>
-            ))
+            top.map((t) => <TransactionRow key={t.id} t={t} dated />)
           ) : (
             <p className="empty">Нет расходов</p>
           )}
@@ -102,37 +104,32 @@ export function Transactions({ filter }: { filter: string }) {
   const { month } = useNavigation()
   const categories = useResource<Category[]>('/categories')
   const [category, setCategory] = useState(filter)
-  const [type, setType] = useState(filter ? 'EXPENSE' : '')
-  const params = new URLSearchParams({ month })
-  if (type) params.set('type', type)
-  if (category && category !== 'none') params.set('categoryId', category)
-  const query = usePages<Transaction>('/transactions?' + params)
+  const [direction, setDirection] = useState(filter ? 'DEBIT' : '')
+  const query = usePages<Transaction>('/transactions?' + new URLSearchParams({ month }))
   return (
     <section className="card operations">
       <div className="filters">
         <div className="switch">
-          {Object.entries({ '': 'Все', EXPENSE: 'Расходы', INCOME: 'Доходы', TRANSFER: 'Переводы' }).map(
-            ([key, name]) => (
-              <button
-                key={key}
-                aria-pressed={type === key}
-                onClick={() => {
-                  setType(key)
-                  if (key !== 'EXPENSE') setCategory('')
-                }}
-              >
-                {name}
-              </button>
-            ),
-          )}
+          {Object.entries({ '': 'Все', DEBIT: 'Расходы', CREDIT: 'Зачисления' }).map(([key, name]) => (
+            <button
+              key={key}
+              aria-pressed={direction === key}
+              onClick={() => {
+                setDirection(key)
+                if (key !== 'DEBIT') setCategory('')
+              }}
+            >
+              {name}
+            </button>
+          ))}
         </div>
-        {(!type || type === 'EXPENSE') && (
-          <select
+        {direction !== 'CREDIT' && (
+          <Dropdown
             aria-label="Фильтр по категории"
             value={category}
             onChange={(e) => {
               setCategory(e.target.value)
-              if (e.target.value) setType('EXPENSE')
+              if (e.target.value) setDirection('DEBIT')
             }}
           >
             <option value="">Все категории</option>
@@ -142,12 +139,18 @@ export function Transactions({ filter }: { filter: string }) {
                 {c.name}
               </option>
             ))}
-          </select>
+          </Dropdown>
         )}
       </div>
       <Result query={query}>
         {({ pages }) => {
-          const items = pages.flatMap((p) => p.items).filter((t) => category !== 'none' || !t.categoryId)
+          const items = pages
+            .flatMap((page) => page.items)
+            .filter((transaction) => {
+              if (direction && transaction.direction !== direction) return false
+              if (category === 'none') return transaction.category === null
+              return !category || transaction.category?.id === category
+            })
           return (
             <>
               {items.length ? (
@@ -162,7 +165,7 @@ export function Transactions({ filter }: { filter: string }) {
               ) : (
                 <p className="empty">
                   {query.hasNextPage
-                    ? 'На этой странице нет подходящих операций'
+                    ? 'В загруженных операциях совпадений нет'
                     : 'По этим условиям операций нет'}
                 </p>
               )}
@@ -174,6 +177,102 @@ export function Transactions({ filter }: { filter: string }) {
     </section>
   )
 }
+export function NewTransaction() {
+  const { month, period, transactions, finish, open } = useNavigation()
+  const today = isoDay()
+  const [type, setType] = useState<'EXPENSE' | 'INCOME'>('EXPENSE')
+  const [date, setDate] = useState(month < today.slice(0, 7) ? month + '-01' : today)
+  const [description, setDescription] = useState('')
+  const [value, setValue] = useState('')
+  const [categoryId, setCategoryId] = useState('')
+  const categories = useResource<Category[]>('/categories')
+  const amountMinor = hundredths(value)
+  const valid = date && date <= today && description.trim() && amountMinor > 0
+  const save = useSave<Transaction>((transaction) => {
+    period(date.slice(0, 7))
+    transactions()
+    finish('Операция добавлена')
+    open({ kind: 'transaction', id: transaction.id })
+  })
+
+  return (
+    <form
+      className="stack"
+      onSubmit={(event) => {
+        event.preventDefault()
+        if (!valid || save.isPending) return
+        save.mutate({
+          path: '/transactions',
+          body: {
+            type,
+            date,
+            description: description.trim(),
+            amountMinor,
+            categoryId: type === 'EXPENSE' ? categoryId || null : null,
+          },
+        })
+      }}
+    >
+      <div className="switch operation-kind" role="group" aria-label="Тип операции">
+        {(['EXPENSE', 'INCOME'] as const).map((kind) => (
+          <button key={kind} type="button" aria-pressed={type === kind} onClick={() => setType(kind)}>
+            {kindLabel[kind]}
+          </button>
+        ))}
+      </div>
+      <label>
+        Сумма операции
+        <Decimal label="Сумма операции" value={value} onChange={setValue} />
+      </label>
+      {value && !(amountMinor > 0) && (
+        <p className="error">Введите положительную сумму с точностью до копейки.</p>
+      )}
+      <label>
+        Название операции
+        <input
+          required
+          maxLength={255}
+          placeholder={type === 'EXPENSE' ? 'Например, обед' : 'Например, зарплата'}
+          value={description}
+          onChange={(event) => setDescription(event.target.value)}
+        />
+      </label>
+      {type === 'EXPENSE' && (
+        <label>
+          Категория
+          <Dropdown
+            aria-label="Категория"
+            value={categoryId}
+            onChange={(event) => setCategoryId(event.target.value)}
+          >
+            <option value="">Без категории</option>
+            {categories.data?.map((category) => (
+              <option key={category.id} value={category.id}>
+                {category.name}
+              </option>
+            ))}
+          </Dropdown>
+        </label>
+      )}
+      <label>
+        Дата операции
+        <input
+          type="date"
+          required
+          min="0001-01-01"
+          max={today}
+          value={date}
+          onChange={(event) => setDate(event.target.value)}
+        />
+      </label>
+      <ErrorMessage error={save.error} />
+      <button className="btn primary" disabled={!valid || save.isPending}>
+        {save.isPending ? 'Сохраняем…' : 'Сохранить операцию'}
+      </button>
+    </form>
+  )
+}
+
 export function TransactionDetail({ id }: { id: string }) {
   const query = useResource<Transaction>('/transactions/' + id)
   return <Result query={query}>{(t) => <TransactionForm key={t.version} t={t} />}</Result>
@@ -181,24 +280,24 @@ export function TransactionDetail({ id }: { id: string }) {
 function TransactionForm({ t }: { t: Transaction }) {
   const { open, finish } = useNavigation()
   const query = useResource<Category[]>('/categories')
-  const [categoryId, select] = useState(t.categoryId ?? '')
+  const [categoryId, select] = useState(t.category?.id ?? '')
   const save = useSave(() => finish('Категория изменена'))
   return (
     <div className="stack">
       <div className="details">
-        <Merchant name={title(t)} category={t.categoryName ?? ''} />
+        <Merchant name={title(t)} category={t.category?.name ?? ''} />
         <h3>{title(t)}</h3>
         <strong>{amount(t)}</strong>
         <small>{dateLabel(t.occurredAt, true)} UTC</small>
       </div>
       {t.description && t.description !== title(t) && <p>{t.description}</p>}
-      {t.type === 'EXPENSE' ? (
+      {t.direction === 'DEBIT' ? (
         <Result query={query}>
           {(cats) => (
             <>
               <label>
                 Категория
-                <select
+                <Dropdown
                   aria-label="Категория"
                   value={categoryId}
                   onChange={(e) => select(e.target.value)}
@@ -211,9 +310,9 @@ function TransactionForm({ t }: { t: Transaction }) {
                       {c.name}
                     </option>
                   ))}
-                </select>
+                </Dropdown>
               </label>
-              {categoryId && categoryId !== t.categoryId && (
+              {categoryId && categoryId !== t.category?.id && (
                 <button
                   className="btn primary"
                   disabled={save.isPending}
@@ -232,7 +331,7 @@ function TransactionForm({ t }: { t: Transaction }) {
           )}
         </Result>
       ) : (
-        <p>{t.categoryName || kindLabel[t.type]}</p>
+        <p>{t.category?.name || 'Зачисление'}</p>
       )}
       <ErrorMessage error={save.error} />
       <button className="btn secondary" onClick={() => open({ kind: 'changes', id: t.id })}>
@@ -308,41 +407,56 @@ export function ChangeDetail({ id }: { id: string }) {
     </Result>
   )
 }
+function noticeHeading(type: string) {
+  if (type === 'LIMIT_100') return 'Лимит исчерпан'
+  if (type === 'LIMIT_80') return 'Расходы близки к лимиту'
+  return 'Уведомление'
+}
+
 export function Notices() {
   const query = usePages<NoticeSummary>('/notifications')
   const { open } = useNavigation()
   return (
-    <Result query={query}>
-      {({ pages }) =>
-        pages[0].items.length ? (
-          <>
-            {pages
-              .flatMap((p) => p.items)
-              .map((item) => (
-                <button
-                  className="row"
-                  key={item.id}
-                  onClick={() => open({ kind: 'notice', id: item.id })}
-                >
-                  <span className="badge primary">
-                    <Bell size={20} />
-                  </span>
-                  <span className="row-text">
-                    {item.text}
-                    <small>{dateLabel(item.createdAt, true)} UTC</small>
-                  </span>
-                  <ChevronRight />
-                </button>
-              ))}
-            <More query={query} />
-          </>
-        ) : (
-          <div className="empty">
-            Здесь появятся уведомления, когда расходы достигнут 80% или 100% лимита.
-          </div>
-        )
-      }
-    </Result>
+    <section className="card notice-center" aria-label="Уведомления о лимитах">
+      <Result query={query}>
+        {({ pages }) =>
+          pages[0].items.length ? (
+            <div className="notice-list">
+              {pages
+                .flatMap((page) => page.items)
+                .map((item) => (
+                  <button
+                    className="row"
+                    key={item.id}
+                    onClick={() => open({ kind: 'notice', id: item.id })}
+                  >
+                    <span
+                      className={
+                        'badge ' + (item.type === 'LIMIT_100' ? 'notice-danger' : 'notice-warning')
+                      }
+                    >
+                      <Bell size={20} />
+                    </span>
+                    <span className="row-text">
+                      <strong>{noticeHeading(item.type)}</strong>
+                      <span>{item.text}</span>
+                      <small>{dateLabel(item.createdAt, true)} UTC</small>
+                    </span>
+                    <ChevronRight className="muted" size={18} />
+                  </button>
+                ))}
+              <More query={query} />
+            </div>
+          ) : (
+            <div className="empty">
+              <Bell size={26} />
+              <h3>Уведомлений пока нет</h3>
+              <p>Здесь появятся предупреждения о лимитах расходов.</p>
+            </div>
+          )
+        }
+      </Result>
+    </section>
   )
 }
 export function NoticeDetail({ id }: { id: string }) {
@@ -352,21 +466,26 @@ export function NoticeDetail({ id }: { id: string }) {
     <Result query={query}>
       {(item) => (
         <div className="stack">
-          <h3>{item.text}</h3>
-          <p>{monthName(item.month)}</p>
+          <h3>{noticeHeading(item.type)}</h3>
+          <p>{item.text}</p>
+          <p className="muted">
+            {monthName(item.month)} · {dateLabel(item.createdAt, true)} UTC
+          </p>
           <div>
             Потрачено {rub(item.spentMinor)} из {rub(item.limitMinor)}
             <Progress value={(item.spentMinor / item.limitMinor) * 100} />
           </div>
-          <button
-            className="btn secondary"
-            onClick={() => {
-              period(item.month)
-              transactions(item.category.id)
-            }}
-          >
-            Операции в категории
-          </button>
+          {item.objectUrl && (
+            <button
+              className="btn secondary"
+              onClick={() => {
+                period(item.month)
+                transactions(item.category.id)
+              }}
+            >
+              Операции в категории
+            </button>
+          )}
         </div>
       )}
     </Result>
