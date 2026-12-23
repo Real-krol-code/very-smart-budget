@@ -13,7 +13,6 @@ export const rub = (minor: number) => money(minor / 100)
 // Use the same UTC calendar as SpendingService and GoalService.
 export const isoDay = (date = new Date()) => date.toISOString().slice(0, 10)
 export const currentMonth = () => isoDay().slice(0, 7)
-export const nextDay = () => isoDay(new Date(Date.now() + 86400000))
 export function shiftMonth(month: string, n: number) {
   const date = new Date(month + '-01')
   date.setUTCMonth(date.getUTCMonth() + n)

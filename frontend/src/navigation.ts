@@ -3,7 +3,7 @@ import type { Budget, Goal } from './types'
 
 export type Panel =
   | { kind: 'edit'; budget: Budget | null }
-  | { kind: 'limits' | 'month' | 'newGoal' | 'profile' | 'notices' }
+  | { kind: 'limits' | 'month' | 'newGoal' | 'profile' | 'newTransaction' }
   | { kind: 'transaction' | 'goal' | 'change' | 'notice' | 'changes'; id: string }
   | { kind: 'contribute'; goal: Goal }
 

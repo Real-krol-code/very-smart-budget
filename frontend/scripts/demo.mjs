@@ -14,10 +14,10 @@ const bank = 'http://127.0.0.1:' + Number(env.SAME_BANK_PORT || 8081)
 const month = new Date().toISOString().slice(0, 7)
 const external = 'frontend-demo-' + month
 let token
-async function request(path, body, method = body ? 'POST' : 'GET') {
+async function request(path, body, method = body ? 'POST' : 'GET', command = path) {
   const headers = {
     'Content-Type': 'application/json',
-    'Idempotency-Key': 'frontend-' + month + '-' + path,
+    'Idempotency-Key': 'frontend-' + month + '-' + command,
   }
   if (token) headers.Authorization = 'Bearer ' + token
   const response = await fetch(api + path, { method, headers, body: JSON.stringify(body) })
@@ -101,8 +101,8 @@ const purchases = [
   ['Зарплата', 100000, -1],
 ]
 const now = new Date()
-const existing = await request('/transactions?month=' + month + '&limit=200')
-if (!existing.items.some((t) => t.merchantName === 'Пятёрочка')) {
+const existing = await request('/transactions?month=' + month + '&limit=100')
+if (!existing.items.some((t) => t.merchant === 'Пятёрочка')) {
   for (const [i, [merchantName, amount, category]] of purchases.entries()) {
     const date = new Date(
       Date.UTC(
@@ -139,7 +139,7 @@ if (!existing.items.some((t) => t.merchantName === 'Пятёрочка')) {
   )
 }
 const { items } = await request('/transactions?month=' + month)
-const coffee = items.find((t) => t.merchantName === 'Кофемания' && !t.categoryId)
+const coffee = items.find((t) => t.merchant === 'Кофемания' && !t.category)
 if (coffee)
   await request(
     '/transactions/' + coffee.id + '/category',
@@ -147,19 +147,23 @@ if (coffee)
     'PUT',
   )
 const goals = await request('/goals')
-for (const [name, targetAmount, amount, days] of [
-  ['Отпуск на море', 180000, 92500, 150],
-  ['Новый ноутбук', 125000, 45000, 220],
-  ['Финансовая подушка', 300000, 96000, 365],
-]) {
-  if (goals.items.some((g) => g.name === name)) continue
-  const goal = await request('/goals', {
-    name,
-    targetAmount,
-    currency: 'RUB',
-    targetDate: new Date(Date.now() + days * 86400000).toISOString().slice(0, 10),
-  })
-  await request('/goals/' + goal.id + '/contributions', { amount })
+for (const [index, [name, targetMinor, amountMinor, days]] of [
+  ['Отпуск на море', 18_000_000, 9_250_000, 150],
+  ['Новый ноутбук', 12_500_000, 4_500_000, 220],
+  ['Финансовая подушка', 30_000_000, 9_600_000, 365],
+].entries()) {
+  if (goals.some((g) => g.name === name)) continue
+  const goal = await request(
+    '/goals',
+    {
+      name,
+      targetMinor,
+      deadline: new Date(Date.now() + days * 86400000).toISOString().slice(0, 10),
+    },
+    'POST',
+    'create-goal-' + index,
+  )
+  await request('/goals/' + goal.id + '/contributions', { amountMinor })
 }
 const data = await request('/dashboard?month=' + month)
 console.log({
